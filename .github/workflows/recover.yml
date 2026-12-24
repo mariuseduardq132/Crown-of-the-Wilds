@@ -1,0 +1,37 @@
+name: Publish tested release
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful Windows release run ID for a version tag
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run }}
+    steps:
+      - name: Validate source and tag
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          info=$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)
+          jq -e '.conclusion=="success" and .path==".github/workflows/release.yml" and .event=="workflow_dispatch" and .head_repository.full_name==env.GITHUB_REPOSITORY' <<< "$info"
+          tag=$(jq -r .head_branch <<< "$info")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/$tag --jq .sha)" = "$(jq -r .head_sha <<< "$info")"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Validate installer and publish
+        run: |
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n windows-x64
+          exe="Crown-Setup-${TAG#v}-x64.exe"
+          test -s "$exe.blockmap"
+          grep -F "$exe" latest.yml
+          grep -F "$(openssl dgst -sha512 -binary "$exe" | openssl base64 -A)" latest.yml
+          sha512sum "$exe" > SHA512SUMS
+          gh release create "$TAG" "$exe" "$exe.blockmap" latest.yml SHA512SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Crown of the Wilds $TAG · Windows x64" --notes "Windows x64 with official GitHub updates. In 0.15.0 enter $GITHUB_REPOSITORY under Settings → Updates and restart. Unsigned installer. Tested on Windows with recruitment and save reload."
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
