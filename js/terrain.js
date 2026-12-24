@@ -109,6 +109,8 @@ function landscape(){
 }
 const goods=new Image()
 goods.onload=()=>{dirty=true;if(!game.hidden)ui()}
+const worksite=new Image()
+worksite.src='assets/models/buildings/worksite.webp'
 const cottage=new Image()
 cottage.onload=()=>{dirty=true;loop.still=false}
 cottage.src='assets/models/buildings/cottage.webp'

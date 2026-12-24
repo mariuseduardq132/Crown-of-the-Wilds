@@ -17,7 +17,7 @@ function loop(now){
 }
 requestAnimationFrame(loop)
 // Texture arrivals must also refresh the battlefield while paused.
-for(const image of [...art,terrainTwo,hamlets,keeps,sheet,newArt,woodland,stoneBridge,crags,scenery]){
+for(const image of [worksite,...art,terrainTwo,hamlets,keeps,sheet,newArt,woodland,stoneBridge,crags,scenery]){
  image.addEventListener('load',()=>{
   if(art.includes(image)||image===terrainTwo)landKey=''
   loop.still=false

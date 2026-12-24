@@ -77,6 +77,28 @@ function houseArt(g,x,y,w){
  g.fillStyle='#ffdc77';g.fillRect(16,16,2,2)
  g.restore()
 }
+// Bake local soil and gravel into the perimeter once per biome.
+const yardFrames=new Map()
+function yardFrame(realm){
+ if(yardFrames.has(realm))return yardFrames.get(realm)
+ const img=document.createElement('canvas')
+ img.width=224;img.height=160
+ const g=img.getContext('2d'),soil=geology[realm]
+ g.scale(8,8);g.translate(14,14)
+ g.drawImage(worksite,-13,-12,26,17.4)
+ g.globalCompositeOperation='source-atop'
+ const tint=g.createLinearGradient(0,-11,0,5)
+ tint.addColorStop(0,soil[1]+'24');tint.addColorStop(.55,soil[0]+'38');tint.addColorStop(1,soil[2]+'a8')
+ g.fillStyle=tint;g.fillRect(-14,-14,28,20)
+ g.globalCompositeOperation='source-over'
+ for(let j=0;j<37;j++){
+ const t=j*2.4,r=1+.09*Math.sin(j*32)
+ g.fillStyle=soil[j%4+1]+'ac'
+ g.beginPath();g.ellipse(12*r*Math.cos(t),-1+5.9*r*Math.sin(t),.27+j%4*.14,.25+j%3*.08,0,0,7);g.fill()
+ }
+ yardFrames.set(realm,img)
+ return img
+}
 function drawPlots(){
  const moving=!quieterMotion.matches,now=moving?performance.now()/1000:0
  for(const p of lots){
@@ -88,21 +110,16 @@ function drawPlots(){
  function oval(x,y,w,h,color){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()
  }
- oval(0,0,12,5.6,'#36231255')
- oval(0,0,10,4.6,'#93734899')
- for(let j=0;j<12;j++){
- const t=j*Math.PI/6
- oval(10*Math.cos(t),4.6*Math.sin(t),1.25,.78,j%3?'#ac986e':'#65643d')
- }
+ oval(0,0,10,3.8,'#49312242')
  if(id<0){
- c.fillStyle='#422b19';c.fillRect(-1.3,-7,2.6,8)
- c.translate(0,-7+.48*beat)
- if(active)c.scale(1.16,1.16)
- oval(0,0,7.3,7.3,'#39210e')
- oval(0,-.4,6.7,6.7,'#ebaf46')
- oval(0,-.7,6.35,6.1,'#ffec9c')
- oval(0,-.4,5.45,5.45,active?'#408044':'#593b23')
- c.fillStyle='#fff4bf';c.fillRect(-3.3,-1.25,6.6,1.85);c.fillRect(-.93,-3.65,1.86,6.6)
+ if(worksite.naturalWidth)c.drawImage(yardFrame(architecture(a)),-14,-14,28,20)
+ c.translate(0,-5.7+.28*beat)
+ if(active)c.scale(1.18,1.18)
+ // Small painted marker inside the foundation, independent of the hit area.
+ c.lineJoin='round'
+ c.beginPath();c.moveTo(-2.8,0);c.lineTo(2.8,0);c.moveTo(0,-2.8);c.lineTo(0,2.8)
+ c.lineWidth=3.1;c.strokeStyle='#44220e';c.stroke()
+ c.lineWidth=1.8;c.strokeStyle=active?'#fffbd9':'#ffe289';c.stroke()
  }else{
  const t=moving&&p.placed!=null?Math.min(1,Math.max(0,(time-p.placed)*1.8)):1
  if(t<1){

@@ -43,7 +43,7 @@ function paintLands(g){
  }
 }
 function refreshLands(){
- const key=nodes.map(a=>architecture(a)+siteName(a)).join('-')
+ const key=nodes.map(a=>architecture(a)+siteName(a)+(a.o===1?'yards':'')).join('-')
  if(ground&&landKey===key)return
  const kinds=new Set(nodes.map(architecture))
  for(const r of kinds)loadLand(r)

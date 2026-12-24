@@ -15,7 +15,7 @@ with sync_playwright() as pw:
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  t.click('#start');t.locator('.flag').first.click()
  t.click('.pin.active')
- t.wait_for_function('()=>ground&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
+ t.wait_for_function('()=>ground&&worksite.naturalWidth&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
  t.screenshot(path='/tmp/lots17.png')
  def plot(i):
   p=t.evaluate("i=>{const a=lots.filter(p=>p.a===nodes[0])[i],r=map.getBoundingClientRect();return [r.x+a.x*r.width/640,r.y+(a.y-6)*r.height/332]}",i)

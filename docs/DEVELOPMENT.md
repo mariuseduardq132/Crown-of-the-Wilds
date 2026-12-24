@@ -296,3 +296,6 @@ Click an operational friendly settlement to open its local shop. Realm, Recruit 
 
 ## 0.19.0
 The permanent recruitment dock is retired. Click a settlement for its shop and garrison, or + for Build. Minimap toggles the radar and zoom controls. Escape → Back to Map returns to the current campaign chapter. Back to Main Menu ends the battle in any mode. Construction effects and menu transitions respect reduced motion. Run tests/navigation19.py, tests/plots.py and tests/market.py with Chromium and Playwright.
+
+## 0.20.0
+Settlement entrances now share the road palette, with tapered approaches, staggered paving and clear verges. Friendly plots use dirt paths on the same riverbank and a biome-tinted construction sprite. Empty and built lots keep the same hit area. Ground is cached until ownership, architecture or assets change. Check with python3 tests/plots.py and python3 tests/yards.py.

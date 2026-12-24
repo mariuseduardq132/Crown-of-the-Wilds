@@ -56,43 +56,54 @@ const aprons=new Map()
 function courtyard(g,a){
  const {x,y,castle,tower}=a,w=castle?26:tower?15:19,p=geology[architecture(a)]
  g.save();g.translate(x,y);g.lineCap='round'
- softSpot(g,0,1,w+15,w*.64+6,p[0]+'fa')
- const exits=[]
+ // Carry the road surface through the gate, with a softer edge on the verge.
+ const trails=[]
+ const gateY=castle?5:3
+ const onPath=(dx,dy)=>trails.some(q=>(q.x-dx)**2+(q.y-dy)**2<q.r*q.r)
+ function pathTo(dx,dy,side){
+ const bend=side?Math.sign(dx)*3:0
+ for(let j=0;j<=16;j++){
+ const t=j/16,u=1-t
+ const xx=dx*t+bend*t*u*4,yy=gateY*u+dy*t+u*t*9
+ const r=side?3.5:ROAD*(.36+.14*t)
+ trails.push({x:xx,y:yy,r:r+.8})
+ softSpot(g,xx,yy,r*1.35,r*1.22,side?'#a77b4977':'#bd93665a')
+ }
+ }
  for(const l of lanes){
  const rev=l.at(-1)===a
  if(!rev&&l[0]!==a)continue
- let q
- for(let j=1;j<l.length;j++){
- q=rev?l.at(-1-j):l[j]
- if(dist(a,q)>w+10)break
+ const q=(rev?l.slice().reverse():l).find(q=>dist(a,q)>w+9)||l[rev?0:l.length-1]
+ pathTo(q.x-x,q.y-y,false)
  }
- exits.push(q)
- const dx=q.x-x,dy=q.y-y
- const shoulder=dx*.68,turn=dy*.59+4
- g.beginPath();g.moveTo(0,1);g.bezierCurveTo(0,8,shoulder,turn,dx,dy)
- for(const [width,k] of [[10,'#72553630'],[7,'#ad845944'],[5,'#edd5a450']]){
- g.lineWidth=width;g.strokeStyle=k;g.stroke()
+ if(a.o===1)for(const lot of lots)if(lot.a===a){
+ const dx=lot.x-x,dy=lot.y-y
+ if(Math.sign(y-waterY(x))===Math.sign(lot.y-waterY(lot.x)))pathTo(dx,dy,true)
+ softSpot(g,dx,dy,18,11,p[0]+'dd')
+ softSpot(g,dx,dy,14,7,'#956a3fb0')
  }
- for(let j=0;j<65;j++){
- const v=rand(),u=1-v
- g.fillStyle=j%3?p[1]+'44':p[2]+'77'
- g.fillRect(3*u*v*v*shoulder+v**3*dx+rand()*6-3,24*u*u*v+3*u*v*v*turn+v**3*dy,1.3,.55)
+ softSpot(g,0,0,w*1.34,w*.67,p[0]+'ee')
+ softSpot(g,0,4,w*1.17,w*.57,'#b8956de0')
+ for(const q of trails){
+ for(let j=0;j<20;j++){
+ const xx=q.x+(rand()-.5)*q.r*2,yy=q.y+(rand()-.5)*q.r*1.55
+ g.fillStyle=['#69473139','#fff1c859','#e7c39360',p[1]+'45'][j%4]
+ g.fillRect(xx,yy,.5+rand()*1.45,.3+rand()*.45)
  }
  }
- for(let j=0;j<190;j++){
- const t=j*2.4,r=(w+13)*Math.sqrt(rand()),xx=r*Math.cos(t),yy=r*.49*Math.sin(t)
- g.fillStyle=j%2?p[1]+'5a':p[2]+'99'
- g.beginPath();g.ellipse(xx,yy,.3+rand()*1.25,.25+rand()*.55,0,0,7);g.fill()
+ // Stagger the paving, then break it up where it meets the dirt.
+ for(let row=0;row<8;row++)for(let col=-10;col<=10;col++){
+ const xx=(col+row%2*.5)*2.8,yy=row*1.48+1-xx*xx*.009
+ const edge=Math.hypot(xx/(w*.99),row/8)
+ if(edge>.71+rand()*.4)continue
+ g.globalAlpha=(1-edge*.65)*(castle?.93:.69)
+ const sw=2.15+rand()*.58
+ g.fillStyle=p[1];g.fillRect(xx-1.3,yy,sw,1.42)
+ g.fillStyle=rand()<.52?p[2]:'#ceb593';g.fillRect(xx-1.3,yy-.24,sw,1.21)
+ g.fillStyle='#ffedbc95';g.fillRect(xx-1.3,yy-.24,sw,.31)
  }
- // Stone footings fade into the verge instead of forming a dark pedestal.
- softSpot(g,0,2,w*1.15,w*.46,p[0]+'dd')
- for(let j=0;j<90;j++){
-  const t=j*2.4,r=w*(.62+rand()*.5),dx=r*Math.cos(t),dy=2+r*.35*Math.sin(t)
-  if(Math.abs(dx)<w*.23&&dy>2)continue
-  g.fillStyle=p[j%3===0?1:2]+'80'
-  g.beginPath();g.ellipse(dx,dy,.55+rand()*1.5,.4+rand()*.48,t*.03,0,7);g.fill()
- }
- softSpot(g,0,2,w*.88,w*.26,'#583b2148')
+ g.globalAlpha=1
+ softSpot(g,0,1,w*1.01,w*.29,'#442e1c91')
  const front=document.createElement('canvas');front.width=270;front.height=150
  const h=front.getContext('2d');h.scale(3,3);h.translate(45,28)
  aprons.set(a,front)
@@ -100,11 +111,11 @@ function courtyard(g,a){
  const xx=(w+6)*sign
  for(let j=0;j<16;j++){
  const dx=xx+rand()*9-4,dy=rand()*17-9
- if(exits.some(q=>dist(q,{x:x+dx,y:y+dy})<12))continue
+ if(onPath(dx,dy))continue
  if(j%3)rushes(g,dx,dy,1+rand()*3,p)
  else rock(g,dx,dy,.7+rand()*2.2,p)
  }
- if(!tower&&!castle&&!exits.some(q=>Math.abs(q.x-x-xx)<12&&q.y>y-10)){
+ if(!tower&&!castle&&![0,1,2,3].some(j=>onPath(xx*(1-.097*j),j*2.33))){
  for(let rail of [0,2]){
  g.strokeStyle=rail?'#b08350':'#65462a';g.lineWidth=1.15
  g.beginPath();g.moveTo(xx,1-rail);g.lineTo(xx*.71,8-rail);g.stroke()
@@ -116,6 +127,7 @@ function courtyard(g,a){
  }
  for(let j=0;j<19;j++){
  const dx=sign*w*(.26+rand()*.74),dy=6-3*(dx/w)**2+rand()*2
+ if(onPath(dx,dy))continue
  if(j%3===0)rock(h,dx,dy,.4+rand()*1.4,p)
  else rushes(h,dx,dy,.65+rand()*2.5,p)
  }
