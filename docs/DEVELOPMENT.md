@@ -302,3 +302,6 @@ Settlement entrances now share the road palette, with tapered approaches, stagge
 
 ## 0.21.0
 All eight biomes now clear baked background scenery beneath settlement and plot footprints before painting roads. Cached terrain, projected roof shadows, broken paving and foreground stonework share the local palette. Playable rivers and collision geometry are unchanged. Run python3 tests/biomes.py for 3× campaign screenshots and python3 tests/yards.py for a tower ownership change.
+
+## 0.22.0
+Enemy kingdoms build on the same limited plots and use the same price table, site income and four-squad base capacity as the player. A House costs 60 coins and grants one slot. Surviving squads retain their slot until their last soldier dies. The commander reserves room for housing and can purchase production, recruitment discounts and fortification. Custom command keeps track their own budgets and limits. Empty enemy worksites have no + and cannot be purchased. Scripted wave modes still fund waves separately and respect the recruitment cap. Run python3 tests/rivals.py and python3 tests/plots.py.

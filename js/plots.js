@@ -2,10 +2,11 @@
 let lots=[],chosenLot=null
 const parcelCount=a=>a.castle?3:2
 const built=(a,id)=>a.plots?a.plots.reduce((n,v)=>n+Number(v===id),0):Number(a.build===id)
-const squadLimit=()=>4+owned().reduce((n,a)=>n+(operational(a)?built(a,5):0),0)
-function squadCount(){
+const plotCosts=[[40],[32],[46],[40],[64,8],[60]]
+const squadLimit=(side=1,nation=null)=>4+nodes.reduce((n,a)=>n+(a.o===side&&operational(a)&&(nation==null||architecture(a)===nation)?built(a,5):0),0)
+function squadCount(side=1,nation=null){
  const ids=new Set()
- for(const u of team)if(u.o===1&&u.hp>0)ids.add(u.squad)
+ for(const u of team)if(u.o===side&&u.hp>0&&(nation==null||(u.banner??enemy)===nation))ids.add(u.squad)
  return ids.size
 }
 function layoutPlots(){
@@ -110,7 +111,7 @@ function drawPlots(){
  const moving=!quieterMotion.matches,now=moving?performance.now()/1000:0
  for(const p of lots){
  const {a,x,y,slot}=p
- if(a.o!==1||!operational(a))continue
+ if(!a.o||!operational(a))continue
  const id=a.plots[slot],active=p===hoverLot||mode==='Build'&&nodes[sel]===a&&p===selectedSlot(a)
  const beat=moving?Math.sin(now*3+x):0
  c.save();c.translate(x,y)
@@ -120,6 +121,7 @@ function drawPlots(){
  softSpot(c,1,-1,13,6,'#392417cb')
  if(id<0){
  if(worksite.naturalWidth)c.drawImage(yardFrame(architecture(a)),-14,-14,28,20)
+ if(a.o!==1){c.restore();continue}
  c.translate(0,-5.7+.28*beat);c.scale(.81,.81)
  if(active)c.scale(1.18,1.18)
  // Small painted marker inside the foundation, independent of the hit area.
@@ -148,4 +150,10 @@ function drawPlots(){
  }
  c.restore()
  }
+}
+
+function placeBuilding(a,id,slot){
+ if(id===4){a.tier=2;a.n+=a.cap;a.cap*=2}
+ else{a.plots[slot.slot]=id;slot.placed=time}
+ a.rebuilt=time+2
 }

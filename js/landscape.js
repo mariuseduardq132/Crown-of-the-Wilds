@@ -76,7 +76,7 @@ function courtyard(g,a){
  const q=(rev?l.slice().reverse():l).find(q=>dist(a,q)>w+9)||l[rev?0:l.length-1]
  pathTo(q.x-x,q.y-y,false)
  }
- if(a.o===1)for(const lot of lots)if(lot.a===a){
+ if(a.o)for(const lot of lots)if(lot.a===a){
  const dx=lot.x-x,dy=lot.y-y
  if(Math.sign(y-waterY(x))===Math.sign(lot.y-waterY(lot.x)))pathTo(dx,dy,true)
  softSpot(g,dx,dy,18,11,p[0]+'dd')

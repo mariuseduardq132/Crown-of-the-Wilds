@@ -3,23 +3,18 @@ function councilAI(){
  const bases=nodes.filter(n=>n.o==2&&n.command)
  const rivals=owned()
  const truce=a=>a.treaty>time
- if(!bases.length){commander();return}
+ if(!bases.length){developRealm(enemy);commander();return}
  let rally=bases.length>1&&rivals.length>=bases.length
  if(rally&&!state.rally)alertGame('The enemy courts have formed a war council.')
  state.rally=rally
  const shared=rivals.sort((a,b)=>a.n-b.n)[0]
  for(let base of bases){
  if(!operational(base)||truce(base)||team.length>=285)continue
- base.wallet=(base.wallet??150)+(base.n/2+12)*mod()
- const patrols=team.filter(v=>v.banner==base.realm&&v.o==2)
- const danger=patrols.some(v=>v.hp<v.max*.35)
+ developRealm(base.realm,base,'wallet')
  const defense=bases.find(n=>n.n<12&&n!=base&&!truce(n))
  const target=nodes.find(n=>n.o==0)||(rally?shared:rivals.slice().sort((a,b)=>dist(a,base)-dist(b,base))[0])
  if(!target)continue
  if(readyCompanies(base).length<2)raiseReserve(base,base.realm,0,base,'wallet')
- if(base.wallet>=42&&base.tier<4&&(danger||base.n>26)){
- base.wallet-=42;base.tier++;base.cap+=10;base.n+=10;base.plots[0]=base.tier%3;base.rebuilt=time+2
- }
  const company=readyCompanies(base)[0]
  if(time>=state.nextRaid&&company){marchUnits(company,defense||target);state.nextRaid=time+28}
  }

@@ -30,13 +30,13 @@ function panel(){
  if(mode==='Build'&&site){
  const a=site,slot=selectedSlot(a)
  for(const i of [0,3,5,1,2,4]){
- const cost=[[40],[32],[46],[40],[64,8],[60]][i]
+ const cost=plotCosts[i]
  const b=card(buildings[i],['+1.5 coins/s','−10% recruits','Coins & mana','+1.5 mana/s','Output & walls','+1 squad'][i]+' · '+costText(cost),()=>{
  if(!b.can())return
  cue(2);charge(cost)
- if(i===4){a.tier=2;a.n+=a.cap;a.cap*=2}
- else{a.plots[slot.slot]=i;slot.placed=time;chosenLot=null;closeMarket()}
- a.rebuilt=time+2;run=true;dirty=true;ui()
+ placeBuilding(a,i,slot)
+ if(i!==4){chosenLot=null;closeMarket()}
+ run=true;dirty=true;ui()
  })
  const icon=document.createElement('canvas');icon.width=icon.height=96
  if(i<4)tile(icon.getContext('2d'),i,0,0,0,96)

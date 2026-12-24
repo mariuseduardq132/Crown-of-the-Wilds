@@ -44,7 +44,7 @@ function worldStart(){
  let candidates=nodes.filter(n=>n.o==2).sort((a,b)=>Number(b.castle)-Number(a.castle))
  for(let i=0;i<custom.count;i++){
  let n=candidates[i]||nodes.find(a=>!a.castle&&!a.tower&&a.o!=2&&a!=nodes[sel]);if(!n)break;n.o=2
- n.command=i+1;n.realm=[enemy,...factions.map((_,j)=>j).filter(j=>j!=enemy&&j!=faction)][i];n.castle=true;n.cap=60;n.n=26
+ n.command=i+1;n.realm=[enemy,...factions.map((_,j)=>j).filter(j=>j!=enemy&&j!=faction)][i];n.castle=true;n.tower=false;n.plots=Array(parcelCount(n)).fill(-1);n.wallet=150;n.cap=60;n.n=26
  }
  }
  if(waveMode()){for(let a of nodes)if(a.o==2){a.o=0;a.n=6}}
@@ -93,7 +93,8 @@ function upkeep(dt){
   stock[i]+=dt*passiveBonus(i)
   if(session!=='Sandbox')stock[i]=clamp(stock[i],0,cap)
  }
- state.foe+=dt*productionRate*(waveMode()?16:nodes.filter(n=>n.o==2).length*1.85)*mod()
+ if(waveMode())state.foe+=dt*productionRate*16*mod()
+ else rivalIncome(dt)
  if(time>=state.next){
  state.next+=40
  const i=weatherResource()
@@ -142,11 +143,7 @@ function damageOf(u,t){
 function strategy(){
  if(session=='Sandbox'||waveMode()||state.peace>time){ai=time+1;return}
  if(session=='Custom Battle'){councilAI();return}
- let forts=nodes.filter(a=>a.o==2)
- if(state.foe>65&&level>=2){
- let site=forts.find(a=>operational(a)&&a.tier<3)
- if(site){site.tier++;site.cap+=10;site.n+=10;site.plots[0]=site.castle?0:2;state.foe-=42}
- }
+ developRealm()
  commander()
  ai=time+(ai-time)/mod()
 
