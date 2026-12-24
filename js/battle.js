@@ -86,7 +86,7 @@ function tick(dt){
  separate()
  for(let u of team)if(u.o==1&&u.hp<=0){state.loss++;state.morale=Math.max(15,state.morale-.6)}
  team=team.filter(u=>u.hp>0)
- if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)&&!sheltered(v)));dirty=true}
+ if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)));dirty=true}
  fx=fx.filter(f=>(f.ttl-=dt)>0)
  if(waveMode()){if(!owned().length)finish(false);else if(session=='Survival'&&state.wave>=8&&!team.some(u=>u.o==2))finish(true);if(time-stampUI>.15||dirty)ui();return}
  if(checkTask())return

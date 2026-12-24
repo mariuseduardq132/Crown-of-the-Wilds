@@ -67,6 +67,7 @@ function baseYield(a,i){
 function upkeep(dt){
  let allies=0
  for(let u of team){
+ if(u.hp<=0)continue
  if(u.o==1)allies++
  if(sheltered(u)){if(operational(nodes[u.inside]))u.hp=Math.min(u.max,u.hp+dt*u.max*(nodes[u.inside].extra.includes(6)?.055:.035));continue}
  if(u.regen>time)u.hp=Math.min(u.max,u.hp+dt*1.6)
