@@ -25,6 +25,7 @@ with sync_playwright() as pw:
  t.click('#manageBtn');assert t.is_visible('#book')
  t.keyboard.press('Escape');t.click('[data-action=a9]');t.click('#back')
  t.click('.pin.active')
+ t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Goblin")')
  t.keyboard.press('Escape');assert t.is_visible('#options');t.keyboard.press('Escape')
  t.set_viewport_size(dict(width=390,height=844));shot('mobile')

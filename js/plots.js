@@ -53,12 +53,15 @@ function layoutPlots(){
 }
 function emptySlot(a){return lots.find(p=>p.a===a&&a.plots[p.slot]<0)}
 function selectedSlot(a){return chosenLot?.a===a&&a.plots[chosenLot.slot]<0?chosenLot:emptySlot(a)}
+let hoverLot=null
+const lotAt=p=>lots.find(q=>q.a.o===1&&operational(q.a)&&Math.hypot(q.x-p.x,q.y-5-p.y)<11)
 function selectPlot(p){
- const lot=lots.find(q=>q.a.o===1&&operational(q.a)&&dist({x:q.x,y:q.y-5},p)<11)
+ const lot=lotAt(p)
  if(!lot)return false
- sel=nodes.indexOf(lot.a);chosenLot=lot;selectUnits([]);mode='Build';dirty=true;ui();return true
+ sel=nodes.indexOf(lot.a);openMarket(lot.a);chosenLot=lot;selectUnits([]);mode='Build';dirty=true;ui();return true
 }
 function houseArt(g,x,y,w){
+ if(cottage.naturalWidth){g.drawImage(cottage,x,y,w,w);return}
  g.save();g.translate(x,y);g.scale(w/24,w/24)
  g.strokeStyle='#492c18';g.lineWidth=.85;g.lineJoin='round'
  function face(color,...v){
@@ -75,19 +78,50 @@ function houseArt(g,x,y,w){
  g.restore()
 }
 function drawPlots(){
+ const moving=!quieterMotion.matches,now=moving?performance.now()/1000:0
  for(const p of lots){
  const {a,x,y,slot}=p
  if(a.o!==1||!operational(a))continue
- const id=a.plots[slot],active=mode==='Build'&&nodes[sel]===a&&p===selectedSlot(a)
+ const id=a.plots[slot],active=p===hoverLot||mode==='Build'&&nodes[sel]===a&&p===selectedSlot(a)
+ const beat=moving?Math.sin(now*3+x):0
  c.save();c.translate(x,y)
- c.fillStyle=active?'#ba8739':'#946739';c.strokeStyle=active?'#fff39c':'#f1cb85';c.lineWidth=active?1.4:.75
- c.beginPath();c.ellipse(0,1,9,5.6,0,0,7);c.fill();c.stroke()
+ function oval(x,y,w,h,color){
+ c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()
+ }
+ oval(0,0,12,5.6,'#36231255')
+ oval(0,0,10,4.6,'#93734899')
+ for(let j=0;j<12;j++){
+ const t=j*Math.PI/6
+ oval(10*Math.cos(t),4.6*Math.sin(t),1.25,.78,j%3?'#ac986e':'#65643d')
+ }
  if(id<0){
- c.fillStyle='#482c17';c.fillRect(-3,-8,2,9);c.fillRect(1,-8,2,9)
- c.fillStyle=active?'#9b4a1f':'#593720';c.fillRect(-6,-11,12,10);c.strokeRect(-6,-11,12,10)
- c.fillStyle='#fff0bb';c.fillRect(-3,-6.8,6,1.6);c.fillRect(-.8,-9,1.6,6)
- }else if(id===5)houseArt(c,-11,-16,22)
- else tile(c,id,0,-12,-18,24)
+ c.fillStyle='#422b19';c.fillRect(-1.3,-7,2.6,8)
+ c.translate(0,-7+.48*beat)
+ if(active)c.scale(1.16,1.16)
+ oval(0,0,7.3,7.3,'#39210e')
+ oval(0,-.4,6.7,6.7,'#ebaf46')
+ oval(0,-.7,6.35,6.1,'#ffec9c')
+ oval(0,-.4,5.45,5.45,active?'#408044':'#593b23')
+ c.fillStyle='#fff4bf';c.fillRect(-3.3,-1.25,6.6,1.85);c.fillRect(-.93,-3.65,1.86,6.6)
+ }else{
+ const t=moving&&p.placed!=null?Math.min(1,Math.max(0,(time-p.placed)*1.8)):1
+ if(t<1){
+ for(let j=0;j<9;j++)oval((j-4)*3*t,-Math.sin(Math.PI*t)*(2+j%3),2*(1-t),1.6*(1-t),'#f4cb85aa')
+ c.scale(.8+.2*t,.3+.7*t+.22*Math.sin(Math.PI*t))
+ }
+ if(id===5)houseArt(c,-12,-19,24)
+ else tile(c,id,0,-13,-21,26)
+ if(moving&&t===1){
+ for(let j=0;j<3;j++){
+ const f=(now*.55+j/3+x)%1
+ c.globalAlpha=Math.sin(f*Math.PI)*.68
+ if(id===5||id===0)oval((id===5?-6:-5)+2*Math.sin(f*4+x),-18-f*10,.6+f*1.6,.8+f*1.3,'#fff2dc')
+ if(id===3)oval(Math.sin(f*8+x)*5,-15-f*11,.72,.95,'#ffd3ff')
+ if(id===2)oval(6+j,-3-f*6,.5,.75,'#fff5b4')
+ if(id===1)oval(3+f*7,-6-Math.sin(f*3)*3,.6,.35,'#ffd786')
+ }
+ }
+ }
  c.restore()
  }
 }

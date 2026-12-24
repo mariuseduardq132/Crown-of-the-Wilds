@@ -101,3 +101,37 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
  #game #market #shop small,.marketNote{font-size:2.3vw}
  #game .marketHead button,#game .marketHead button:last-child,.marketHead strong{font-size:3vw;padding:1vw}
 }
+
+#battleMenu .row+.row{margin-top:8px}
+#battleMenu .row button{padding-inline:6px;min-width:0}
+@keyframes unseal{from{opacity:0;translate:0 7px;scale:.96}to{opacity:1;translate:0 0;scale:1}}
+@keyframes candlelight{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ dialog[open],#market:not([hidden]),#veil:not([hidden]){animation:unseal .21s ease-out}
+ dialog[open]::backdrop,#world:not([hidden]),#campaigns:not([hidden]),#home:not([hidden]){animation:candlelight .22s ease-out}
+ #shop button{animation:unseal .16s ease-out backwards;transition:transform .13s,border-color .13s}
+ #shop button:nth-child(2){animation-delay:25ms}
+ #shop button:nth-child(3){animation-delay:50ms}
+ #shop button:nth-child(n+4){animation-delay:75ms}
+ #game button:enabled:active{scale:.95}
+}
+
+#game{width:min(99vw,190dvh,1920px)}
+#game #fieldTools{position:absolute;bottom:1%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.32cqw;white-space:nowrap;z-index:2}
+#game #fieldTools button,#game #fieldTools #baseKind{width:auto;padding:.45cqw .65cqw;font:bold 1.1cqw Georgia!important;min-height:2.55cqw;border-radius:.55cqw}
+#game #radar{position:absolute;bottom:8%;left:27%;width:18cqw;z-index:4;background:#28180e;padding:.45cqw;border:2px ridge #dfae56;border-radius:.6cqw}
+#game #radar #mini{width:100%}
+#game #market #tabs{margin:0;display:flex;flex:0 1 auto}
+#game #market #tabs button{flex:none;padding:.25cqw 1cqw;height:auto;min-height:0;font:bold 1.12cqw Georgia}
+#game #market #tabs button.on{background:linear-gradient(#ffda79,#ba7626);color:#281007;text-shadow:none}
+#market #stationed{justify-content:safe center;max-height:3.4cqw}
+#game #market #shop button{animation:none}
+@media(max-width:750px) and (orientation:portrait){
+ #game #fieldTools{bottom:auto;top:102%;width:100%;justify-content:center;flex-wrap:wrap}
+ #game #fieldTools button,#game #fieldTools #baseKind,#game #market #tabs button{font-size:2.75vw!important;padding:1vw}
+ #game #radar{top:120%;bottom:auto;width:48vw}
+ #game #market{top:128%!important}
+ #game:has(#market:not([hidden])){margin-bottom:62vw}
+ #market #stationed{max-height:8vw}
+ #market #stationed canvas{width:7vw}
+}

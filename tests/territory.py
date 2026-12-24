@@ -18,6 +18,7 @@ with sync_playwright() as pw:
  t.locator('#game').screenshot(path='/tmp/humans.png')
  t.evaluate("session='Sandbox';faction=1;custom={rich:1,land:0,count:1,house:0};route=Array(15).fill(0);battle(0);draw()")
  t.locator('#game').screenshot(path='/tmp/elves.png')
+ t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#shop button:has-text("Elf Archer")')
  t.evaluate('dispatchClick(nodes[3]);for(let i=0;i<1200;i++)tick(.05);run=false;draw()')
  assert t.evaluate('nodes[3].o===1&&ground!==fadingGround')

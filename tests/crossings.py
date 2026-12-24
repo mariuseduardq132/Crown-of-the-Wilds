@@ -18,6 +18,7 @@ with sync_playwright() as p:
  t.wait_for_function('terrainTwo.naturalWidth||art[1].naturalWidth')
  assert t.evaluate("!tabs.innerText.includes('Evolution')")
  t.locator('#game').screenshot(path='/tmp/realm13.png')
+ t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")')
  t.click('#shop button:has-text("Goblin")')
  t.evaluate('run=false;selectUnits(team);draw()')

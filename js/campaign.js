@@ -187,7 +187,13 @@ function finish(won){queueMicrotask(ambience);
  overlay(won?(level==13?'Campaign complete!':level%2?factions[enemy]+' conquered!':'Victory!')+report():'Defeat',won?'Campaign Map':'Try Again')
 }
 start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}
-back.onclick=()=>{run=false;if(session=='Story')showWorld();else screenOf(home)}
+function exitBattle(toMap){
+ run=false;drag=null;closeMarket();options.close()
+ if(toMap&&session==='Story')showWorld(level>=6?1:0)
+ else screenOf(home)
+}
+back.onclick=()=>exitBattle(true)
+leaveBattle.onclick=()=>exitBattle(false)
 go.onclick=()=>end&&session!='Story'?(screenOf(home),showBook('Battle')):end?(victory?showWorld():init()):pause.click()
 const sheet=new Image()
 sheet.onload=()=>{dirty=true;if(!game.hidden)ui()}

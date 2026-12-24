@@ -293,3 +293,6 @@ Castles have three plots, villages and mage towers two. Use the + signs or Build
 
 ## 0.18.0
 Click an operational friendly settlement to open its local shop. Realm, Recruit and Build reuse the dock actions. Mage towers offer magic recruits and construction. Click × to restore the dock. Campaign sites without an explicit starting owner belong to the defending nation. Other modes retain neutral sites. Friendly strikes, sieges and residual friendly siege damage are ignored. Run python3 tests/market.py in Chromium to exercise the three site types and friendly damage guards.
+
+## 0.19.0
+The permanent recruitment dock is retired. Click a settlement for its shop and garrison, or + for Build. Minimap toggles the radar and zoom controls. Escape → Back to Map returns to the current campaign chapter. Back to Main Menu ends the battle in any mode. Construction effects and menu transitions respect reduced motion. Run tests/navigation19.py, tests/plots.py and tests/market.py with Chromium and Playwright.

@@ -25,7 +25,7 @@ with sync_playwright() as pw:
   t.locator('#market').screenshot(path='/tmp/'+kind+'.png')
   t.locator('#market #shop button:enabled').first.click()
   assert t.evaluate('()=>selected.inside===sel&&defenders(nodes[sel]).length>0')
-  t.click('#market button:last-child')
+  t.click('#market [aria-label="Close recruitment"]')
   t.evaluate('()=>selectUnits([])')
  assert t.evaluate("""()=>{
  if(nodes.some(a=>!a.o))return false

@@ -25,6 +25,7 @@ with sync_playwright() as pw:
  print('assets OK')
  t.click('#start');t.locator('.flag').first.click();t.click('#courtBtn');t.click('#court form button');t.click('.active')
  t.wait_for_function('ground&&keeps.naturalWidth')
+ t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Goblin")')
  assert t.evaluate('team.length===16')
  t.click('[data-action=a9]');t.click('#manageBtn');t.click('#book form button')

@@ -21,6 +21,7 @@ with sync_playwright() as pw:
   assert t.evaluate('nodes.every(a=>a.place)&&architecture(nodes[sel])===faction')
  t.evaluate("faction=3;showWorld();battle(6);draw()")
  t.locator('#game').screenshot(path='/tmp/newlate.png')
+ t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:has-text("Build")')
  t.locator('#game').screenshot(path='/tmp/construction.png')
  t.set_viewport_size(dict(width=390,height=844))

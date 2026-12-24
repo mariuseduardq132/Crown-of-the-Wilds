@@ -21,6 +21,7 @@ with sync_playwright() as pw:
  t.select_option('#baseKind',label='Village')
  assert t.locator('#shop button:has-text("Mage")').count()==0
  t.select_option('#baseKind',label='Castle')
+ t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")')
  t.click('#shop button:has-text("Goblin")');t.click('#shop button:has-text("Goblin")')
  assert t.evaluate('team.length===32&&selection().length===16')

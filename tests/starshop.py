@@ -37,6 +37,7 @@ with sync_playwright() as pw:
  t.locator('#guildList button').nth(2).click()
  assert t.evaluate('balance(0)===1&&licensed(0,2)&&!licensed(1,2)')
  t.reload();t.click('#start');t.locator('.flag').first.click();t.click('.active')
+ t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Crown Wolf")')
  assert t.evaluate("balance(0)===1&&team.length===squadCaps[2]&&team[0].nation===0")
  t.evaluate("session='Sandbox';battle(0);recruit(1);dispatchClick(nodes[1]);run=false;for(let i=0;i<2000&&nodes[1].n>nodes[1].cap*.42;i++)tick(.05);draw()")

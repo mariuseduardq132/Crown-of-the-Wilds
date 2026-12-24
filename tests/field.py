@@ -40,6 +40,7 @@ with sync_playwright() as p:
    pos=dict(x=r['width']*x/640,y=r['height']*y/332)
    if width==390:loc.tap(position=pos)
    else:loc.click(position=pos)
+  t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
   click('#tabs button:text-is("Recruit")')
   click('#shop button:has-text("Goblin")')
   assert t.evaluate('team.length==16&&selection().length==16')

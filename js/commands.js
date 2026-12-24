@@ -35,7 +35,7 @@ function panel(){
  if(!b.can())return
  cue(2);charge(cost)
  if(i===4){a.tier=2;a.n+=a.cap;a.cap*=2}
- else{a.plots[slot.slot]=i;chosenLot=null}
+ else{a.plots[slot.slot]=i;slot.placed=time;chosenLot=null;closeMarket()}
  a.rebuilt=time+2;run=true;dirty=true;ui()
  })
  const icon=document.createElement('canvas');icon.width=icon.height=96
@@ -98,12 +98,13 @@ map.onpointerdown=e=>{
  drag={p:local(e),x:view.x,y:view.y,box:e.button===2,start:cursor(e),end:cursor(e)}
 }
 map.onpointermove=e=>{
- if(!drag)return
+ if(!drag){hoverLot=lotAt(cursor(e));return}
  const p=local(e)
  if(dist(drag.p,p)>3)drag.pan=true
  if(drag.box){drag.end=cursor(e);return}
  if(drag.pan)aim(drag.x+(drag.p.x-p.x)/view.z,drag.y+(drag.p.y-p.y)/view.z)
 }
+map.onpointerleave=()=>hoverLot=null
 map.onpointercancel=()=>drag=null
 map.onpointerup=e=>{
  const d=drag;drag=null
@@ -129,21 +130,31 @@ function selectionBox(){
 }
 function overlay(t,b){closeMarket();title.textContent=t;go.textContent=b;veil.hidden=false}
 pause.onclick=()=>{if(end)return;paused=!paused;if(paused)overlay('Paused','Resume');else veil.hidden=true;ui()}
-reset.onclick=init;speed.onclick=()=>{rate=3-rate;speed.textContent=rate+'×'}
+reset.onclick=()=>{closeMarket();init()};speed.onclick=()=>{rate=3-rate;speed.textContent=rate+'×'}
 
-// Share the actual purchase buttons with the dock so costs and permissions stay identical.
+// Keep a single shop, anchored to the active settlement.
 let marketSite=null
 const market=document.createElement('div')
 market.id='market'
 market.hidden=true
-market.innerHTML='<div class="crest"><canvas width="128" height="128"></canvas></div><div class="marketHead"><strong></strong><button>Realm</button><button>Recruit</button><button>Build</button><button aria-label="Close recruitment">×</button></div><div class="marketNote"></div>'
-map.parentElement.append(market)
-const marketButtons=[...market.querySelectorAll('button')]
-marketButtons.forEach((b,i)=>b.onclick=()=>i===3?closeMarket():tabs.children[i].click())
+market.innerHTML='<div class="crest"><canvas width="128" height="128"></canvas></div><div class="marketHead"><strong></strong><button aria-label="Close recruitment">×</button></div><div class="marketNote"></div>'
+map.parentElement.append(market,fieldTools,radar)
+fieldTools.append(baseSlot,magic,musterBtn,clearUnit)
+radarToggle.onclick=()=>{
+ radar.hidden=!radar.hidden
+ radarToggle.setAttribute('aria-expanded',String(!radar.hidden))
+}
+const dismissMarket=market.querySelector('button')
+dismissMarket.onclick=closeMarket
+dismissMarket.before(tabs)
+market.insertBefore(shop,market.lastChild)
+market.insertBefore(stationed,market.lastChild)
+const marketButtons=[...tabs.children]
+
 function closeMarket(){
  if(!marketSite)return
  marketSite=null;market.hidden=true
- tabs.parentElement.append(shop)
+
 }
 function openMarket(a){
  mode=a.tower?'Recruit':'Realm'
@@ -152,17 +163,17 @@ function openMarket(a){
  market.hidden=false
  market.style.setProperty('--realm',shades[faction])
  market.querySelector('strong').textContent=a.place
- market.insertBefore(shop,market.lastChild)
+ radar.hidden=true;radarToggle.setAttribute("aria-expanded","false")
  const x=(a.x-view.x)*view.z,y=(a.y-view.y)*view.z
  market.style.left=clamp(x/6.4,32,68)+'%'
- market.style.top=(y<190?clamp(y+30,52,209):clamp(y-147,38,205))/3.32+'%'
+ market.style.top=(y<155?clamp(y+28,52,176):clamp(y-161,38,166))/3.32+'%'
  const pic=market.querySelector('canvas'),g=pic.getContext('2d')
  g.clearRect(0,0,128,128)
  const sheet=a.castle?keeps:hamlets
  if(sheet.naturalWidth)g.drawImage(keepFrame(sheet,faction,a.castle,a.tower),0,0,128,128)
 }
 function refreshMarket(){
- marketButtons[0].hidden=marketSite.tower
+ marketButtons[1].hidden=marketSite.tower
  for(const b of marketButtons)b.classList.toggle('active',b.textContent===mode)
  market.lastChild.textContent=siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'Squads '+squadCount()+' / '+squadLimit())
 }

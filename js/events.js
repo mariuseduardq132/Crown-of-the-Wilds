@@ -20,6 +20,7 @@ document.querySelector('[data-action="a18"]').onclick = () => { switchRealms(1) 
 document.querySelector('[data-action="a19"]').onclick = () => { selectRealm() }
 
 options.addEventListener('beforetoggle',()=>{
+ back.hidden=session!=='Story'
  if(!game.hidden)missionName.textContent=game.querySelector('strong').textContent+' · '+session
 })
-for(const id of ['back','reset'])document.getElementById(id).addEventListener('click',()=>options.close(),true)
+for(const id of ['reset'])document.getElementById(id).addEventListener('click',()=>options.close(),true)

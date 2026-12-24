@@ -8,6 +8,7 @@ const available=i=>session!='Story'||licensed(faction,i)
 const pay=cost=>cost.every((v,i)=>stock[i]>=v)
 function charge(cost){cost.forEach((v,i)=>stock[i]-=v)}
 function begin(){
+ closeMarket();radar.hidden=true;radarToggle.setAttribute("aria-expanded","false")
  resetArmy();grouping=false;signals=[];transfer=false;readyAt=0;casting=false;wave=pointer=null
  run=false
  stock=[100,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Realm';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''

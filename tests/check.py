@@ -23,6 +23,7 @@ with sync_playwright() as p:
     l.tap() if mobile else l.click()
    touch('nav button:has-text("War Table")')
    touch('#choices button')
+   t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
    touch('#shop button')
    touch('[data-action=a9]');touch('#manageBtn')
    for page in ['Orders','City','Research','Forge','Envoys','Army']:

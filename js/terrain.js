@@ -109,6 +109,10 @@ function landscape(){
 }
 const goods=new Image()
 goods.onload=()=>{dirty=true;if(!game.hidden)ui()}
+const cottage=new Image()
+cottage.onload=()=>{dirty=true;loop.still=false}
+cottage.src='assets/models/buildings/cottage.webp'
+const quieterMotion=matchMedia('(prefers-reduced-motion: reduce)')
 goods.src='assets/textures/ui/resources.webp'
 let transfer=false,signals=[]
 function tile(g,i,row,x,y,w){

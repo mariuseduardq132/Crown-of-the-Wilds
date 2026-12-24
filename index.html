@@ -51,7 +51,7 @@
 <nav><button id=start>Start Game</button><button data-action="a0">♫　Playlist</button><button data-action="a1">⚙　Settings</button><button data-action="a2">War Table</button><button data-action="a3">Legacy saves</button></nav>
 <div id=musicBar><button id=toggle>▶</button><button id=nowPlaying data-action="a4"></button><button id=next>▶▶</button></div></div>
 <dialog id=options><h2>Settings</h2>
-<div id=battleMenu><div id=missionName></div><div class=row><button id=manageBtn data-action="a10">Manage</button><button id=back>Map</button><button id=reset>Restart</button></div></div>
+<div id=battleMenu><div id=missionName></div><div class=row><button id=manageBtn data-action="a10">Manage</button><button id=reset>Restart</button></div><div class=row><button id=back>Back to Map</button><button id=leaveBattle>Back to Main Menu</button></div></div>
 <label>Music volume <input type=range id=volume value=45><output id=percent></output></label>
 <label>Sound effects <input type=range id=effects value=50><output id=amount></output></label>
 <label>Graphics quality<select id=quality><option>High</option><option>Medium</option><option>Low</option><option>Ultra</option></select></label>
@@ -67,7 +67,7 @@
 <article><canvas id=map width=1920 height=996></canvas><span id=score></span><div id=clockBar></div><div id=objective></div><aside hidden id=veil><div id=title></div><button id=go></button></aside></article>
 
 <div id=orders><select id=baseKind aria-label="Starting settlement" title="Starting settlement" data-base-style><option>Castle</option><option>Village</option><option>Mage Tower</option></select><span class="orderTip">Click squad · Right-drag for multiple squads</span><span id=troopStatus></span></div>
-<section id=hint></section><div id=dock><div id=radar><canvas width=288 height=150 id=mini></canvas><div id=zoom><button data-action="a11">−</button><button data-action="a12">Fit</button><button data-action="a13">+</button></div></div><div id=inspector><div id=siteTitle></div><div id=siteInfo></div><div id=stationed></div><div id=statsLine></div><div id=baseSlot></div></div><div id=actions><div id=tabs><button>Recruit</button><button>Realm</button><button>Build</button><button id=clearUnit>Garrison</button><button id=magic></button><button id=musterBtn data-action="a14">All</button></div><div id=shop></div></div></div>
+<section id=hint></section><div id=fieldTools><button id=radarToggle aria-expanded="false">Minimap</button></div><div id=dock hidden><div id=radar hidden><canvas width=288 height=150 id=mini></canvas><div id=zoom><button data-action="a11">−</button><button data-action="a12">Fit</button><button data-action="a13">+</button></div></div><div id=inspector><div id=siteTitle></div><div id=siteInfo></div><div id=stationed></div><div id=statsLine></div><div id=baseSlot></div></div><div id=actions><div id=tabs><button>Recruit</button><button>Realm</button><button>Build</button><button id=clearUnit>Garrison</button><button id=magic></button><button id=musterBtn data-action="a14">All</button></div><div id=shop></div></div></div>
 
 
 

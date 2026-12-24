@@ -18,6 +18,7 @@ with sync_playwright() as pw:
  t.keyboard.press('Escape');t.click('.pin.active')
  t.wait_for_function('()=>ground&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
  t.screenshot(path='/tmp/field17.png')
+ t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Goblin")')
  t.evaluate('()=>{for(let j=0;j<430;j++)tick(.05)}')
  t.keyboard.press('Escape');t.click('#back')
