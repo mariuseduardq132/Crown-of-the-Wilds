@@ -11,7 +11,7 @@
  if(kind==='Village'){recruit(5);ok(team.length===0,'no mage')}
  if(kind==='Mage Tower'){recruit(1);ok(!team.length,'no goblins');recruit(5);ok(team.length===5,'mages');init()}
  }
- recruit(1);ok(team.length===16&&stock[0]===9999-144,'fixed price')
+ recruit(1);ok(team.length===9&&stock[0]===9999-81,'fixed price')
  const u=team[0];enter(u,nodes[0]);u.hp=2;step(20);ok(u.hp>2&&u.hp<3,'healing')
  let log=[]
  for(const i of [1,3,4]){

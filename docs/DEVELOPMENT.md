@@ -272,3 +272,6 @@ Ultima rulare a comenzii `python3 tests/check.py` a trecut în Chromium. Sunt 65
 | advanced | 12 | Coaliție cu 3 adversari, bugete, import respins, cercetare, dificultăți și victorie simulată după 8 valuri |
 
 Playwright a verificat în plus deschiderea filelor Council, trecerea dintre War Table și campanie, exportul cu descărcare și reimportul fișierului. Nu s-au observat erori JavaScript sau mesaje de eroare în consolă pe rutele testate la 1440 × 900 și 390 × 844 cu atingere emulată. Testul de 300 de escadroane a verificat 30 de pași de simulare fără randare. Acesta nu măsoară FPS. În cursul dezvoltării a fost verificată separat reluarea progresului din versiunea anterioară cu șase misiuni terminate.
+
+## 0.15.2
+New squads start inside the recruiting site and keep their own banner. Regular sizes are 9, 9, 7, 6, 7, 5, 3. Realm sizes are 9, 7, 6. Existing saves retain their soldiers. Per-soldier prices stay fixed. Production and AI budget growth scale by 0.85. Scenario rewards and starting stock are unchanged. Run tests/recruitment.js in a loaded game page after preloading terrain textures.

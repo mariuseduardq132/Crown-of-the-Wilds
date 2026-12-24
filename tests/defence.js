@@ -2,7 +2,7 @@
  session='Sandbox';faction=0;custom={rich:1,land:1,count:1,house:0};route=Array(15).fill(1);battle(0);fog.checked=false
  const ok=(v,k)=>{if(!v)throw Error(k)}
  init();recruit(3);selectUnits([]);draw()
- dispatchClick(team[0]);ok(selection().length===6,'orc click')
+ dispatchClick(badges[0]);ok(selection().length===6,'orc click')
  selectUnits([]);dispatchClick(badges[0]);ok(selection().length===6,'portrait')
  team[0].hp=0;tick(.05);draw()
  ok(selection().length===5&&badges[0].fraction===5/6,'casualty')

@@ -1,6 +1,6 @@
 // Fixed base strength keeps squad identity stable through upgrades and damage.
-const squadCaps=[20,16,10,6,8,5,3,12,10,6,8,8,5]
-const realmCaps=[16,10,6]
+const squadCaps=[9,9,7,6,7,5,3,9,7,6,7,7,5]
+const realmCaps=[9,7,6]
 function squadSize(u){return u.guard?realmCaps[u.role]||6:squadCaps[u.i]}
 function organise(list){
  const current=new Map()
@@ -62,7 +62,8 @@ function purchase(i,realm=false){
  recruits.push(u)
  }
  if(decree(3))for(const u of recruits)u.hp=u.max=Math.ceil(u.max*1.12)
- deploy(recruits,a)
+ organise(recruits)
+ for(const u of recruits){u.assigned=true;enter(u,a)}
  if(!realm)chosen=i
  selectUnits(recruits);run=true;dirty=true;ui()
 }

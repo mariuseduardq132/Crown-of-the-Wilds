@@ -56,7 +56,9 @@ function worldStart(){
  nameSettlements();visited=nodes.map(a=>a.o===1);chapterQuest();sight()
 }
 function alertGame(text){state.alert=text;state.until=time+4}
-function yieldAt(a,i){
+const productionRate=.85
+function yieldAt(a,i){return productionRate*baseYield(a,i)}
+function baseYield(a,i){
  if(!operational(a))return 0
  if(a.tower&&i===3)return 1.4
  const n=[a.castle?1:3,.39,.45,.24,.31,.14][i]
@@ -81,9 +83,9 @@ function upkeep(dt){
  for(let i=0;i<6;i++)stock[i]=clamp(stock[i],0,cap)
  state.morale=clamp(state.morale+dt*(stock[2]>0?.6:-3),15,100)
  }
- state.foe+=dt*(waveMode()?16:nodes.filter(n=>n.o==2).length*1.85)*mod()
- if(state.branch==2)stock[3]+=dt*.5
- if(state.trade){stock[0]+=dt*.8;stock[5]+=dt*.16}
+ state.foe+=dt*productionRate*(waveMode()?16:nodes.filter(n=>n.o==2).length*1.85)*mod()
+ if(state.branch==2)stock[3]+=dt*productionRate*.5
+ if(state.trade){stock[0]+=dt*productionRate*.8;stock[5]+=dt*productionRate*.16}
  if(time>=state.next){
  state.next+=40
  const i=[1,3,0,5,4,2,5,3][scene]

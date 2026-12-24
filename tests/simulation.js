@@ -8,10 +8,10 @@ const q=astar({x:80,y:70},{x:80,y:188})
 ok(q.length>1&&q.every(v=>!blocked[indexAt(v)]),'crossing')
 ok(seen(nodes[1])&&seen(nodes[0])&&!visited[1],'sight')
 let before=stock.slice();step(20);ok(stock.every((n,i)=>n>before[i]),'income')
-recruit(0);order(selected,nodes[1]);step(5)
+recruit(0);marchUnits(selection(),nodes[1]);step(5)
 const snap=JSON.stringify(capture()),pos=selected.x
 step(10);restore(JSON.parse(snap))
-ok(team.length==20&&team[0].x==pos&&team[0].dest===nodes[1]&&team[0].path.length>0,'restore')
+ok(team.length==9&&team[0].x==pos&&team[0].dest===nodes[1]&&team[0].path.length>0,'restore')
 for(let slot of ['I','II','III','auto']){saveGame(slot,true);ok(validateSave(JSON.parse(localStorage.getItem(keyOf(slot)))),'slot')}
 let bad=false;try{validateSave({})}catch{bad=true}ok(bad,'bad file')
 init();stock.fill(999)

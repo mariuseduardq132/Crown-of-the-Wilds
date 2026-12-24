@@ -2,10 +2,10 @@
 session='Sandbox';faction=0;custom={rich:1,land:1,count:1,house:0};route=Array(15).fill(1);battle(0)
 let log=[]
 function check(b,k){if(!b)throw Error(k)}
-for(let n of [20,100]){
- init();const funds=stock[0];for(let k=0;k<n/20;k++)recruit(0);selectUnits(team);team[0].hp=4
+for(let n of [18,99]){
+ init();const funds=stock[0];for(let k=0;k<n/9;k++)recruit(0);selectUnits(team);team[0].hp=4
  check(stock[0]==funds-n*7,'price')
- for(let opt of quality.options){quality.value=opt.value;draw();check(drawn==n,'initial '+n)}
+ for(let opt of quality.options){quality.value=opt.value;draw();check(drawn==0&&team.every(sheltered),'initial '+n)}
  sendFormation(nodes[2],nodes[2])
  let gap=999
  for(let i=0;i<1200;i++){
