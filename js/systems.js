@@ -11,7 +11,7 @@ const stories=[
  ['Broken gates','Their champion waits behind the wall. Save your strongest spell.'],
  ['The long road','Scouts have lost the trail. Visit the settlements before dusk.'],
  ['Crown of thorns','Their archers command the pass. Draw them out.'],
- ['Silent banners','Our allies need supplies. Keep the farms standing.'],
+ ['Silent banners','Our allies need supplies. Keep the markets standing.'],
  ['The black gate','Only the gatekeeper stands between us and the sea.'],
  ['Landfall','Hold the crossroads while the fleet unloads.'],
  ['High tide','We have one chance to take the capital.'],
@@ -30,7 +30,7 @@ const capacity=()=>1400+owned().length*55+owned().filter(n=>n.extra.includes(4))
 const waveMode=()=>session=='Survival'||session=='Endless'
 function worldStart(){
  combatUntil=-1;makeGrid();scene=session=='Story'?enemy:custom.land
- loadLand(scene);stock.push(46,18);stock[0]+=260+(decree(0)?60:0);ai=12;baseKind.value='Castle'
+ loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=12;baseKind.value='Castle'
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:85,next:35,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
  for(let a of nodes){a.extra=[];a.heat=0}
  saveDue=20
@@ -57,18 +57,25 @@ function worldStart(){
 }
 function alertGame(text){state.alert=text;state.until=time+4}
 const productionRate=.85
-function yieldAt(a,i){return productionRate*baseYield(a,i)}
+const mageIncome=a=>operational(a)?Number(!!a.tower)+Number(a.extra.includes(5)):0
+function yieldAt(a,i){return productionRate*baseYield(a,i)+(i===1?mageIncome(a):0)}
 function baseYield(a,i){
  if(!operational(a))return 0
- if(a.tower&&i===3)return 1.4
- const n=[a.castle?1:3,.39,.45,.24,.31,.14][i]
- return (i===0&&a.o===1&&decree(2)?1.15:1)*(n+(i===3&&a.extra.includes(7)?.8:0)+(a.build==i?1.5:0)+(i==4&&a.extra.includes(3)?1:0))*(1+(a.tier-1)*.65)*([1,3,0,5,4,2,5,3][scene]==i?1.35:1)
+ const coins=i===0
+ const base=coins?(a.castle?1:3):.24
+ const bonus=coins?(a.build===0?1.5:a.build===2?1:0)+(a.extra.includes(3)?1:0)
+  :(a.build===3?1.5:a.build===2?.4:0)+(a.extra.includes(7)?.8:0)
+ const multiplier=(coins&&a.o===1&&decree(2)?1.15:1)*(1+(a.tier-1)*.65)*(weatherResource()===i?1.35:1)
+ return (base+bonus)*multiplier
 }
+function weatherResource(){return [1,1,0,1,0,0,0,1][scene]}
+function passiveBonus(i){return productionRate*(i===0?(state.trade?.8:0):((state.trade?.16:0)+(state.branch===2?.5:0)))}
+function incomeRate(i){return owned().reduce((sum,a)=>sum+yieldAt(a,i),passiveBonus(i))}
 function upkeep(dt){
- let allies=0
+
  for(let u of team){
  if(u.hp<=0)continue
- if(u.o==1)allies++
+
  if(sheltered(u)){if(operational(nodes[u.inside]))u.hp=Math.min(u.max,u.hp+dt*u.max*(nodes[u.inside].extra.includes(6)?.055:.035));continue}
  if(u.regen>time)u.hp=Math.min(u.max,u.hp+dt*1.6)
  if(state.peace<=time&&u.boss&&time>=u.ability&&u.hp>0){
@@ -80,16 +87,16 @@ function upkeep(dt){
  }
  const cap=capacity()
  if(session!='Sandbox'){
- stock[2]-=allies*dt*.028
- for(let i=0;i<6;i++)stock[i]=clamp(stock[i],0,cap)
- state.morale=clamp(state.morale+dt*(stock[2]>0?.6:-3),15,100)
+ state.morale=clamp(state.morale+dt*.6,15,100)
+ }
+ for(let i=0;i<2;i++){
+  stock[i]+=dt*passiveBonus(i)
+  if(session!=='Sandbox')stock[i]=clamp(stock[i],0,cap)
  }
  state.foe+=dt*productionRate*(waveMode()?16:nodes.filter(n=>n.o==2).length*1.85)*mod()
- if(state.branch==2)stock[3]+=dt*productionRate*.5
- if(state.trade){stock[0]+=dt*productionRate*.8;stock[5]+=dt*productionRate*.16}
  if(time>=state.next){
  state.next+=40
- const i=[1,3,0,5,4,2,5,3][scene]
+ const i=weatherResource()
  stock[i]+=24
  alertGame(climate[scene]+' · +24 '+icons[i])
  for(const u of team){

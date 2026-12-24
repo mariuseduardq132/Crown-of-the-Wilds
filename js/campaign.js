@@ -32,7 +32,7 @@ function prepareSiege(){
  held=0;objectiveType=level<6?0:[1,2,3,2,1,3,1,2][level-6]
  ai=Math.max(5,10-level*.55)
  if(level>=6){
- stock=[155,75,60,46]
+ stock=[155,46]
  nodes[0].n=38;nodes[1].cap=70;nodes[1].n=32+level
  nodes[4].n=12
  if(level>=10){nodes[3].o=2;nodes[3].n=16}
@@ -142,13 +142,21 @@ function showWorld(ch=progress[faction]>=6?1:0){
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
  const nums=ch?[7,8,9,10,11,12,13,14]:[0,1,2,3,4,5,6]
  const locate=j=>sites[route[j]%4][j%2]
- atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="'+nums.map(j=>locate(j).join(',')).join(' ')+'" fill="none" stroke="#382216" stroke-width="1"/><polyline points="'+nums.map(j=>locate(j).join(' ') ).join(' ')+'" fill="none" stroke="#ffdf91" stroke-width=".55" stroke-dasharray="1 1"/></svg>'
+ // Rounded trails with a dark underlay for legibility on snow and sand.
+ const trail=nums.map((j,i)=>{
+  const [x,y]=locate(j)
+  if(!i)return 'M'+x+' '+y
+  const [px,py]=locate(nums[i-1])
+  const bend=(i%2?1:-1)*Math.min(5,Math.hypot(x-px,y-py)*.12)
+  return 'Q'+((x+px)/2+bend)+' '+((y+py)/2-bend*1.6)+' '+x+' '+y
+ }).join(' ')
+ atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+trail+'" fill="none" stroke="#351f11aa" stroke-width=".92"/><path d="'+trail+'" fill="none" stroke="#ffda86" stroke-width=".53" stroke-linecap="round" stroke-dasharray=".32 1.22"/></svg>'
  for(let j of nums){
  let b=document.createElement('button'),[x,y]=locate(j),f=route[j]
  b.className='pin'+(j==done+1?' active':'');b.disabled=!j||j>done+1
  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+tones[j<=done?faction:f]
  const best=j?medals[faction].scores[j-1]:0
- b.innerHTML=(!j?'♛':j)+'<span>'+places[f][j%2]+(j?'<em>'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em>':'')+'</span>'
+ b.title=places[f][j%2];b.innerHTML='<i>'+(!j?'♛':j)+'</i><span>'+places[f][j%2]+(j?'<em>'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em>':'')+'</span>'
  b.onclick=()=>battle(j-1);atlas.append(b)
  }
 }

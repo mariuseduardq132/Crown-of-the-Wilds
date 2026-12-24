@@ -1,5 +1,5 @@
 const roster=['Slime','Goblin','Magic Wolf','Orc','Lizardfolk','Mage','Dragon']
-const prices=[7,9,13,19,17,25,48].map(g=>[g,0,0,0])
+const prices=[7,9,13,19,17,25,48].map(g=>[g,0])
 const gates=[0,0,1,2,3,4,5]
 const powers=['Regenerate','Plunder','Frost bite','Siege rage','Venom','Chain lightning','Flame nova']
 let stock,selected,team,fx,view,chosen,learn,mode,dirty,stampUI,flash
@@ -10,7 +10,7 @@ function charge(cost){cost.forEach((v,i)=>stock[i]-=v)}
 function begin(){
  resetArmy();grouping=false;signals=[];transfer=false;readyAt=0;casting=false;wave=pointer=null
  run=false
- stock=[100,48,38,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Realm';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
+ stock=[100,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Realm';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
  learn=roster.map(()=>({rank:0,xp:0,branch:0}))
  for(let a of nodes)Object.assign(a,{build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();for(const a of nodes)a.n=a.cap
  ui()
@@ -47,7 +47,7 @@ function tick(dt){
  time+=dt
  for(let a of nodes)if(a.o){
 
- if(a.o==1){for(let i=0;i<6;i++)stock[i]+=dt*yieldAt(a,i);}
+ if(a.o==1){stock[0]+=dt*yieldAt(a,0);stock[1]+=dt*yieldAt(a,1);}
  }
  upkeep(dt);if(time>=ai)strategy()
  field=team.filter(v=>!sheltered(v)&&v.hp>0)

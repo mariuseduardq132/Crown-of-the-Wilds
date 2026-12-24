@@ -3,7 +3,7 @@ let total=0
 function ok(x,n){if(!x)throw Error(n);total++}
 function step(n){while(n--&&!end)tick(.05)}
 session='Story';faction=0;showWorld();battle(0)
-ok(stock.length==6&&state.task=='Explore','opening')
+ok(stock.length==2&&state.task=='Explore','opening')
 const q=astar({x:80,y:70},{x:80,y:188})
 ok(q.length>1&&q.every(v=>!blocked[indexAt(v)]),'crossing')
 ok(seen(nodes[1])&&seen(nodes[0])&&!visited[1],'sight')
@@ -14,7 +14,7 @@ step(10);restore(JSON.parse(snap))
 ok(team.length==9&&team[0].x==pos&&team[0].dest===nodes[1]&&team[0].path.length>0,'restore')
 for(let slot of ['I','II','III','auto']){saveGame(slot,true);ok(validateSave(JSON.parse(localStorage.getItem(keyOf(slot)))),'slot')}
 let bad=false;try{validateSave({})}catch{bad=true}ok(bad,'bad file')
-init();stock.fill(999)
+init();stock.fill(9999)
 showBook('City')
 for(let i=0;i<4;i++){choices.children[0].click()}
 ok(nodes[sel].tier==5,'tier')

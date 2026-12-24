@@ -53,7 +53,7 @@ function chapterQuest(){
  if([3,8,12].includes(i))state.task='Defend'
  }
  if(state.task=='Defend')state.keep=sel
- if(journal[level-1]?.choice==1){state.rep=1;stock[2]+=12}
+ if(journal[level-1]?.choice==1){state.rep=1;stock[1]+=12}
  if(journal[level-1]?.choice==2){state.rep=-1;stock[0]+=20}
 }
 function checkTask(){
@@ -66,7 +66,7 @@ function checkTask(){
 }
 function activeSkill(){
  let u=selected
- if(!u||u.i>=7||u.guard||time<(u.cool||0)||stock[3]<8)return
+ if(!u||u.i>=7||u.guard||time<(u.cool||0)||stock[1]<8)return
  const near=team.filter(v=>dist(v,u)<55)
  if(u.i==0)u.regen=time+10
  if(u.i==1)stock[0]+=18
@@ -74,5 +74,5 @@ function activeSkill(){
  if(u.i==3){u.protect=time+7;u.haste=time+6}
  if(u.i==4)near.filter(v=>v.o==2).forEach(v=>v.poison=10)
  if(u.i==5||u.i==6)near.filter(v=>v.o==2).forEach(v=>v.hp-=u.i==5?6:9)
- stock[3]-=8;u.cool=time+16;wave={x:u.x,y:u.y,start:time};run=true
+ stock[1]-=8;u.cool=time+16;wave={x:u.x,y:u.y,start:time};run=true
 }

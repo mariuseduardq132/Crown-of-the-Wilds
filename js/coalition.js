@@ -27,7 +27,7 @@ function councilAI(){
 function extraEnvoys(act){
  if(session!='Custom Battle')return
  for(let a of nodes.filter(v=>v.command&&v.o==2)){
- act('Buy 45s of neutrality · '+factions[a.realm],[24,0,10],()=>{
+ act('Buy 45s of neutrality · '+factions[a.realm],[34],()=>{
  a.treaty=time+45;state.rep--;a.wallet=(a.wallet||0)+24
  },state.rep>=1&&!(a.treaty>time))
  }
@@ -35,10 +35,10 @@ function extraEnvoys(act){
 function doctrine(act){
  if(state.tech<1)return
  if(state.branch==null){
- act('Wardens · stronger fort volleys',[35,14,0,0,8],()=>state.branch=1)
- act('Mystics · mana recovery',[35,10,0,0,0,8],()=>state.branch=2)
+ act('Wardens · stronger fort volleys',[57],()=>state.branch=1)
+ act('Mystics · mana recovery',[45,8],()=>state.branch=2)
  }else if(!state.mastery){
- act(state.branch==1?'Ramparts · 30 extra defense capacity':'Astral well · spells recharge 6s faster',[90,20,0,0,20,8],()=>{
+ act(state.branch==1?'Ramparts · 30 extra defense capacity':'Astral well · spells recharge 6s faster',[130,8],()=>{
  state.mastery=true
  if(state.branch==1)owned().forEach(a=>a.cap+=30)
  },state.tech>=3)

@@ -92,8 +92,19 @@ function drawSettlement(a,i){
  const size=clamp(7.7/view.z**.45,5,7.7)
  c.save();c.font='bold '+size+'px Georgia';c.textAlign='center'
  const width=c.measureText(label).width+8,ty=y+16
- c.fillStyle='#101b20dc';c.beginPath();c.roundRect(x-width/2,ty-size,width,size+3,2);c.fill()
- c.fillStyle=active?'#ffde8d':'#fff4d8';c.fillText(label,x,ty)
+ const plaque=c.createLinearGradient(0,ty-size,0,ty+3)
+ plaque.addColorStop(0,active?'#ffe6a2':'#875531')
+ plaque.addColorStop(1,active?'#dca95e':'#402311')
+ c.fillStyle=plaque;c.strokeStyle='#321d0c';c.lineWidth=.85
+ c.beginPath()
+ for(const sign of [-1,1]){
+  const edge=x+sign*width/2
+  c.lineTo(edge,ty+(sign<0?2:-size))
+  c.lineTo(edge-sign*2,ty-size/2+1)
+  c.lineTo(edge,ty+(sign<0?-size:2))
+ }
+ c.closePath();c.fill();c.stroke()
+ c.fillStyle=active?'#321b09':'#fff1c8';c.fillText(label,x,ty)
  if(state.task==="Explore"&&!visited[i]){c.fillStyle="#ffdc74";c.fillText("◆",x-width/2-4,ty)}
  bar(x,ty+3,a.n/a.cap,damage>.6?'#ff764d':k)
  if(!a.ruin&&(active||a.pressure>0||a.rebuilding)){

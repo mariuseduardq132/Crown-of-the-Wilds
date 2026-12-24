@@ -1,6 +1,6 @@
-const icons=['Gold','Wood','Food','Mana','Stone','Crystal'], symbols=['●','▰','♨','✦'], hues=['#ffdb68','#e6af7f','#aee088','#a9b5ff']
+const icons=['Coins','Mana'], symbols=['●','✦']
 const costText=v=>v.map((n,i)=>n?symbols[i]+n:'').filter(Boolean).join(' ')
-const buildings=['Mint','Sawmill','Farm','Sanctum','Fortify']
+const buildings=['Mint','Sawmill','Market','Sanctum','Fortify']
 function panel(){
  dirty=false;shop.replaceChildren()
  function card(label,sub,action,idx){
@@ -15,7 +15,7 @@ function panel(){
  const n=squadCaps[i],price=n*priceAt(i),ok=unlockedAt(site,i)
  const b=card(recruitsByRealm[faction][i],ok?'':'Unlock · '+starPrices[i]+' ★',()=>recruit(i),74+7*faction+i)
  if(ok)showCost(b.lastChild,[price]);else b.classList.add('locked')
- b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' gold · HP '+stats(i).hp+' · Damage '+stats(i).atk.toFixed(1)+' · Range '+stats(i).range
+ b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+stats(i).hp+' · Damage '+stats(i).atk.toFixed(1)+' · Range '+stats(i).range
  b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n
  })
  if(mode=='Realm')(blood()?houseUnits[blood()]:units[faction]).forEach((v,i)=>{
@@ -27,8 +27,8 @@ function panel(){
  b.can=()=>site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n
  })
  if(mode=='Build')buildings.forEach((name,i)=>{
- const a=nodes[sel],cost=i==4?[40,24,0,8]:[25,15,0,0]
- let b=card(name,(i==4?'Boost output & walls':'+1.5 '+icons[i]+'/s')+' · '+costText(cost),()=>{
+ const a=nodes[sel],cost=[[40],[32],[46],[40],[64,8]][i]
+ let b=card(name,['+1.5 coins/s','−10% recruits','+1 coin & 0.4 mana/s','+1.5 mana/s','Output & walls'][i]+' · '+costText(cost),()=>{
  cue(2);charge(cost);if(i==4){a.tier=2;a.n+=a.cap;a.cap*=2}else a.build=i;a.rebuilt=time+2
  run=true;dirty=true;ui()
  })
@@ -58,6 +58,7 @@ function ui(){
  if(state.task=='Explore')objective.textContent='Visit ◆ sites · '+visited.filter(Boolean).length+'/'+nodes.length
  if(state.task=='Defend')objective.textContent='Defend your keep · '+Math.max(0,Math.ceil(90-time))+'s'
  if(state.until>time)hint.textContent=state.alert
+ hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
  if(waveMode())objective.textContent='Wave '+state.wave+' · Next raid in '+Math.ceil(state.nextWave-time)+'s'
  if(session=='Sandbox')objective.textContent='Sandbox · Training grounds'
  if(team.some(v=>v.boss))objective.textContent+=' · '+wardens[enemy]+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP' 

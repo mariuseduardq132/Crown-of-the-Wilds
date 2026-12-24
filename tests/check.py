@@ -24,11 +24,11 @@ with sync_playwright() as p:
    touch('nav button:has-text("War Table")')
    touch('#choices button')
    touch('#shop button')
-   touch('#journalBtn')
+   touch('[data-action=a9]');touch('#journalBtn')
    for page in ['Journal','City','Research','Forge','Envoys','Army','Saves']:
     touch('#pages button:has-text("'+page+'")')
    touch('#book form button')
-   touch('#back');touch('#start');touch('.flag');touch('.active')
+   touch('[data-action=a9]');touch('#back');touch('#start');touch('.flag');touch('.active')
    t.wait_for_timeout(450)
    t.screenshot(path='/tmp/alpha5'+str(mobile)+'.png')
    if not mobile:

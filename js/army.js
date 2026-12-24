@@ -44,7 +44,7 @@ function resetArmy(){
 }
 function priceAt(i,realm=false,a=nodes[sel]){
  const price=realm?realmPrice[i]:prices[i][0]
- return Math.max(1,Math.ceil(price*(a?.extra?.includes(0)?.8:1)))
+ return Math.max(1,Math.ceil(price*(a?.extra?.includes(0)?.8:1)*(a?.build===1?.9:1)))
 }
 function spawn(a,i,hp=0){
  const s=stats(i,a.o),id=++serial

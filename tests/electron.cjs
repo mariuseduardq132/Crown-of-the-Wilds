@@ -26,6 +26,11 @@ const assert=require('node:assert')
   }
   return true
  }),'Incomplete terrain at level entry')
+ await w.keyboard.press("Escape")
+ await w.waitForSelector("#battleMenu")
+ assert.equal(await w.locator("#gold b").count(),2)
+ await w.keyboard.press("Escape")
+ await w.waitForSelector("#options",{state:"hidden"})
  await w.click('#tabs button:text-is("Recruit")');await w.click('#shop button:has-text("Goblin")')
  assert.equal(await w.evaluate(()=>team.length),9)
  assert(await w.evaluate(()=>team.every(u=>sheltered(u)&&u.inside===sel)&&new Set(team.map(u=>u.squad)).size===1))

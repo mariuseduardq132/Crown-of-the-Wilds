@@ -2,7 +2,7 @@ const baseSites=j=>[4,6,8,9,9,11,7,8,9,9,10,11,12,13][j]
 const keyOf=s=>'wilds.v5.'+s
 function capture(){
  const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y}
- return {version:6,roads:2,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
+ return {version:7,roads:2,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
  team:team.map(({path,dest,home,...u})=>({...u,path:path.map(ref),dest:ref(dest),home:ref(home)})),
  records:factions.map((_,i)=>['quest','skills','notes'].map(k=>localStorage.getItem('wilds.'+k+i)))}
 }
@@ -14,14 +14,14 @@ function validateSave(d){
  const int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n
  const list=(a,n)=>Array.isArray(a)&&a.length==n
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)
- if(![5,6].includes(d?.version)||!int(d.faction,8)||!int(d.enemy,8)||!int(d.level,14)||!list(d.stock,6)||!d.stock.every(Number.isFinite)||!list(d.route,15)||!d.route.every(i=>int(i,8))||!list(d.progress,8)||!d.progress.every(i=>int(i,15))||!list(d.learn,7)||!d.learn.every(l=>int(l.rank,10)&&Number.isFinite(l.xp))||!d.state||!list(d.state.gear,4)||!point(d.view)||!Number.isFinite(d.time)||!Array.isArray(d.nodes)||d.nodes.length>16||d.nodes.length<4||!d.nodes.every(n=>point(n)&&Array.isArray(n.extra))||!Array.isArray(d.team)||d.team.length>1250||!d.team.every(u=>point(u)&&Array.isArray(u.path)&&u.path.length<3000&&int(u.i,13))||!['Story',...modes].includes(d.session))throw Error('Invalid save')
+ if(![5,6,7].includes(d?.version)||!int(d.faction,8)||!int(d.enemy,8)||!int(d.level,14)||!list(d.stock,d.version===7?2:6)||!d.stock.every(Number.isFinite)||!list(d.route,15)||!d.route.every(i=>int(i,8))||!list(d.progress,8)||!d.progress.every(i=>int(i,15))||!list(d.learn,7)||!d.learn.every(l=>int(l.rank,10)&&Number.isFinite(l.xp))||!d.state||!list(d.state.gear,4)||!point(d.view)||!Number.isFinite(d.time)||!Array.isArray(d.nodes)||d.nodes.length>16||d.nodes.length<4||!d.nodes.every(n=>point(n)&&Array.isArray(n.extra))||!Array.isArray(d.team)||d.team.length>1250||!d.team.every(u=>point(u)&&Array.isArray(u.path)&&u.path.length<3000&&int(u.i,13))||!['Story',...modes].includes(d.session))throw Error('Invalid save')
  if(d.nodes.length!==baseSites(d.level)+Number(!!d.nodes.at(-1).tower)||!int(d.ratings,5)||!int(d.custom?.land,8)||!int(d.custom?.house||0,6)||!Array.isArray(d.visited)||!d.journal||!Number.isFinite(d.view.z)||d.view.z<1||d.view.z>3||!Number.isFinite(d.ai)||!Number.isFinite(d.held)||d.team.some(u=>!Number.isFinite(u.hp+u.atk+u.max+u.speed+u.range))||d.nodes.some(a=>!int(a.o,3)||!Number.isFinite(a.n+a.cap+a.tier)))throw Error('Malformed state')
  if(!Array.isArray(d.records)||!list(d.records,8)||d.records.some(v=>!list(v,3))||d.route[d.level+1]!==d.enemy||!(d.sel==null||int(d.sel,d.nodes.length))||!Number.isFinite(d.state.morale)||!Number.isFinite(d.state.rep)||!Number.isFinite(d.state.foe)||!Number.isFinite(d.readyAt))throw Error('Invalid campaign')
  for(const record of d.records){
  if(record[1]){const data=JSON.parse(record[1]);if(!list(data,7)||!data.every(l=>int(l.rank,10)&&Number.isFinite(l.xp)))throw Error('Invalid evolution')}
  if(record[2]&&!(JSON.parse(record[2]) instanceof Object))throw Error('Invalid history')
  }
- if(d.version==6&&(!Number.isSafeInteger(d.company)||new Set(d.team.map(u=>u.id)).size!==d.team.length||!Array.isArray(d.formations)||!d.formations.every(f=>list(f,2)&&point(f[1])&&point(f[1].goal)&&int(f[1].target+1,d.nodes.length+1)&&Number.isFinite(f[1].angle)&&(!f[1].slots||Array.isArray(f[1].slots)&&f[1].slots.every(point))&&Array.isArray(f[1].path)&&f[1].path.every(point))||!Array.isArray(d.picked)||!Number.isSafeInteger(d.serial)||!d.team.every(u=>int(u.inside+1,d.nodes.length+1)&&Number.isFinite(u.phase)&&Number.isSafeInteger(u.id)&&u.id>0&&u.id<=d.serial&&(!u.slot||point(u.slot)))))throw Error('Invalid army')
+ if(d.version>=6&&(!Number.isSafeInteger(d.company)||new Set(d.team.map(u=>u.id)).size!==d.team.length||!Array.isArray(d.formations)||!d.formations.every(f=>list(f,2)&&point(f[1])&&point(f[1].goal)&&int(f[1].target+1,d.nodes.length+1)&&Number.isFinite(f[1].angle)&&(!f[1].slots||Array.isArray(f[1].slots)&&f[1].slots.every(point))&&Array.isArray(f[1].path)&&f[1].path.every(point))||!Array.isArray(d.picked)||!Number.isSafeInteger(d.serial)||!d.team.every(u=>int(u.inside+1,d.nodes.length+1)&&Number.isFinite(u.phase)&&Number.isSafeInteger(u.id)&&u.id>0&&u.id<=d.serial&&(!u.slot||point(u.slot)))))throw Error('Invalid army')
  if(d.medals!==undefined&&!validMedals(d.medals))throw Error('Invalid medals')
  return d
 }
@@ -40,7 +40,7 @@ function restore(raw){
  d.nodes.forEach((v,i)=>Object.assign(nodes[i],Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__'))))
  const resolve=r=>r==null?null:r.node!=null?nodes[r.node]:r.unit!=null?team[r.unit]:r
  team=d.team
- if(d.version==6){
+ if(d.version>=6){
  serial=d.serial;company=d.company;formations=new Map(d.formations);selectUnits(team.filter(v=>d.picked.includes(v.id)))
  }else for(let u of team){u.id=++serial;u.phase=u.id*2.399963;u.company=0;u.inside=-1}
  if(team.some(v=>!Number.isSafeInteger(v.squad)))organise(team)
@@ -57,7 +57,7 @@ function restore(raw){
  f.goal=walkablePoint(f.goal);f.path=astar(f,f.goal);f.slots=null
  }
  }
- state=d.state;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);baseKind.value=nodes[state.origin]?siteName(nodes[state.origin]):"Castle";stock=d.stock;time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;saveDue=time+20;lastSight=-1;difficulty.selectedIndex=d.ratings
+ state=d.state;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);baseKind.value=nodes[state.origin]?siteName(nodes[state.origin]):"Castle";stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;saveDue=time+20;lastSight=-1;difficulty.selectedIndex=d.ratings
  progress=progress.map((p,i)=>Math.max(p,d.progress[i]));journal=d.journal
  const localHistory=readRecord('wilds.notes'+faction,{})
  medals[faction].scores.forEach((stars,j)=>{

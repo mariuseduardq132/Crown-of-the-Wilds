@@ -1,0 +1,69 @@
+:root{
+ --oak:repeating-linear-gradient(175deg,#ffd88807 0 2px,transparent 3px 7px),linear-gradient(#603e25,#311e16 72%,#402516);
+ --brass:#cea054;
+ --rim:inset 0 1px #ffecab69,inset 0 -3px #1c0d09a6,0 2px 3px #130a08aa;
+}
+body{background:radial-gradient(ellipse,#443427,#130e0c 83%)}
+body dialog,body #book{background:radial-gradient(ellipse at top,#503527,#241710 82%);color:#ffe7b0;border:4px double var(--brass);border-radius:8px;max-height:92dvh;overflow:auto;box-shadow:0 12px 60px #000b,inset 0 0 25px #130c06}
+body dialog h2,#realmTitle,.realm .bar{font-family:Georgia,serif;color:#ffdf92;text-shadow:0 2px #190c06}
+body dialog button,body #book button,#home nav button,.realm .bar button,.realm #chapters button,.realm #continents button,#game button,#game #tabs button{
+ background:var(--oak);border:1px solid #bd8c47;box-shadow:var(--rim);border-radius:5px;color:#ffebbb;font-family:Georgia,serif;text-shadow:0 1px 2px #100703}
+body button:enabled:hover{filter:brightness(1.23)}
+body button:focus-visible{outline:2px solid #ffdc79;outline-offset:2px}
+#home nav #start,#game #tabs button.on,.realm #chapters button.current,.realm #continents button.current,#book button.active{background:linear-gradient(#af4529,#702017);border-color:#ffcd71}
+#options input{accent-color:#e4af53}
+body select,#game #baseKind{color:#ffe8b5;background:#2c1c15;border-color:#976a39}
+#battleMenu{display:none}
+body:has(#game:not([hidden])) #battleMenu{display:block;border-block:1px solid #916b3c;padding:12px 0;margin:12px 0}
+#missionName{text-align:center;font:bold 18px Georgia;margin-bottom:10px}
+#battleMenu .row{display:flex;gap:8px}
+#battleMenu button{flex:1}
+#atlas{box-shadow:0 0 0 3px #5c3718,0 0 0 5px #cca253,0 12px 25px #0007;isolation:isolate}
+#atlas:before{content:'';position:absolute;inset:0;box-shadow:inset 0 0 5cqw #35170399;background:linear-gradient(130deg,#ffcd6818,#88420b21);pointer-events:none}
+#atlas svg{inset:0;pointer-events:none}
+#atlas .pin{display:grid;place-items:center;background:transparent;border:none;box-shadow:none;padding:0;overflow:visible;opacity:1;filter:drop-shadow(0 .2cqw .15cqw #241200ba)}
+#atlas .pin i{display:grid;place-items:center;width:86%;height:100%;background:linear-gradient(100deg,#190f0c77,transparent 52%,#12080255),var(--tone);clip-path:polygon(0 0,100% 0,97% 74%,50% 100%,3% 74%);font:bold 2cqw Georgia;color:#fff4bb;text-shadow:0 1px 3px black;padding-bottom:15%;border-top:.33cqw solid #ffda84}
+#atlas .pin:disabled:not(:first-of-type) i{background:linear-gradient(110deg,#5b4b37,#2a211d);color:#eddbb6}
+#atlas .pin.active{filter:drop-shadow(0 0 .45cqw #ffd338) drop-shadow(0 0 .75cqw #ffb31c);z-index:2}
+#atlas .pin.active i{background:linear-gradient(110deg,#e85927,#8e1914)}
+#atlas .pin span{top:94%;left:50%;transform:translateX(-50%);background:linear-gradient(#ffe5a7,#d1a462);color:#341e0e;border:1px solid #62401e;box-shadow:0 2px 1px #210e09aa;border-radius:2px;padding:.2cqw .6cqw}
+#atlas .pin em{color:#873c10;text-shadow:0 1px #fff2aa}
+#atlas .pin:disabled:not(:first-of-type) span{display:none}
+#atlas .pin:disabled:hover span{display:block}
+#game{position:relative;background:#21160f;width:min(99vw,150dvh,1760px)}
+#game header{position:absolute;inset:0 0 auto;z-index:4;height:4.7cqw;pointer-events:none;background:none;border:0;flex-wrap:nowrap;justify-content:flex-start;gap:.45cqw;padding:0 .8cqw}
+#game header button,#game header #gold{pointer-events:auto}
+#game header button{width:3.3cqw;height:3.3cqw;font:bold 1.5cqw Georgia;border-radius:50%;border:2px ridge #e4b760;padding:0}
+#game header #gold{margin:0 0 0 auto;width:auto;gap:.4cqw}
+#game header #gold b{background:#24150ff2;border:1px solid var(--brass);border-radius:2cqw;padding:.24cqw .8cqw .24cqw .35cqw;font:bold 1.5cqw Georgia;box-shadow:var(--rim);min-width:7cqw;color:#ffdc72}
+#game header #gold b+b{color:#d8b8ff}
+#game #gold em{font:600 .83cqw system-ui;letter-spacing:0;text-transform:none;color:#f1ddba}
+#game #gold canvas{width:2.55cqw}
+#game #objective,#game #clockBar,#game #score{background:#25170eeb;color:#ffdf96;border:1px solid #c39952;text-shadow:0 1px #000;pointer-events:none}
+#game #score{position:absolute;bottom:1%;right:1%;font:bold 1.18cqw Georgia;padding:.38cqw .7cqw;border-radius:6px}
+#game #map{filter:saturate(1.12) contrast(1.03)}
+#game #hint{display:none}
+#game #dock{background:var(--oak);border:3px ridge #c29653;padding:.6cqw .9cqw}
+#game #shop button{background:radial-gradient(ellipse at top,#6f5132,#231610);border-color:#a47b40;color:#ffedc5}
+#game #siteInfo,#game #statsLine{color:#eace9d}
+#game #mini{border:2px ridge #e0b56c}
+@media(max-width:750px) and (orientation:portrait){
+ #game{width:99vw}
+ #game header{height:9vw}
+ #game header button{min-height:0;width:7.5vw;height:7.5vw;font-size:3.6vw}
+ #game header #gold b{font-size:3vw;padding:.5vw;min-width:12vw}
+ #game #gold em{font-size:1.75vw}
+ #game #gold canvas{width:4vw}
+ #game #objective{top:18%;font-size:2.15vw}
+ #game #score{font-size:2.6vw}
+ #atlas .pin i{font-size:3.4vw}
+ #world #chapters button{font-size:2.7vw;padding:1vw}
+}
+#game #hint.notice{display:flex;position:absolute;z-index:2;bottom:15cqw;left:50%;transform:translateX(-50%);height:auto;width:max-content;max-width:75%;background:#29190eef;color:#fce1a6;border:1px solid #cca150;padding:.5em 1em;pointer-events:none}
+#atlas .pin{grid-template-columns:100%;grid-template-rows:100%;justify-content:normal}
+#atlas .pin i{width:76%;border-inline:.15cqw solid #b78a3c;line-height:1}
+#atlas .pin:before{content:'';position:absolute;top:-.12cqw;left:5%;width:90%;height:.4cqw;border:1px solid #553419;border-radius:20px;background:linear-gradient(#fff0a8,#c58429);z-index:1}
+#atlas .pin.active:after{content:'';position:absolute;bottom:115%;border:.7cqw solid transparent;border-top:1.05cqw solid #ffdd73}
+#game #objective{max-width:48%;overflow:hidden;text-overflow:ellipsis}
+#game #hint.notice{bottom:13cqw}
+@media(max-width:750px) and (orientation:portrait){#game #hint.notice{bottom:auto;top:41cqw}}

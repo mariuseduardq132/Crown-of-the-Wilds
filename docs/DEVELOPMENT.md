@@ -278,3 +278,6 @@ New squads start inside the recruiting site and keep their own banner. Regular s
 
 ## 0.15.4
 Terrain now has a per-biome base fill before image decode. The cached layer is replaced only after composition and decoration. Asset completion refreshes paused maps. Run python3 tests/map-loading.py with Chromium and Playwright to check delayed and failed texture requests, pause and level changes.
+
+## 0.16.0
+Two-resource economy. Version 7 saves store [coins, mana]. Save imports from versions 5 and 6 retain balances at indices 0 and 3. Removed resources are retired without conversion. Each operational mage settlement or magic tower adds 1 mana/s after multipliers. Markets produce both currencies, mines produce coins and sawmills discount recruitment. Escape opens Settings, where Journal, Map and Restart are available. Run python3 tests/royal.py to check navigation, balances, migration and the tower bonus.

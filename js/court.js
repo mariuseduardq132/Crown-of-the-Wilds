@@ -1,7 +1,7 @@
 const decrees=[
- [2,'Royal treasury','Start each mission with 60 extra gold.'],
+ [2,'Royal treasury','Start each mission with 60 extra coins.'],
  [3,'Master masons','Rebuild captured sites 30% faster.'],
- [3,'Trade routes','Collect 15% more gold from your settlements.'],
+ [3,'Trade routes','Collect 15% more coins from your settlements.'],
  [4,'Tempered armor','New recruits and realm troops gain 12% health.'],
  [4,'Siege engines','Break walls in 4.5s instead of 6s at full pressure.'],
  [5,'Blades of the crown','All allied troops deal 12% more damage.']

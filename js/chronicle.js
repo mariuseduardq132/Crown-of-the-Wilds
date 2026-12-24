@@ -1,13 +1,13 @@
 const contracts=[
  ['Scout both flanks','Survey every site','scout',1],
  ['Open the trade route','Sign a trade pact','trade',1],
- ['Supply the fleet','Stockpile food','food',90],
+ ['Supply the fleet','Store mana','mana',90],
  ['Repair the ramparts','Reach settlement level','tier',3],
  ['Grove of silence','Keep casualties below','loss',3],
- ['The gilded key','Save gold','coin',350],
+ ['The gilded key','Save coins','coin',350],
  ['Camp at the ford','Build training halls','train',1],
  ['Take the harbor','Control castles','fort',2],
- ['Icebound','Build a farm','farm',1],
+ ['Icebound','Build a market','farm',1],
  ['Storm lanterns','Scout the entire valley','scout',1],
  ['The winter mint','Build a mint','mint',1],
  ['Longboats','Build two sawmills','wood',2],
@@ -16,13 +16,13 @@ const contracts=[
  ['Oath of the watch','Build an academy','academy',1],
  ['Snowfall','Earn reputation','rep',2],
  ['Dust runners','Win before 140 seconds','time',140],
- ['Venom harvest','Save crystals','gems',50],
+ ['Venom harvest','Store mana','mana',75],
  ['At the wells','Negotiate a ceasefire','peace',1],
  ['Copper trail','Build mines','mine',2],
  ['Sand mirrors','Build a sanctum','sanctum',1],
  ['Traces in the ash','Research levels','tech',2],
  ['Salt fortress','Raise towers','tower',2],
- ['Timber for the pass','Gather wood','logs',130],
+ ['Toll road','Save coins','coin',400],
  ['Moon pact','Call border allies','friends',1],
  ['Sons of the eclipse','Control settlements','land',5],
  ['The black reliquary','Craft the relic','relic',1],
@@ -34,7 +34,7 @@ function contract(){
  const entry=contracts[(faction*14+level)%contracts.length]
  const count=n=>owned().filter(v=>v.extra.includes(n)).length
  const building=n=>owned().filter(v=>v.build==n).length
- const current={scout:Number(visited.filter(Boolean).length==nodes.length),trade:+state.trade,food:stock[2],tier:Math.max(0,...owned().map(v=>v.tier)),loss:state.loss,coin:stock[0],train:count(6),fort:owned().filter(v=>v.castle).length,farm:building(2),mint:building(0),wood:building(1),morale:state.morale,gear:state.gear.filter(Boolean).length,academy:count(1),rep:state.rep,time,gems:stock[5],peace:+!!state.pact,mine:count(3),sanctum:building(3),tech:state.tech,tower:count(5),logs:stock[1],friends:+state.allies,land:owned().length,relic:state.gear[3],portal:count(8),chief:+team.some(u=>u.commander),altar:count(7)}
+ const current={scout:Number(visited.filter(Boolean).length==nodes.length),trade:+state.trade,mana:stock[1],tier:Math.max(0,...owned().map(v=>v.tier)),loss:state.loss,coin:stock[0],train:count(6),fort:owned().filter(v=>v.castle).length,farm:building(2),mint:building(0),wood:building(1),morale:state.morale,gear:state.gear.filter(Boolean).length,academy:count(1),rep:state.rep,time,peace:+!!state.pact,mine:count(3),sanctum:building(3),tech:state.tech,tower:count(5),friends:+state.allies,land:owned().length,relic:state.gear[3],portal:count(8),chief:+team.some(u=>u.commander),altar:count(7)}
  const [name,label,key,n]=entry,v=current[key],done=['loss','time'].includes(key)?v<n:v>=n
  return {done,name,text:name+' — '+label+' ('+Math.floor(v)+' / '+n+')'}
 }

@@ -49,7 +49,7 @@ function showBook(tab='Journal'){
  const story=session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9?frontierOrders[(faction-2)*8+level-2]:missions[state.variant]||stories[level]
  notes.textContent=regions[scene]+' · '+story[0]+' — “'+story[1]+'” '+objective.textContent+'. Bonus stars for victory before 3 minutes and losing fewer than four soldiers. The secondary contract extends the time limit to 4 minutes. '+contract().text+'.'+' Best: '+(medals[faction].scores[level])+'/3. Scouted: '+visited.filter(Boolean).length+'/'+nodes.length+'. '+(level%2&&session=='Story'?'Guardian: '+wardens[enemy]+'. Defeat it to win.':'')
  if(!state.choice)for(let [n,label] of ['Escort the refugees','Seize the supplies'].entries())act(label,[],()=>{
- state.choice=n+1;state.rep+=n?-1:2;stock[n?0:2]+=n?45:24
+ state.choice=n+1;state.rep+=n?-1:2;stock[n?0:1]+=n?45:24
  })
  else notes.textContent+=state.choice==1?' The refugees share your roads.':' Merchants remember the seizure.'
  }
@@ -57,34 +57,34 @@ function showBook(tab='Journal'){
  if(a&&!operational(a)){notes.textContent='Wait for reconstruction to finish.';return}
  if(!a){notes.textContent='Select an allied settlement first.';return}
  notes.textContent=a.place+' · '+siteName(a)+' · Level '+a.tier+'/5 · Storage '+capacity()+' per resource. '+a.extra.map(i=>sitesList[i]).join(', ')+'. The Build panel manages the main plot.'
- act('Improve settlement',[30*a.tier,15,0,0,12*a.tier],()=>{a.rebuilt=time+2;a.tier++;a.cap+=24;a.n+=24},a.tier<5)
- const details=['20% cheaper recruits','magic damage','physical damage','stone production','+300 capacity','fires on enemies','faster garrison healing','+0.8 mana/s before bonuses','instant travel between portals']
- sitesList.forEach((v,i)=>act(v+' · '+details[i],[32,14,0,0,9,i==7||i==8?8:0],()=>(a.rebuilt=time+2,a.extra.push(i),cue(2)),!a.extra.includes(i)))
+ act('Improve settlement',[42*a.tier+15],()=>{a.rebuilt=time+2;a.tier++;a.cap+=24;a.n+=24},a.tier<5)
+ const details=['20% cheaper recruits','magic damage','physical damage','coin production','+300 capacity','fires on enemies, +1 mana/s','faster garrison healing','+0.8 mana/s before bonuses','instant travel between portals']
+ sitesList.forEach((v,i)=>act(v+' · '+details[i],[55,i==7||i==8?8:0],()=>(a.rebuilt=time+2,a.extra.push(i),cue(2)),!a.extra.includes(i)))
  }
  if(tab=='Research'){
  notes.textContent=(houseTech[blood()]||styles[faction])+' · '+state.tech+'/5 · Each step adds 4.5% damage. Level 3 grants a wider scouting radius. Research requires an academy after level 2.'
- act('Research '+(houseTech[blood()]||styles[faction]),[30+20*state.tech,0,0,12,0,5],()=>state.tech++,state.tech<5&&(state.tech<2||has(1)))
+ act('Research '+(houseTech[blood()]||styles[faction]),[35+20*state.tech,12],()=>state.tech++,state.tech<5&&(state.tech<2||has(1)))
  }
  if(tab=='Research')doctrine(act)
  
  if(tab=='Forge'){
  notes.textContent='Craft and upgrade a realm set. Each level improves physical damage, armor, critical chance or magic damage. Complete all four for +12% damage. A forge is required.'
- ;['Blade','Armor','Ring','Relic'].forEach((v,i)=>{const k=state.gear[i];act(v+' · '+(rarities[k-1]||'Uncrafted'),[20+15*k,0,0,0,6,3+k],()=>state.gear[i]++,k<7&&has(2))})
+ ;['Blade','Armor','Ring','Relic'].forEach((v,i)=>{const k=state.gear[i];act(v+' · '+(rarities[k-1]||'Uncrafted'),[26+15*k,3+k],()=>state.gear[i]++,k<7&&has(2))})
  }
  if(tab=='Envoys'){
- notes.textContent='Reputation '+state.rep+' · Trade yields gold and crystals. A truce suspends attacks for 30 seconds. An allied patrol joins your army. '+(state.trade?'Trade active.':'')
- act('Offer grain',[0,0,22],()=>{state.rep++;stock[1]+=16})
+ notes.textContent='Reputation '+state.rep+' · Trade yields coins and mana. A truce suspends attacks for 30 seconds. An allied patrol joins your army. '+(state.trade?'Trade active.':'')
+ act('Send a gift',[22],()=>{state.rep++})
  act('Trade compact',[42],()=>state.trade=true,!state.trade&&state.rep>=1)
- act('Negotiate truce',[48,0,12],()=>{state.pact=true;state.peace=time+30;state.rep--},!waveMode()&&state.rep>=1&&state.peace<=time)
- act('Ally with border lords',[55,20],()=>{state.allies=true;deploy([7,5,2].map(i=>spawn(owned()[0],i)),owned()[0])},state.rep>=2&&!state.allies&&availableSpace(1)>=3&&owned().length>0)
+ act('Negotiate truce',[60],()=>{state.pact=true;state.peace=time+30;state.rep--},!waveMode()&&state.rep>=1&&state.peace<=time)
+ act('Ally with border lords',[75],()=>{state.allies=true;deploy([7,5,2].map(i=>spawn(owned()[0],i)),owned()[0])},state.rep>=2&&!state.allies&&availableSpace(1)>=3&&owned().length>0)
  }
  if(tab=='Envoys')extraEnvoys(act)
  if(tab=='Army'){
- notes.textContent='Morale '+Math.floor(state.morale)+'%. Upkeep 0.028 food per soldier per second. '+(u?(u.title||roster[u.i])+' · '+elements[u.i]+' · '+(u.commander?'Commander':'Squad'):'Select a squad on the field.')
- if(u&&u.i<7&&!u.guard)act(powers[u.i]+' · 8 mana',[],activeSkill,stock[3]>=8&&!(u.cool>time))
- act('Promote commander',[60,0,0,0,0,12],()=>u.commander=true,u&&!u.commander&&!u.guard&&u.i<7)
- act('Regroup and shield',[0,0,0,14],()=>team.filter(v=>v.o==1&&dist(v,u)<=45).forEach(v=>{v.protect=time+8;v.regen=time+5}),!!u)
- if(u)nodes.forEach((v,i)=>{if(v.o==1&&v.extra.includes(8))act('Portal '+(i+1),[0,0,0,6],()=>{enter(u,v)},owned().some(b=>b!=v&&b.extra.includes(8)&&dist(u,b)<46))})
+ notes.textContent='Morale '+Math.floor(state.morale)+'%. Morale recovers over time. '+(u?(u.title||roster[u.i])+' · '+elements[u.i]+' · '+(u.commander?'Commander':'Squad'):'Select a squad on the field.')
+ if(u&&u.i<7&&!u.guard)act(powers[u.i]+' · 8 mana',[],activeSkill,stock[1]>=8&&!(u.cool>time))
+ act('Promote commander',[60,12],()=>u.commander=true,u&&!u.commander&&!u.guard&&u.i<7)
+ act('Regroup and shield',[0,14],()=>team.filter(v=>v.o==1&&dist(v,u)<=45).forEach(v=>{v.protect=time+8;v.regen=time+5}),!!u)
+ if(u)nodes.forEach((v,i)=>{if(v.o==1&&v.extra.includes(8))act('Portal '+(i+1),[0,6],()=>{enter(u,v)},owned().some(b=>b!=v&&b.extra.includes(8)&&dist(u,b)<46))})
  }
 }
 for(let el of [difficulty,fog]){

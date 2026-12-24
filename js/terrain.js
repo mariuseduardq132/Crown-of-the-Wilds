@@ -112,15 +112,17 @@ function resourceLine(){
  if(!gold.children.length){
  icons.forEach((v,i)=>{
  let b=document.createElement('b'),pic=document.createElement('canvas')
- if(i>=4)pic.className=i==4?'mineral':'';pic.width=pic.height=80;b.append(pic,document.createElement('span'));gold.append(b)
+ pic.width=pic.height=80;b.append(pic,document.createElement('span'));gold.append(b)
  })
  }
  Array.from(gold.children).forEach((b,i)=>{
- let pic=b.firstChild
- if(goods.naturalWidth&&!pic.ready){tile(pic.getContext('2d'),i==4?1:i==5?3:i,1,0,0,80);pic.ready=true}
- let income=nodes.reduce((sum,a)=>a.o!=1?sum:sum+yieldAt(a,i),0)
- b.title=icons[i]+' · +'+income.toFixed(1)+'/s'
- b.lastChild.innerHTML='<em>'+icons[i]+'</em>'+Math.floor(stock[i])
+ const pic=b.firstChild
+ if(goods.naturalWidth&&!pic.ready){tile(pic.getContext('2d'),i?3:0,1,0,0,80);pic.ready=true}
+ const towers=i?owned().reduce((n,a)=>n+mageIncome(a),0):0
+ const rate=incomeRate(i).toFixed(2)
+ b.title=icons[i]+' · +'+rate+'/s'+(i?' · Mage towers: +'+towers+'/s':'')
+ const value=Math.floor(stock[i])+'<em>+'+rate+'/s'+(towers?' · ♜+'+towers:'')+'</em>'
+ if(b.lastChild.innerHTML!==value)b.lastChild.innerHTML=value
  })
 }
 function showCost(detail,cost){
@@ -181,7 +183,7 @@ map.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
  if(game.hidden||options.open||library.open||book.open||end||e.repeat)return
  if(e.key=='Escape'){
- if(casting||transfer||selected){casting=transfer=false;selectUnits([]);dirty=true;ui()}else pause.click()
+ e.preventDefault();casting=transfer=false;options.showModal()
  }
  if(e.code=='Space'){e.preventDefault();pause.click()}
 })
@@ -221,17 +223,17 @@ const spellTips=['Restore 14 HP to nearby allies and settlements','Freeze enemy 
 let readyAt=0,casting=false,pointer=null,wave=null
 function spellUI(){
  const left=Math.max(0,Math.ceil(readyAt-time))
- magic.disabled=end||paused||left>0||stock[3]<18
+ magic.disabled=end||paused||left>0||stock[1]<18
  magic.textContent=casting?'Cancel':spells[faction]+(left?' · '+left+'s':' · ✦18')
  magic.title=spellTips[faction]
  if(casting)hint.textContent=spellTips[faction]+' · Tap a target area'
 }
 magic.onclick=()=>{transfer=false;casting=!casting;ui()}
 function cast(p){
- if(time<readyAt||stock[3]<18||paused||end)return
+ if(time<readyAt||stock[1]<18||paused||end)return
  const targets=[...team,...nodes].filter(a=>dist(a,p)<=48&&a.o==([0,5,6].includes(faction)?1:2))
  if(!targets.some(a=>faction==4?a.castle!=null:[1,6,7].includes(faction)?a.hp!=null:true)){hint.textContent='No valid targets here. '+spellTips[faction];return}
- run=true;cue(1);stock[3]-=18;readyAt=time+(state.branch==2&&state.mastery?16:22);wave={...p,start:time};casting=false
+ run=true;cue(1);stock[1]-=18;readyAt=time+(state.branch==2&&state.mastery?16:22);wave={...p,start:time};casting=false
  for(let a of targets){
  if(faction==4&&a.castle!=null)a.n=Math.max(.5,a.n-15)
  if(faction==5&&a.hp!=null){a.hp=Math.min(a.max,a.hp+10);a.slow=a.frozen=a.poison=0}
