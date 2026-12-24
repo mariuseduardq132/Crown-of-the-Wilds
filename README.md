@@ -12,7 +12,7 @@
 
 Deschide index.html în Chrome sau Edge. Păstrează directoarele lângă index.html. Dacă browserul blochează resursele locale, rulează `python -m http.server 8000 --bind 127.0.0.1` în directorul proiectului și deschide http://127.0.0.1:8000/.
 
-Pentru a transfera progresul din copia veche, exportă din Journal → Saves înainte de mutare și apoi importă salvarea în noua copie. Browserul poate păstra stocarea locală separat pentru fiecare adresă.
+Jurnalul se găsește pe harta campaniei. Progresul, stelele și timpii record se păstrează la victorie. La ieșire, misiunea curentă se resetează. Salvările vechi pot fi deschise din Legacy saves. Actualizările sunt în Settings din meniul principal.
 
 ## Dezvoltare
 

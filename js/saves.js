@@ -38,6 +38,14 @@ function restore(raw){
  session=d.session;custom=d.custom;faction=d.faction;route=d.route;pageRealm=faction>>2
  oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level)}finally{oldLayout=false}
  d.nodes.forEach((v,i)=>Object.assign(nodes[i],Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__'))))
+ for(const a of nodes){
+ const slots=Array(parcelCount(a)).fill(-1)
+ if(Array.isArray(d.nodes[nodes.indexOf(a)].plots)){
+  slots.forEach((_,i)=>{if([0,1,2,3,5].includes(a.plots[i]))slots[i]=a.plots[i]})
+ }else if(a.build>=0)slots[0]=a.build
+ a.plots=slots
+ }
+ layoutPlots()
  const resolve=r=>r==null?null:r.node!=null?nodes[r.node]:r.unit!=null?team[r.unit]:r
  team=d.team
  if(d.version>=6){
@@ -57,7 +65,7 @@ function restore(raw){
  f.goal=walkablePoint(f.goal);f.path=astar(f,f.goal);f.slots=null
  }
  }
- state=d.state;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);baseKind.value=nodes[state.origin]?siteName(nodes[state.origin]):"Castle";stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;saveDue=time+20;lastSight=-1;difficulty.selectedIndex=d.ratings
+ state=d.state;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);baseKind.value=nodes[state.origin]?siteName(nodes[state.origin]):"Castle";stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;lastSight=-1;difficulty.selectedIndex=d.ratings
  progress=progress.map((p,i)=>Math.max(p,d.progress[i]));journal=d.journal
  const localHistory=readRecord('wilds.notes'+faction,{})
  medals[faction].scores.forEach((stars,j)=>{
@@ -72,7 +80,7 @@ function restore(raw){
  dirty=true;sight();ui();book.close();if(!started)playMusic()
 }
 function saveTab(active){
- notes.textContent='Autosaves every 20 seconds of battle. Export before moving the game to another device. Loading replaces the current battle.'
+ notes.textContent='Only campaign progress is saved. These old battle snapshots can still be opened.'
  for(let id of ['auto','I','II','III']){
  let d
  try{d=validateSave(JSON.parse(localStorage.getItem(keyOf(id))))}catch{}
@@ -89,4 +97,3 @@ uploadSave.onchange=async()=>{
  catch{logline.textContent='Invalid or incompatible save.'}
  uploadSave.value=''
 }
-window.addEventListener('pagehide',()=>{if(!game.hidden&&!end&&run)saveGame('auto',true)})

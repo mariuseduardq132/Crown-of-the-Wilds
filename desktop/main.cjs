@@ -29,7 +29,7 @@ else app.whenReady().then(async()=>{
  const yes=async(message,detail)=>(await dialog.showMessageBox(win,{type:'warning',message,detail,buttons:['Cancel','Continue'],defaultId:0,cancelId:0})).response===1
  const repo=meta.releaseRepo||prefs.repo||''
  const installed=app.isPackaged&&process.platform==='win32'
- const updater=installed?updates({up:require('electron-updater').autoUpdater,dir,version:app.getVersion(),repo,send:data=>{if(!wc.isDestroyed())wc.send('update',data)},write,confirm:v=>yes('Install '+v+' and restart?', 'The current battle and profile will be saved.') }):null
+ const updater=installed?updates({up:require('electron-updater').autoUpdater,dir,version:app.getVersion(),repo,send:data=>{if(!wc.isDestroyed())wc.send('update',data)},write,confirm:v=>yes('Install '+v+' and restart?', 'Your campaign progress and settings will be backed up.') }):null
  ipcMain.handle('desktop',async(e,action,value)=>{
   if(e.sender!==wc||e.senderFrame!==wc.mainFrame)throw Error('Invalid sender')
   if(action==='fullscreen')toggle()

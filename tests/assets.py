@@ -27,7 +27,7 @@ with sync_playwright() as pw:
  t.wait_for_function('ground&&keeps.naturalWidth')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Goblin")')
  assert t.evaluate('team.length===16')
- t.click('[data-action=a9]');t.click('#journalBtn');t.click('#book form button')
+ t.click('[data-action=a9]');t.click('#manageBtn');t.click('#book form button')
  print(t.evaluate(Path('tests/siege.js').read_text()))
  assert not errors,errors
  print('local OK')

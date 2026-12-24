@@ -66,9 +66,15 @@ function landscape(){
  const g=ground.getContext('2d',{willReadFrequently:true});g.scale(3,3);paintLands(g)
  seed=413+97*level+faction
  g.lineJoin=g.lineCap='round'
- for(let lane of lanes){
- g.beginPath();for(let q of lane)g.lineTo(q.x,q.y)
+ // Stroke every branch together so the shoulders stay outside the junctions.
+ g.beginPath()
+ for(const lane of lanes){
+  g.moveTo(lane[0].x,lane[0].y)
+  for(const q of lane)g.lineTo(q.x,q.y)
+ }
  for(let [w,k] of [[ROAD+5,'#482b1633'],[ROAD+2,'#81614066'],[ROAD,'#b89770a6'],[ROAD-3,'#ceae84be'],[ROAD-7,'#ceac88bb'],[ROAD-11,'#dabb94ae']]){g.strokeStyle=k;g.lineWidth=w;g.stroke()}
+ const nearJoin=(p,lane)=>lanes.some(other=>other!==lane&&other.some(q=>Math.abs(p.x-q.x)<ROAD&&dist(p,q)<ROAD))
+ for(const lane of lanes){
  // Wear along the curved road, painted once into the terrain cache.
  for(let j=1;j<lane.length;j++){
  const a=lane[j-1],b=lane[j],d=dist(a,b)
@@ -80,6 +86,7 @@ function landscape(){
  g.fillStyle=l%3?'#69382026':'#ffedc845'
  g.beginPath();g.ellipse(xx,yy,.3+rand()*1.7,.2+rand()*.63,rand()*.5,0,7);g.fill()
  }
+ if(nearJoin(a,lane))continue
  const rut=side*4+.3*Math.sin(j*.5)
  g.fillStyle='#77432228';g.fillRect(0,rut,d+.2,1.1)
  g.fillStyle='#fff4c044';g.fillRect(0,rut+1,d,.4)
@@ -170,10 +177,6 @@ function strikeArt(f){
  c.restore()
 }
 function townArt(a){
- if(a.build>=0){
- let side=a.x>320?-1:1
- tile(c,a.build,0,a.x+side*(a.castle?33:25)-14,a.y-18,28)
- }
  if(a.tier==2){
  c.fillStyle='#ffcc5d';c.font='bold 11px Georgia';c.strokeStyle='#311c0c';c.lineWidth=2
  c.strokeText('♛',a.x-18,a.y+11);c.fillText('♛',a.x-18,a.y+11)
@@ -197,7 +200,7 @@ function decorate(g){
  const props=[]
  for(let j=0;j<560;j++){
  let x=rand()*640,y=rand()*342,w=17+rand()*22,p={x,y:y-w*.36}
- if(Math.abs(p.y-waterY(x))<w*.48+6||nodes.some(n=>dist(n,p)<w*.5+36)||props.some(q=>dist(q,p)<w*.68)||lanes.some(l=>l.some(v=>dist(v,p)<w*.47+ROAD/2)))continue
+ if(lots.some(q=>dist(q,p)<w*.5+10)||Math.abs(p.y-waterY(x))<w*.48+6||nodes.some(n=>dist(n,p)<w*.5+36)||props.some(q=>dist(q,p)<w*.68)||lanes.some(l=>l.some(v=>dist(v,p)<w*.47+ROAD/2)))continue
  const root=y-w*.03,biome=landAt(x,root)
  if(landAt(x-w*.35,root)!==biome||landAt(x+w*.35,root)!==biome||landAt(x,root-w*.62)!==biome)continue
  if((biome===2||biome===4||biome===6)&&j%3)continue
@@ -262,12 +265,10 @@ function tactics(){
  c.save()
  const source=selected||nodes[sel]
  if(pointer&&source&&selected&&!casting&&!drag&&mode!='Build'){
- let a=nodes.indexOf(roadOrigin(source)),b=nodes.indexOf(siteAt(pointer))
- if(selected||b>=0&&a!=b&&(transfer?nodes[b].o==1:nodes[b].o!=1)){
- let route=a>=0&&b>=0&&a!=b?paths[a][b].p:movePreview(source,nodes[b]||pointer)
+ const route=movePreview(source,siteAt(pointer)||pointer)
  c.beginPath();c.moveTo(source.x,source.y);for(let p of route)c.lineTo(p.x,p.y)
  c.lineWidth=2.5;c.strokeStyle='#211529aa';c.stroke();c.lineWidth=1.5;c.setLineDash([4,3]);c.lineDashOffset=-time*10;c.strokeStyle='#ffe695';c.stroke();c.setLineDash([])
- }}
+ }
  if(selected&&!grouping){c.strokeStyle='#fff9';c.beginPath();c.arc(selected.x,selected.y,selected.range,0,7);c.stroke()}
  const p=casting?pointer:wave
  if(p&&(casting||time-p.start<1)){
@@ -278,17 +279,6 @@ function tactics(){
  }
  c.restore()
 }
-function standard(x,y,o){
- if(!o)return
- c.save();c.translate(x,y);c.scale(.79,.8)
- c.fillStyle='#573a21';c.fillRect(0,-19,1,20)
- c.fillStyle='#ffe198';c.fillRect(-.5,-20,2,2)
- const cloth=c.createLinearGradient(1,0,11,0)
- cloth.addColorStop(0,colors[o]);cloth.addColorStop(.4,'#334339');cloth.addColorStop(.58,colors[o]);cloth.addColorStop(1,colors[o])
- c.fillStyle=cloth;c.strokeStyle='#36222a';c.lineWidth=.5
- c.beginPath();c.moveTo(1,-18);c.lineTo(12,-18+Math.sin(time*4));c.lineTo(9,-14);c.lineTo(12,-10+Math.sin(time*4));c.lineTo(1,-10);c.closePath();c.fill();c.stroke();c.restore()
-}
-
 function draw(){
  refreshLands()
  c.setTransform(3*view.z,0,0,3*view.z,-3*view.x*view.z,-3*view.y*view.z);c.drawImage(ground,0,0,640,332);revealLand()
@@ -297,7 +287,7 @@ function draw(){
  for(let {x,y,w} of grove){
  c.save();c.translate(x,y+w*.36);c.rotate(quality.value=='Low'?0:Math.sin(time*1.6+x)*.031)
  treeArt(c,{x,y,w},true);c.restore()}
- tactics();nodes.forEach(drawSettlement);eveningLights()
+ tactics();drawPlots();nodes.forEach(drawSettlement);eveningLights()
  drawTeam();battlefieldEffects();sceneArt();atmosphere();weather();veilMap();selectionBox()}
 function portrait(g,i,x,y,w){
  if(i>=74){specialistPortrait(g,i,x,y,w);return}

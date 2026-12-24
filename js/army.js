@@ -44,7 +44,7 @@ function resetArmy(){
 }
 function priceAt(i,realm=false,a=nodes[sel]){
  const price=realm?realmPrice[i]:prices[i][0]
- return Math.max(1,Math.ceil(price*(a?.extra?.includes(0)?.8:1)*(a?.build===1?.9:1)))
+ return Math.max(1,Math.ceil(price*(a?.extra?.includes(0)?.8:1)*(a&&built(a,1)?.9:1)))
 }
 function spawn(a,i,hp=0){
  const s=stats(i,a.o),id=++serial
@@ -53,7 +53,7 @@ function spawn(a,i,hp=0){
 }
 function purchase(i,realm=false){
  const a=nodes[sel],n=(realm?realmCaps:squadCaps)[i],price=n*priceAt(i,realm)
- if(!a||a.o!=1||!allows(a,i,realm)||(!realm&&!unlockedAt(a,i))||price>stock[0]||n>availableSpace(1))return
+ if(!a||a.o!=1||!allows(a,i,realm)||(!realm&&!unlockedAt(a,i))||price>stock[0]||n>availableSpace(1)||squadCount()>=squadLimit())return
  stock[0]-=price
  const recruits=[]
  for(let j=0;j<n;j++){
@@ -128,11 +128,11 @@ function marchUnits(list,dest){
  if(!list.length)return
  list=list.filter(u=>nodes[u.inside]!==dest)
  if(!list.length)return
- const source=roadOrigin(list[0])
+ const source=nodes[list[0].inside]
  // Separate garrisons use the roads from their own gates, never a shared midpoint.
  const columns=new Map()
  for(const u of list){
- const start=nodes[u.inside]||u.home||null
+ const start=nodes[u.inside]||null
  if(!columns.has(start))columns.set(start,[])
  columns.get(start).push(u)
  }
@@ -146,9 +146,8 @@ function marchUnits(list,dest){
  const id=++company
  let center={x:0,y:0}
  for(let u of list){center.x+=u.x/list.length;center.y+=u.y/list.length}
- let src=source&&list.every(v=>v.home===source&&dist(v,source)<90)?source:nodes.find(n=>dist(center,n)<25)
- let path=src&&nodes.includes(dest)&&src!==dest?paths[nodes.indexOf(src)][nodes.indexOf(dest)].p.slice(1):astar(center,dest)
- const start=src&&nodes.includes(dest)&&src!==dest?src:center
+ const start=source||walkablePoint(center)
+ const path=astar(start,dest)
  let f={id,x:start.x,y:start.y,path:path.map(p=>({x:p.x,y:p.y})),target:nodes.indexOf(dest),goal:{x:dest.x,y:dest.y},angle:Math.atan2(dest.y-start.y,dest.x-start.x),progress:0}
  formations.set(id,f)
  let ring=0;for(let u of list){u.ring=ring++;u.assaultSince=0;u.slot=null;u.detour=u.routeAfter=0;u.company=id;u.dest=dest;u.reinforce=dest.o==u.o;u.path=[];u.home=null;u.retreat=false}
@@ -312,6 +311,7 @@ function dispatchClick(p){
  const soldier=badge?.unit||team.filter(u=>!sheltered(u)&&u.o===1&&dist(u,p)<6).sort((a,b)=>dist(p,a)-dist(p,b))[0]
  if(soldier&&(!a||badge||dist(soldier,p)<3)){
  selectUnits(expandSquads([soldier]));casting=false;mode='Recruit'
+ }else if(selectPlot(p)){return
  }else if(selected){
  if(a&&selected.inside===i){selectUnits([]);sel=i;dirty=true;ui();return}
  sendFormation(p,a);return

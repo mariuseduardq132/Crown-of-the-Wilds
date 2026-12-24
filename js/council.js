@@ -1,5 +1,5 @@
 const modes=['Skirmish','Sandbox','Survival','Endless','Custom Battle']
-let tabNow='Journal',draft={mode:0,house:0,hero:0,rival:1,map:0,layout:0,amount:1,count:0}
+let tabNow='City',draft={mode:0,house:0,hero:0,rival:1,map:0,layout:0,amount:1,count:0}
 function button(root,txt,fn,enabled=true){
  const b=document.createElement('button');b.textContent=txt;b.disabled=!enabled;b.onclick=fn;root.append(b);return b
 }
@@ -10,12 +10,12 @@ function pick(label,items,key){
  select.selectedIndex=draft[key];select.onchange=()=>{draft[key]=select.selectedIndex;showBook('Battle')}
  row.append(select);choices.append(row)
 }
-function showBook(tab='Journal'){
+function showBook(tab='City'){
  tabNow=tab
  if(!book.open)book.showModal()
  pages.replaceChildren();choices.replaceChildren();notes.textContent=logline.textContent=''
  const active=!game.hidden
- const tabsHere=active?['Journal','City','Research','Forge','Envoys','Army','Saves']:['Battle','Saves']
+ const tabsHere=active?['City','Research','Forge','Envoys','Army','Orders']:['Battle','Saves']
  for(let v of tabsHere)button(pages,v,()=>showBook(v)).classList.toggle('active',v==tab)
  heading.textContent=tab=='Battle'?'War Table':tab
  choices.style.display=tab=='Battle'?'block':'flex'
@@ -45,9 +45,9 @@ function showBook(tab='Journal'){
  }
  if(tab=='Saves'){saveTab(active);return}
  const a=nodes[sel],u=selected
- if(tab=='Journal'){
+ if(tab=='Orders'){
  const story=session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9?frontierOrders[(faction-2)*8+level-2]:missions[state.variant]||stories[level]
- notes.textContent=regions[scene]+' · '+story[0]+' — “'+story[1]+'” '+objective.textContent+'. Bonus stars for victory before 3 minutes and losing fewer than four soldiers. The secondary contract extends the time limit to 4 minutes. '+contract().text+'.'+' Best: '+(medals[faction].scores[level])+'/3. Scouted: '+visited.filter(Boolean).length+'/'+nodes.length+'. '+(level%2&&session=='Story'?'Guardian: '+wardens[enemy]+'. Defeat it to win.':'')
+ notes.textContent='Capture every settlement. '+contract().text+'. '+(session==='Story'?starGuide():'')
  if(!state.choice)for(let [n,label] of ['Escort the refugees','Seize the supplies'].entries())act(label,[],()=>{
  state.choice=n+1;state.rep+=n?-1:2;stock[n?0:1]+=n?45:24
  })
@@ -56,7 +56,7 @@ function showBook(tab='Journal'){
  if(tab=='City'){
  if(a&&!operational(a)){notes.textContent='Wait for reconstruction to finish.';return}
  if(!a){notes.textContent='Select an allied settlement first.';return}
- notes.textContent=a.place+' · '+siteName(a)+' · Level '+a.tier+'/5 · Storage '+capacity()+' per resource. '+a.extra.map(i=>sitesList[i]).join(', ')+'. The Build panel manages the main plot.'
+ notes.textContent=a.place+' · '+siteName(a)+' · Level '+a.tier+'/5 · Storage '+capacity()+' per resource. '+a.extra.map(i=>sitesList[i]).join(', ')+'. Use Build to develop the plots.'
  act('Improve settlement',[42*a.tier+15],()=>{a.rebuilt=time+2;a.tier++;a.cap+=24;a.n+=24},a.tier<5)
  const details=['20% cheaper recruits','magic damage','physical damage','coin production','+300 capacity','fires on enemies, +1 mana/s','faster garrison healing','+0.8 mana/s before bonuses','instant travel between portals']
  sitesList.forEach((v,i)=>act(v+' · '+details[i],[55,i==7||i==8?8:0],()=>(a.rebuilt=time+2,a.extra.push(i),cue(2)),!a.extra.includes(i)))
@@ -76,7 +76,7 @@ function showBook(tab='Journal'){
  act('Send a gift',[22],()=>{state.rep++})
  act('Trade compact',[42],()=>state.trade=true,!state.trade&&state.rep>=1)
  act('Negotiate truce',[60],()=>{state.pact=true;state.peace=time+30;state.rep--},!waveMode()&&state.rep>=1&&state.peace<=time)
- act('Ally with border lords',[75],()=>{state.allies=true;deploy([7,5,2].map(i=>spawn(owned()[0],i)),owned()[0])},state.rep>=2&&!state.allies&&availableSpace(1)>=3&&owned().length>0)
+ act('Ally with border lords',[75],()=>{state.allies=true;deploy([7,5,2].map(i=>spawn(owned()[0],i)),owned()[0])},state.rep>=2&&!state.allies&&availableSpace(1)>=3&&squadCount()+3<=squadLimit()&&owned().length>0)
  }
  if(tab=='Envoys')extraEnvoys(act)
  if(tab=='Army'){

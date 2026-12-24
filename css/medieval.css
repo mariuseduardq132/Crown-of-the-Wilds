@@ -67,3 +67,9 @@ body:has(#game:not([hidden])) #battleMenu{display:block;border-block:1px solid #
 #game #objective{max-width:48%;overflow:hidden;text-overflow:ellipsis}
 #game #hint.notice{bottom:13cqw}
 @media(max-width:750px) and (orientation:portrait){#game #hint.notice{bottom:auto;top:41cqw}}
+body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
+#chapters{flex-wrap:wrap}
+#world #chapters button{padding-inline:1.2cqw}
+.record{display:flex;justify-content:space-between;padding:.5em;border-bottom:1px solid #af834566;gap:12px}
+.record span{color:#ffd67a}
+#game #clockBar{font-variant-numeric:tabular-nums}

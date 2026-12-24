@@ -21,6 +21,7 @@
 <script defer src="js/defence.js"></script>
 <script defer src="js/legions.js"></script>
 <script defer src="js/battle.js"></script>
+<script defer src="js/plots.js"></script>
 <script defer src="js/commands.js"></script>
 <script defer src="js/settlements.js"></script>
 <script defer src="js/routes.js"></script>
@@ -47,10 +48,10 @@
 </head>
 <body>
 <div id=home><div id=brand>♛<h1>CROWN</h1><div>━━ OF THE ━━</div><h1>WILDS</h1></div>
-<nav><button id=start>Start Game</button><button data-action="a0">♫　Playlist</button><button data-action="a1">⚙　Settings</button><button data-action="a2">War Table</button><button data-action="a3">Saved Games</button></nav>
+<nav><button id=start>Start Game</button><button data-action="a0">♫　Playlist</button><button data-action="a1">⚙　Settings</button><button data-action="a2">War Table</button><button data-action="a3">Legacy saves</button></nav>
 <div id=musicBar><button id=toggle>▶</button><button id=nowPlaying data-action="a4"></button><button id=next>▶▶</button></div></div>
 <dialog id=options><h2>Settings</h2>
-<div id=battleMenu><div id=missionName></div><div class=row><button id=journalBtn data-action="a10">Journal</button><button id=back>Map</button><button id=reset>Restart</button></div></div>
+<div id=battleMenu><div id=missionName></div><div class=row><button id=manageBtn data-action="a10">Manage</button><button id=back>Map</button><button id=reset>Restart</button></div></div>
 <label>Music volume <input type=range id=volume value=45><output id=percent></output></label>
 <label>Sound effects <input type=range id=effects value=50><output id=amount></output></label>
 <label>Graphics quality<select id=quality><option>High</option><option>Medium</option><option>Low</option><option>Ultra</option></select></label>

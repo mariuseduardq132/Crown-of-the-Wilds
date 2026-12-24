@@ -24,8 +24,8 @@ with sync_playwright() as p:
    touch('nav button:has-text("War Table")')
    touch('#choices button')
    touch('#shop button')
-   touch('[data-action=a9]');touch('#journalBtn')
-   for page in ['Journal','City','Research','Forge','Envoys','Army','Saves']:
+   touch('[data-action=a9]');touch('#manageBtn')
+   for page in ['Orders','City','Research','Forge','Envoys','Army']:
     touch('#pages button:has-text("'+page+'")')
    touch('#book form button')
    touch('[data-action=a9]');touch('#back');touch('#start');touch('.flag');touch('.active')

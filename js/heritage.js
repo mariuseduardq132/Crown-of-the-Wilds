@@ -49,20 +49,9 @@ function chapterQuest(){
  if(faction<2&&level<8){
  const i=faction*8+level
  state.variant=i
- if([0,2,4,9,10,13].includes(i))state.task='Explore'
- if([3,8,12].includes(i))state.task='Defend'
  }
- if(state.task=='Defend')state.keep=sel
  if(journal[level-1]?.choice==1){state.rep=1;stock[1]+=12}
  if(journal[level-1]?.choice==2){state.rep=-1;stock[0]+=20}
-}
-function checkTask(){
- if(state.task=='Defend'){
- if(nodes[state.keep].o!=1){finish(false);return true}
- if(time>=90&&!team.some(u=>u.boss)){finish(true);return true}
- }
- if(state.task=='Explore'&&visited.filter(Boolean).length==nodes.length&&!team.some(u=>u.boss)){finish(true);return true}
- return false
 }
 function activeSkill(){
  let u=selected

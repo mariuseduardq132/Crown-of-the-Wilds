@@ -27,9 +27,9 @@ function factionBonus(u,realm){
  if(realm==7)u.atk*=1.22
 }
 
-let held=0,objectiveType=0
+let held=0
 function prepareSiege(){
- held=0;objectiveType=level<6?0:[1,2,3,2,1,3,1,2][level-6]
+ held=0
  ai=Math.max(5,10-level*.55)
  if(level>=6){
  stock=[155,46]
@@ -40,13 +40,7 @@ function prepareSiege(){
  goalText()
 }
 function goalText(){
- objective.textContent=['Conquer the realm','Hold the central keep · '+Math.floor(held)+' / 35s','Take and hold the enemy capital · '+Math.floor(held)+' / 15s','Control 70% of sites · '+Math.floor(held)+' / 25s'][objectiveType]
-}
-function victoryCheck(dt){
- if(!objectiveType)return false
- const met=objectiveType==1?nodes[4].o==1:objectiveType==2?nodes[1].o==1:nodes.filter(a=>a.o==1).length>=Math.ceil(nodes.length*.7)
- held=met?held+dt:0
- return held>=[0,35,15,25][objectiveType]
+ objective.textContent='Capture all sites · '+owned().length+'/'+nodes.length
 }
 function commander(){
  ai=time+14
@@ -60,7 +54,7 @@ function commander(){
  const source=forts.filter(operational).sort((a,b)=>
  (defenders(b).length+Number(b.castle)*5-risk(b))-(defenders(a).length+Number(a.castle)*5-risk(a)))[0]
  if(!source)return
- const rank=n=>strength(n)+dist(source,n)/9-(n.tower?8:0)-(objectiveType==1&&n===nodes[4]?24:0)
+ const rank=n=>strength(n)+dist(source,n)/9-(n.tower?8:0)
  const target=urgency?danger:nodes.filter(n=>n.o!==2&&!n.ruin).sort((a,b)=>rank(a)-rank(b))[0]
  if(!target)return
  const ranged=team.filter(u=>u.o===1&&u.range>22).length
@@ -89,12 +83,6 @@ function siegeTick(dt){
 }
 function atmosphere(){
  c.save()
- const mark=objectiveType==1?nodes[4]:objectiveType==2?nodes[1]:null
- if(mark){
- c.strokeStyle='#ffdb68';c.lineWidth=1.6;c.setLineDash([6,3]);c.lineDashOffset=-time*4
- c.beginPath();c.ellipse(mark.x,mark.y,37,15,0,0,7);c.stroke()
- c.setLineDash([])
- }
  if(["High","Ultra"].includes(quality.value)){
  const tint=['#ffef87','#fff','#ffe896','#c98aff','#ff9d49','#d7ffff','#ff7427','#fff6b8']
  for(let j=0;j<68;j++){
@@ -140,6 +128,7 @@ function showWorld(ch=progress[faction]>=6?1:0){
  const shopLink=document.createElement('button')
  shopLink.id='openGuildBtn';shopLink.textContent='Unlock recruits · '+balance(faction)+' ★';shopLink.onclick=openGuild;chapters.append(shopLink)
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
+ button(chapters,'Journal',campaignJournal).id='journalBtn'
  const nums=ch?[7,8,9,10,11,12,13,14]:[0,1,2,3,4,5,6]
  const locate=j=>sites[route[j]%4][j%2]
  // Rounded trails with a dark underlay for legibility on snow and sand.
@@ -198,7 +187,7 @@ function finish(won){queueMicrotask(ambience);
  overlay(won?(level==13?'Campaign complete!':level%2?factions[enemy]+' conquered!':'Victory!')+report():'Defeat',won?'Campaign Map':'Try Again')
 }
 start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}
-back.onclick=()=>{if(!end)saveGame('auto',true);if(session=='Story')showWorld();else screenOf(home)}
+back.onclick=()=>{run=false;if(session=='Story')showWorld();else screenOf(home)}
 go.onclick=()=>end&&session!='Story'?(screenOf(home),showBook('Battle')):end?(victory?showWorld():init()):pause.click()
 const sheet=new Image()
 sheet.onload=()=>{dirty=true;if(!game.hidden)ui()}

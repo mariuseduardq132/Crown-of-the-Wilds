@@ -84,21 +84,15 @@ function courtyard(g,a){
  g.fillStyle=j%2?p[1]+'5a':p[2]+'99'
  g.beginPath();g.ellipse(xx,yy,.3+rand()*1.25,.25+rand()*.55,0,0,7);g.fill()
  }
- if(castle||tower){
- for(let ring=0;ring<3;ring++){
- const r=w+4-ring*2.3,n=Math.floor(r*1.85)
- for(let j=0;j<n;j++){
- const t=(j+.5*(ring%2))*Math.PI*2/n
- g.save();g.scale(1,.41);g.rotate(t);g.translate(r,0)
- g.fillStyle=p[1];g.fillRect(-1,-1.7,2.4,3.55)
- g.fillStyle=rand()<.75?p[2]:p[0];g.fillRect(-1,-1.62,1.9,3.12)
- g.fillStyle='#fffbda55';g.fillRect(-1,-1.62,.36,3.1)
- g.restore()
+ // Stone footings fade into the verge instead of forming a dark pedestal.
+ softSpot(g,0,2,w*1.15,w*.46,p[0]+'dd')
+ for(let j=0;j<90;j++){
+  const t=j*2.4,r=w*(.62+rand()*.5),dx=r*Math.cos(t),dy=2+r*.35*Math.sin(t)
+  if(Math.abs(dx)<w*.23&&dy>2)continue
+  g.fillStyle=p[j%3===0?1:2]+'80'
+  g.beginPath();g.ellipse(dx,dy,.55+rand()*1.5,.4+rand()*.48,t*.03,0,7);g.fill()
  }
- }
- }
- softSpot(g,4,-3,w*1.26,w*.51,'#170f11fa')
- softSpot(g,0,1,w*1.08,w*.34,'#130d0bff')
+ softSpot(g,0,2,w*.88,w*.26,'#583b2148')
  const front=document.createElement('canvas');front.width=270;front.height=150
  const h=front.getContext('2d');h.scale(3,3);h.translate(45,28)
  aprons.set(a,front)
@@ -121,7 +115,7 @@ function courtyard(g,a){
  }
  }
  for(let j=0;j<19;j++){
- const dx=sign*w*(.26+rand()*.74),dy=5.1-3*(dx/w)**2+rand()*2
+ const dx=sign*w*(.26+rand()*.74),dy=6-3*(dx/w)**2+rand()*2
  if(j%3===0)rock(h,dx,dy,.4+rand()*1.4,p)
  else rushes(h,dx,dy,.65+rand()*2.5,p)
  }
@@ -150,7 +144,7 @@ function settlementLights(a,w){
  c.restore()
  }
 }
-// Precompose the cast shadow and graded foot of each atlas frame at maximum zoom.
+// Precompose the graded foot of each atlas frame at maximum zoom.
 const keepFrames=new Map()
 function keepFrame(sheet,nation,castle,tower){
  const key=nation*3+(castle?2:tower?1:0)
@@ -161,7 +155,6 @@ function keepFrame(sheet,nation,castle,tower){
  const sw=sheet.width/4,stamp=document.createElement('canvas')
  stamp.width=stamp.height=480
  const g=stamp.getContext('2d')
- g.shadowColor='#160f20a3';g.shadowOffsetX=10;g.shadowOffsetY=9;g.shadowBlur=14
  g.drawImage(sheet,col*sw+3,sy,sw-6,sh,28,28,424,424)
  g.shadowColor='transparent'
  const wash=g.createLinearGradient(0,346,0,452)

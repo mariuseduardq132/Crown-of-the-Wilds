@@ -14,8 +14,8 @@ for(let h=1;h<=5;h++){
  ok(selected.skin==12+h,'heritage')
 }
 session='Story';faction=0;showWorld();battle(0);stock[0]=500
-for(let i of [1,3,4]){recruit(1);sendFormation(nodes[i],nodes[i])}
-for(let i=0;i<1800&&!end;i++)tick(.05)
+for(let i of [1,3,3,4]){recruit(1);sendFormation(nodes[i],nodes[i])}
+for(let i=0;i<2600&&!end;i++)tick(.05)
 ok(end&&victory,'opening win')
 battle(1);team=[];nodes.forEach(a=>a.o=2);tick(.05);ok(end&&!victory,'defeat')
 battle(0)

@@ -33,12 +33,13 @@ function chooseBase(){
  const a=nodes[state.origin]
  a.castle=baseKind.value==='Castle';a.tower=baseKind.value==='Mage Tower'
  a.cap=a.castle?48:a.tower?32:24;a.n=a.cap
+ a.plots=Array(parcelCount(a)).fill(-1);layoutPlots()
  sel=state.origin;mode=a.tower?'Recruit':'Realm';dirty=true;ui()
 }
 baseKind.onchange=chooseBase
 function ruin(a,u){
  a.culture=architecture(a)
- Object.assign(a,{o:0,n:0,pressure:0,ruin:true,rebuilding:false,claim:u.o,occupation:0,extra:[],build:-1,tier:1,cap:a.castle?48:a.tower?32:24})
+ Object.assign(a,{o:0,n:0,pressure:0,ruin:true,rebuilding:false,claim:u.o,occupation:0,extra:[],plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24})
  pulse(a,'Breached','#ffbf71')
  if(nodes[sel]===a)sel=null
  dirty=true

@@ -12,7 +12,7 @@ function begin(){
  run=false
  stock=[100,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Realm';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
  learn=roster.map(()=>({rank:0,xp:0,branch:0}))
- for(let a of nodes)Object.assign(a,{build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();for(const a of nodes)a.n=a.cap
+ for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();layoutPlots();for(const a of nodes)a.n=a.cap
  ui()
 }
 function stats(i,o=1){
@@ -22,9 +22,9 @@ function stats(i,o=1){
  speed:[28,38,56,24,34,29,39,32,31,24,32,49,26][i],range:[16,19,18,17,28,48,39,17,18,18,36,21,45][i]}
 }
 function order(u,b){
- u.detour=u.routeAfter=0;u.assaultSince=0;u.company=0;u.retreat=false;const a=nodes.indexOf(roadOrigin(u))
- u.path=a>=0&&nodes.includes(b)?paths[a][nodes.indexOf(b)].p.slice(1):[b]
- if((a<0||!nodes.includes(b))&&b.hp==null)u.path=astar(u,b);else if(!u.path.length)u.path=[b]
+ u.detour=u.routeAfter=0;u.assaultSince=0;u.company=0;u.retreat=false
+ u.path=b.hp==null?astar(u,b):[b]
+ if(!u.path.length)u.path=[b]
  u.reinforce=b.o==u.o;u.dest=b;u.home=null;u.face=b.x>u.x?1:-1;run=true
 }
 function strike(u,t){
@@ -44,6 +44,7 @@ function strike(u,t){
  }
 }
 function tick(dt){
+ if(end)return
  time+=dt
  for(let a of nodes)if(a.o){
 
@@ -89,8 +90,7 @@ function tick(dt){
  if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)));dirty=true}
  fx=fx.filter(f=>(f.ttl-=dt)>0)
  if(waveMode()){if(!owned().length)finish(false);else if(session=='Survival'&&state.wave>=8&&!team.some(u=>u.o==2))finish(true);if(time-stampUI>.15||dirty)ui();return}
- if(checkTask())return
- if(state.task=='Conquest'&&victoryCheck(dt)&&!team.some(u=>u.boss)){finish(true);return}
- for(let o of [1,2])if(!nodes.some(a=>a.o==o)&&!team.some(u=>u.o==o)&&!(o==2&&nodes.some(a=>a.ruin||a.rebuilding&&a.o===1))){finish(o==2);return}
+ if(nodes.length&&nodes.every(a=>a.o===1&&!a.ruin)){finish(true);return}
+ if(!owned().length&&!team.some(u=>u.o===1))finish(false)
  if(time-stampUI>.15||dirty)ui()
 }

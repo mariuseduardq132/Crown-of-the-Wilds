@@ -33,7 +33,7 @@ const contracts=[
 function contract(){
  const entry=contracts[(faction*14+level)%contracts.length]
  const count=n=>owned().filter(v=>v.extra.includes(n)).length
- const building=n=>owned().filter(v=>v.build==n).length
+ const building=n=>owned().reduce((s,v)=>s+built(v,n),0)
  const current={scout:Number(visited.filter(Boolean).length==nodes.length),trade:+state.trade,mana:stock[1],tier:Math.max(0,...owned().map(v=>v.tier)),loss:state.loss,coin:stock[0],train:count(6),fort:owned().filter(v=>v.castle).length,farm:building(2),mint:building(0),wood:building(1),morale:state.morale,gear:state.gear.filter(Boolean).length,academy:count(1),rep:state.rep,time,peace:+!!state.pact,mine:count(3),sanctum:building(3),tech:state.tech,tower:count(5),friends:+state.allies,land:owned().length,relic:state.gear[3],portal:count(8),chief:+team.some(u=>u.commander),altar:count(7)}
  const [name,label,key,n]=entry,v=current[key],done=['loss','time'].includes(key)?v<n:v>=n
  return {done,name,text:name+' — '+label+' ('+Math.floor(v)+' / '+n+')'}
@@ -78,4 +78,24 @@ function frontierLayout(){
  const [, ,points,roads]=frontierOrders[(faction-2)*8+level-2]
  nodes.forEach((v,i)=>{let [x,y]=points[i];v.x=faction==3?480-x:x;v.y=level>=6?274-y:y})
  links=roads.split(' ').map(pair=>[...pair].map(z=>parseInt(z,16)))
+}
+
+// A read-only campaign log, independent of any running battle.
+function campaignJournal(){
+ heading.textContent=factions[faction]+' · Journal'
+ pages.replaceChildren();choices.replaceChildren();logline.textContent=''
+ notes.textContent='Capture every site to win. Earn 3 stars within the first time limit, 2 within the second, or 1 for finishing. Larger maps allow more time.'
+ const history=readRecord('wilds.notes'+faction,{})
+ choices.style.display='block'
+ for(let i=0;i<14;i++){
+  const row=document.createElement('div'),stars=medals[faction].scores[i]
+  const best=history[i]?.best
+  row.className='record'
+  const name=places[route[i+1]][(i+1)%2]
+  const title=document.createElement('b'),result=document.createElement('span')
+  title.textContent=(i+1)+' · '+name
+  result.textContent=i>progress[faction]?'Locked':!stars?'Available':(Number.isFinite(best)?clockText(best)+'  ':'')+'★'.repeat(stars)+'☆'.repeat(3-stars)
+  row.append(title,result);choices.append(row)
+ }
+ book.showModal()
 }

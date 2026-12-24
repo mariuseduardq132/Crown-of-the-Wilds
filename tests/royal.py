@@ -22,7 +22,7 @@ with sync_playwright() as pw:
  t.keyboard.press('Escape')
  assert t.is_visible('#options') and t.is_visible('#battleMenu')
  shot('settings')
- t.click('#journalBtn');assert t.is_visible('#book')
+ t.click('#manageBtn');assert t.is_visible('#book')
  t.keyboard.press('Escape');t.click('[data-action=a9]');t.click('#back')
  t.click('.pin.active')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Goblin")')

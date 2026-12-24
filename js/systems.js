@@ -22,7 +22,7 @@ const stories=[
  ['Sky bridge','Our last convoy is crossing. Protect the central tower.'],
  ['The final bell','Defeat the guardian and claim the throne.']
 ]
-let session='Story',state,custom={rich:1,count:1,land:0},journal={},saveDue=0,scene=0
+let session='Story',state,custom={rich:1,count:1,land:0},journal={},scene=0
 const mod=()=>[.72,1,1.18,1.37,1.62][difficulty.selectedIndex]||1
 const owned=()=>nodes.filter(a=>a.o==1)
 const has=n=>nodes.some(a=>a.o==1&&a.extra?.includes(n))
@@ -33,11 +33,9 @@ function worldStart(){
  loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=12;baseKind.value='Castle'
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:85,next:35,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
  for(let a of nodes){a.extra=[];a.heat=0}
- saveDue=20
  try{journal=JSON.parse(localStorage.getItem('wilds.notes'+faction))||{}}catch{}
  if(session!='Story'){
  stock=stock.map(n=>n*custom.rich)
- objectiveType=0
  }
  if(session=='Sandbox')stock.fill(9999)
  if(session=='Custom Battle'){
@@ -63,8 +61,8 @@ function baseYield(a,i){
  if(!operational(a))return 0
  const coins=i===0
  const base=coins?(a.castle?1:3):.24
- const bonus=coins?(a.build===0?1.5:a.build===2?1:0)+(a.extra.includes(3)?1:0)
-  :(a.build===3?1.5:a.build===2?.4:0)+(a.extra.includes(7)?.8:0)
+ const bonus=coins?(built(a,0)*1.5+built(a,2))+(a.extra.includes(3)?1:0)
+  :(built(a,3)*1.5+built(a,2)*.4)+(a.extra.includes(7)?.8:0)
  const multiplier=(coins&&a.o===1&&decree(2)?1.15:1)*(1+(a.tier-1)*.65)*(weatherResource()===i?1.35:1)
  return (base+bonus)*multiplier
 }
@@ -117,7 +115,7 @@ function upkeep(dt){
  }
  alertGame('Wave '+state.wave)
  }
- if(time>=saveDue){saveDue=time+20;saveGame('auto',true)}
+
  if(time>=state.scout){state.scout=time+.3;sight();soundscape()
  for(let [i,a] of nodes.entries())if(a.o==1||team.some(u=>u.o==1&&dist(a,u)<56))visited[i]=true}
 }
@@ -145,18 +143,29 @@ function strategy(){
  let forts=nodes.filter(a=>a.o==2)
  if(state.foe>65&&level>=2){
  let site=forts.find(a=>operational(a)&&a.tier<3)
- if(site){site.tier++;site.cap+=10;site.n+=10;site.build=site.castle?0:2;state.foe-=42}
+ if(site){site.tier++;site.cap+=10;site.n+=10;site.plots[0]=site.castle?0:2;state.foe-=42}
  }
  commander()
  ai=time+(ai-time)/mod()
 
 }
+function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+function starLimits(){
+ const fast=180+Math.max(0,nodes.length-5)*20
+ return [fast,fast+120]
+}
+function starGuide(){
+ const [fast,normal]=starLimits()
+ return '3★ ≤ '+clockText(fast)+' · 2★ ≤ '+clockText(normal)
+}
 function missionScore(){
- return 1+Number(time<(contract().done?240:180))+Number(state.loss<4)
+ const [fast,normal]=starLimits()
+ const elapsed=Math.round(time*1000)/1000
+ return 1+Number(elapsed<=normal)+Number(elapsed<=fast)
 }
 function report(){
  const k=missionScore(),gain=addMedals(faction,level,k)
- journal[level]={stars:medals[faction].scores[level],choice:state.choice}
+ journal[level]={stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
  try{localStorage.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
- return ' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★'
+ return ' · '+clockText(time)+' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★'
 }

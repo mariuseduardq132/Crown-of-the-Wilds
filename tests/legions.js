@@ -3,7 +3,7 @@ session='Sandbox';faction=0;custom={rich:1,land:1,count:1,house:0};route=Array(1
 let log=[]
 function check(b,k){if(!b)throw Error(k)}
 for(let n of [18,99]){
- init();const funds=stock[0];for(let k=0;k<n/9;k++)recruit(0);selectUnits(team);team[0].hp=4
+ init();if(n>36){for(const a of nodes.slice(0,4)){a.o=1;a.plots.fill(5)}}const funds=stock[0];for(let k=0;k<n/9;k++)recruit(0);selectUnits(team);team[0].hp=4
  check(stock[0]==funds-n*7,'price')
  for(let opt of quality.options){quality.value=opt.value;draw();check(drawn==0&&team.every(sheltered),'initial '+n)}
  sendFormation(nodes[2],nodes[2])

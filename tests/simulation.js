@@ -3,7 +3,7 @@ let total=0
 function ok(x,n){if(!x)throw Error(n);total++}
 function step(n){while(n--&&!end)tick(.05)}
 session='Story';faction=0;showWorld();battle(0)
-ok(stock.length==2&&state.task=='Explore','opening')
+ok(stock.length==2&&state.task=='Conquest','opening')
 const q=astar({x:80,y:70},{x:80,y:188})
 ok(q.length>1&&q.every(v=>!blocked[indexAt(v)]),'crossing')
 ok(seen(nodes[1])&&seen(nodes[0])&&!visited[1],'sight')
@@ -23,7 +23,7 @@ ok(nodes[sel].extra.length==9,'buildings')
 showBook('Research');choices.children[0].click();ok(state.tech==1,'research')
 showBook('Forge');for(let i=0;i<4;i++)choices.children[i].click()
 ok(state.gear.every(x=>x==1),'set')
-showBook('Journal');choices.children[0].click()
+showBook('Orders');choices.children[0].click()
 showBook('Envoys');choices.children[1].click();ok(state.trade,'trade')
 choices.children[2].click();ok(state.peace>time,'truce')
 book.close()

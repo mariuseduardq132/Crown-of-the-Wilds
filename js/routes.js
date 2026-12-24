@@ -63,10 +63,6 @@ function walkablePoint(p){
  }
  return best||{x,y}
 }
-function roadOrigin(u){
- const home=nodes[u.inside]||u.home
- return home&&nodes.includes(home)&&dist(home,u)<68?home:nodes.find(n=>dist(u,n)<32)
-}
 function siteAt(p){
  return nodes.find(n=>(n.tower&&Math.abs(n.x-p.x)<16&&n.y-p.y>=0&&n.y-p.y<47)||dist({x:n.x,y:n.y-9},p)<(n.castle?24:18))
 }

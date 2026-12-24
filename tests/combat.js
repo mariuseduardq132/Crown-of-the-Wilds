@@ -19,7 +19,7 @@
  check(team.length<200&&state.loss>0,'casualties')
  check(drawn===team.filter(v=>!sheltered(v)).length,'render survivors')
  const battle=[team.length,drawn,state.loss,Math.round(performance.now()-t0),frames]
- init();for(let i=0;i<33;i++)recruit(0);recruit(6)
+ init();const army=Array.from({length:300},()=>spawn(nodes[0],0));organise(army);for(const u of army){u.assigned=true;enter(u,nodes[0])}
  selectUnits(team);dispatchClick({x:290,y:114})
  for(let i=0;i<45;i++){tick(.033);draw()}
  check(drawn==300,'300 rendered')

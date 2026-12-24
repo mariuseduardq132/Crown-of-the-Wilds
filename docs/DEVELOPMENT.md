@@ -281,3 +281,12 @@ Terrain now has a per-biome base fill before image decode. The cached layer is r
 
 ## 0.16.0
 Two-resource economy. Version 7 saves store [coins, mana]. Save imports from versions 5 and 6 retain balances at indices 0 and 3. Removed resources are retired without conversion. Each operational mage settlement or magic tower adds 1 mana/s after multipliers. Markets produce both currencies, mines produce coins and sawmills discount recruitment. Escape opens Settings, where Journal, Map and Restart are available. Run python3 tests/royal.py to check navigation, balances, migration and the tower bonus.
+
+## 0.17.0
+Settlement footings now blend with local soil. Road layers use one compound path. Movement and previews use an eight-neighbor grid with road discounts and blocked river cells. Run ALL=1 node tests/roads.cjs to inspect all 112 layouts.
+
+Campaign victory requires every site, including neutral villages and mage towers. Captured sites count immediately during reconstruction. Three stars up to 180 seconds plus 20 seconds per site beyond five, two stars for another 120 seconds, one thereafter. Defeating remaining troops is optional. Survival and Endless retain their wave rules.
+
+The campaign Journal shows the best time and stars. Battle management moved to Settings → Manage. Battle snapshots are no longer saved automatically. Legacy saves are still readable. Run python3 tests/conquest.py with Playwright and Chromium.
+
+Castles have three plots, villages and mage towers two. Use the + signs or Build. A House costs 60 coins and adds one squad to the four starting slots. Losing capacity never deletes existing soldiers. Mint and Sanctum stack. Test with python3 tests/plots.py. The built-in plot layout checks in tests/roads.cjs reject missing slots, blocked river cells and overlapping centers.

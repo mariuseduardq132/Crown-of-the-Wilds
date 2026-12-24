@@ -1,6 +1,6 @@
 const icons=['Coins','Mana'], symbols=['●','✦']
 const costText=v=>v.map((n,i)=>n?symbols[i]+n:'').filter(Boolean).join(' ')
-const buildings=['Mint','Sawmill','Market','Sanctum','Fortify']
+const buildings=['Mint','Sawmill','Market','Sanctum','Fortify','House']
 function panel(){
  dirty=false;shop.replaceChildren()
  function card(label,sub,action,idx){
@@ -16,7 +16,7 @@ function panel(){
  const b=card(recruitsByRealm[faction][i],ok?'':'Unlock · '+starPrices[i]+' ★',()=>recruit(i),74+7*faction+i)
  if(ok)showCost(b.lastChild,[price]);else b.classList.add('locked')
  b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+stats(i).hp+' · Damage '+stats(i).atk.toFixed(1)+' · Range '+stats(i).range
- b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n
+ b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })
  if(mode=='Realm')(blood()?houseUnits[blood()]:units[faction]).forEach((v,i)=>{
  if(!allows(site,i,true))return
@@ -24,39 +24,42 @@ function panel(){
  let b=card(v,'● '+price+' · '+['Scout','Ranged','Heavy'][i],()=>levy(i),blood()?12+blood():nationalSkin(faction,i))
  const [hp,atk,range,speed]=profiles[faction][i]
  if(!blood())b.title=v+' · '+nationTraits[faction]+' · HP '+hp+' · Attack '+atk+' · Range '+range+' · Speed '+speed
- b.can=()=>site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n
+ b.can=()=>site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })
- if(mode=='Build')buildings.forEach((name,i)=>{
- const a=nodes[sel],cost=[[40],[32],[46],[40],[64,8]][i]
- let b=card(name,['+1.5 coins/s','−10% recruits','+1 coin & 0.4 mana/s','+1.5 mana/s','Output & walls'][i]+' · '+costText(cost),()=>{
- cue(2);charge(cost);if(i==4){a.tier=2;a.n+=a.cap;a.cap*=2}else a.build=i;a.rebuilt=time+2
- run=true;dirty=true;ui()
+ if(mode==='Build'&&site){
+ const a=site,slot=selectedSlot(a)
+ for(const i of [0,3,5,1,2,4]){
+ const cost=[[40],[32],[46],[40],[64,8],[60]][i]
+ const b=card(buildings[i],['+1.5 coins/s','−10% recruits','Coins & mana','+1.5 mana/s','Output & walls','+1 squad'][i]+' · '+costText(cost),()=>{
+ if(!b.can())return
+ cue(2);charge(cost)
+ if(i===4){a.tier=2;a.n+=a.cap;a.cap*=2}
+ else{a.plots[slot.slot]=i;chosenLot=null}
+ a.rebuilt=time+2;run=true;dirty=true;ui()
  })
- let icon=document.createElement('canvas');icon.width=icon.height=96
+ const icon=document.createElement('canvas');icon.width=icon.height=96
  if(i<4)tile(icon.getContext('2d'),i,0,0,0,96)
+ else if(i===5)houseArt(icon.getContext('2d'),0,0,96)
  else if(scenery.naturalWidth)icon.getContext('2d').drawImage(faction<4?scenery:newArt,faction%4*443.5,0,443,440,0,0,96,96)
  b.prepend(icon)
- b.can=()=>a?.o==1&&operational(a)&&pay(cost)&&(i==4?a.tier<2:a.build<0)
- })
+ b.can=()=>a.o===1&&operational(a)&&pay(cost)&&(i===4?a.tier<2:!!slot&&a.plots[slot.slot]<0&&(i!==1||!built(a,1)))
+ }
+ }
 }
 function ui(){
  stampUI=time;goalText()
- score.textContent='⚑ '+nodes.filter(a=>a.o==1).length+'/'+nodes.length
+ score.textContent='Squads '+squadCount()+'/'+squadLimit()+' · Morale '+Math.floor(state.morale)+'%'
  resourceLine()
  const a=nodes[sel],u=selected
- statsLine.textContent=u?(u.title||roster[u.i]||'Guard')+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+(buildings[a.build]||'Free plot'):'Select a site'
- hint.textContent=mode=='Build'?'One building per site. Select an allied site to manage it.':u?'Soldier selected. Tap terrain to move or a site to attack / reinforce.':a?'Recruit or select a garrison. Drag to pan.':'Select a friendly site or soldier. Capture every hostile site and defeat enemy troops.'
+ statsLine.textContent=u?(u.title||roster[u.i]||'Guard')+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+a.plots.filter(v=>v>=0).length+'/'+a.plots.length+' plots':'Select a site'
+ hint.textContent=mode=='Build'?'Choose an empty plot. Build a House to field one more squad.':u?'Soldier selected. Tap terrain to move or a site to attack / reinforce.':a?'Recruit or select a garrison. Drag to pan.':'Select a friendly site or soldier. Capture every hostile site and claim all settlements.'
  baseKind.hidden=run||time>0;tabs.querySelectorAll('button').forEach(b=>{if(b.textContent=='Realm')b.disabled=!!a?.tower});if(a?.tower&&mode=='Realm'){mode='Recruit';dirty=true}
  if(dirty)panel()
  for(let b of shop.children)b.disabled=paused||end||!!b.can&&!b.can()
  for(let b of tabs.children)b.classList.toggle('on',b.textContent==mode)
  squadUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
- clockBar.textContent=Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0')+' · '+session+' · Morale '+Math.floor(state.morale)+'%'
+ clockBar.textContent=clockText(time)+(session==='Story'?' · '+'★'.repeat(missionScore())+' · '+starGuide():' · '+session)
  if(mode==='Realm'&&!blood()&&!selected&&!casting&&!a?.rebuilding)hint.textContent=factions[faction]+' · '+nationTraits[faction]
- if(state.task==='Explore'&&!casting&&!selected&&mode==='Recruit')hint.textContent='Visit the sites marked with a gold diamond to complete your survey.'
- if(state.task=='Defend'&&!casting&&!selected&&mode=='Recruit')hint.textContent='Keep your starting settlement for 90 seconds.'
- if(state.task=='Explore')objective.textContent='Visit ◆ sites · '+visited.filter(Boolean).length+'/'+nodes.length
- if(state.task=='Defend')objective.textContent='Defend your keep · '+Math.max(0,Math.ceil(90-time))+'s'
  if(state.until>time)hint.textContent=state.alert
  hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
  if(waveMode())objective.textContent='Wave '+state.wave+' · Next raid in '+Math.ceil(state.nextWave-time)+'s'

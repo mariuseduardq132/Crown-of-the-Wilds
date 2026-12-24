@@ -11,7 +11,6 @@ if(window.crownDesktop){
  const btn=k=>document.querySelector('[data-id="'+k+'"]')
  const mb=n=>(n/1048576).toFixed(1)+' MB'
  const profile=()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('wilds.')).map(k=>[k,localStorage.getItem(k)]))
- const save=()=>{if(!game.hidden&&run&&!end)saveGame('auto',true)}
  let config={}
  function render(s){
   config={...config,...s}
@@ -33,14 +32,14 @@ if(window.crownDesktop){
  btn('source').onclick=()=>{
   const value=dlg.querySelector('input').value.trim().replace(/^https:\/\/github.com\//,'').replace(/\/$/,'')
   if(!/^[a-z\d][a-z\d-]{0,38}\/[a-z\d_-][\w.-]{0,99}$/i.test(value)){dlg.querySelector('output').textContent='Enter owner/repository.';return}
-  save();api.call('source',value)
+  api.call('source',value)
  }
  btn('check').onclick=async()=>render(await api.call('check'))
- btn('install').onclick=()=>{save();api.call('install',profile())}
+ btn('install').onclick=()=>{api.call('install',profile())}
  btn('restore').onclick=async()=>{
   const prior=await api.call('restore')
   if(!prior||prior.version)return
-  save();run=false
+  run=false
   const current=profile()
   localStorage.setItem('rollback-profile',JSON.stringify(current))
   for(const k of Object.keys(current))localStorage.removeItem(k)

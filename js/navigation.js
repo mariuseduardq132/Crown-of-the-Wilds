@@ -1,7 +1,19 @@
+let roadCost
 const grid=new Map(),cell=32,clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 let blocked,forest,lights,lastSight,visited
 function makeGrid(){
  routesByTile.clear()
+ // Cost per 8px cell, shared by every squad. Branches join wherever roads meet.
+ roadCost=new Float32Array(3360).fill(1)
+ for(const lane of lanes)for(const p of lane){
+  const k=indexAt(p)
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   const j=k+dx+80*dy
+   if(j<0||j>=3360)continue
+   const d=dist(center(j),p)
+   if(d<ROAD/2)roadCost[j]=Math.min(roadCost[j],.72+d*.024)
+  }
+ }
  blocked=new Uint8Array(80*42);forest=new Uint8Array(blocked.length)
  for(let i=0;i<blocked.length;i++){
  const p=center(i)
@@ -19,7 +31,7 @@ function astar(a,b){
  while(front.length){
  let at=0,low=Infinity
  for(let n=0;n<front.length;n++){
- let i=front[n],f=score[i]+dist(center(i),b)
+ let i=front[n],f=score[i]+.72*dist(center(i),center(goal))
  if(f<low){low=f;at=n}
  }
  const i=front.splice(at,1)[0],p=center(i)
@@ -29,7 +41,7 @@ function astar(a,b){
  let j=i+d
  if(j<0||j>=3360||blocked[j]||Math.abs(i%80-j%80)>1)continue
  if(Math.abs(d)>1&&Math.abs(d)!=80&&(blocked[i+Math.sign(d)*80]||blocked[j-Math.sign(d)*80]))continue
- let cost=score[i]+dist(p,center(j))*(forest[j]?1.3:1)
+ let cost=score[i]+dist(p,center(j))*roadCost[j]*(forest[j]?1.3:1)
  if(cost+.001<score[j]){score[j]=cost;prev[j]=i;if(!front.includes(j))front.push(j)}
  }
  }

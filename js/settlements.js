@@ -19,11 +19,6 @@ function drawSettlement(a,i){
  const k=colors[o],active=i===sel||sel==null&&inspectedSite===a
  c.save()
  c.translate(x,y)
- c.save();c.scale(1,.34)
- let shade=c.createRadialGradient(1,0,1,1,0,w*.68)
- shade.addColorStop(0,'#1c1009eb');shade.addColorStop(.52,'#2619079a');shade.addColorStop(1,'#291e0c00')
- c.fillStyle=shade;c.fillRect(-w,-w,2*w,2*w)
- c.restore()
  if(active){
  c.scale(1,.54)
  const r=w*.66+Math.sin(performance.now()*.003)*.7
@@ -49,10 +44,10 @@ function drawSettlement(a,i){
  }
  const sheet=castle?keeps:hamlets
  if(a.ruin)drawRubble(a)
- else if(castle&&o===1&&blood())castleArt(c,x-w/2,y-w*.85,w)
+ else if(castle&&o===1&&blood())castleArt(c,x-w/2,y-w*.79,w)
  else if(sheet.naturalWidth){
  const pad=28/424
- c.drawImage(keepFrame(sheet,nation,castle,tower),x-w*(.5+pad),y-h*(1+pad)+w*.095,w*(1+2*pad),h*(1+2*pad))
+ c.drawImage(keepFrame(sheet,nation,castle,tower),x-w*(.5+pad),y-h*(1+pad)+w*.155,w*(1+2*pad),h*(1+2*pad))
  }else if(tower)drawTower(a)
  c.restore()
  const lip=aprons.get(a)
@@ -87,7 +82,6 @@ function drawSettlement(a,i){
  }
  c.restore()
  }
- standard(x+w*.37,y-3,o)
  const label=a.ruin?'⚑ '+Math.floor(a.occupation*40)+'%':a.rebuilding?'⚒ '+Math.floor(a.repair*100)+'%':a.place
  const size=clamp(7.7/view.z**.45,5,7.7)
  c.save();c.font='bold '+size+'px Georgia';c.textAlign='center'
@@ -105,7 +99,6 @@ function drawSettlement(a,i){
  }
  c.closePath();c.fill();c.stroke()
  c.fillStyle=active?'#321b09':'#fff1c8';c.fillText(label,x,ty)
- if(state.task==="Explore"&&!visited[i]){c.fillStyle="#ffdc74";c.fillText("◆",x-width/2-4,ty)}
  bar(x,ty+3,a.n/a.cap,damage>.6?'#ff764d':k)
  if(!a.ruin&&(active||a.pressure>0||a.rebuilding)){
  c.font='bold 6px Georgia';c.lineWidth=1.6;c.strokeStyle='#14191d';c.fillStyle='#fff3cf'
@@ -141,7 +134,8 @@ function updateInspector(a){
  let j=0
  for(const u of groups.values())stationed.children[j++].classList.toggle('on',picked.has(u.id))
  clearUnit.hidden=!selected
- if(!selected)statsLine.textContent=''
+ if(!selected)statsLine.textContent=a&&mode==='Build'?a.plots.map(i=>buildings[i]||'Empty').join(' · '):''
+ if(mode!=='Build'&&squadCount()>=squadLimit())statsLine.textContent='Squad limit reached · Build a House'
  shop.hidden=!a
 }
 const woodland=new Image()

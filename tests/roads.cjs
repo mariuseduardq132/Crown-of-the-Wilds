@@ -3,12 +3,12 @@ function part(n,start,end){let t=read(n);return t.slice(t.indexOf(start),end?t.i
 eval(`
 let nodes,session='Story',grove,districts,fadingGround,lastRadar,level,enemy,route,faction,oldLayout=false
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-`+read('army')+part('battle','function stats','function strike')+read('routes')+read('navigation')+part('terrain','const ROAD','function landscape')+part('strongholds','function expandMap','function chooseBase')+part('chronicle','const frontierOrders')+part('campaign','function expedition','function battle')+`
+`+read('plots')+read('army')+part('battle','function stats','function strike')+read('routes')+read('navigation')+part('terrain','const ROAD','function landscape')+part('strongholds','function expandMap','function chooseBase')+part('chronicle','const frontierOrders')+part('campaign','function expedition','function battle')+`
 let team,time,run,badges,arrived=0,tries=0,marchRate=.58;let bad=0,spans=0,under=0,missing=0,count=0,stuck=0
 for(faction=0;faction<8;faction++){
 `+part('campaign',' const circle=[0,1,3,2]',' const done=progress')+`
 for(level=0;level<14;level++){
-enemy=route[level+1];plan();makeGrid()
+enemy=route[level+1];plan();makeGrid();layoutPlots();for(const a of nodes)if(lots.filter(p=>p.a===a).length!==parcelCount(a))throw Error('Missing plot');for(const p of lots)if(blocked[indexAt(p)]||lots.some(q=>q!==p&&dist(q,p)<20))throw Error('Invalid lot '+[faction,level,p.x,p.y])
 if(level===(faction*3)%14||process.env.ALL){
  const line=lanes.filter(l=>(l[0].y-waterY(l[0].x))*(l.at(-1).y-waterY(l.at(-1).x))<0).sort((a,b)=>dist(b[0],b.at(-1))-dist(a[0],a.at(-1)))[0]
  if(!line)throw Error('No river crossing')

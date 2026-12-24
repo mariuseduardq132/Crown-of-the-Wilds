@@ -18,7 +18,7 @@ function councilAI(){
  if(!target)continue
  if(readyCompanies(base).length<2)raiseReserve(base,base.realm,0,base,'wallet')
  if(base.wallet>=42&&base.tier<4&&(danger||base.n>26)){
- base.wallet-=42;base.tier++;base.cap+=10;base.n+=10;base.build=base.tier%3;base.rebuilt=time+2
+ base.wallet-=42;base.tier++;base.cap+=10;base.n+=10;base.plots[0]=base.tier%3;base.rebuilt=time+2
  }
  const company=readyCompanies(base)[0]
  if(time>=state.nextRaid&&company){marchUnits(company,defense||target);state.nextRaid=time+28}
