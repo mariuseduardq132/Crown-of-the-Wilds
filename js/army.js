@@ -65,7 +65,9 @@ function purchase(i,realm=false){
  organise(recruits)
  for(const u of recruits){u.assigned=true;enter(u,a)}
  if(!realm)chosen=i
- selectUnits(recruits);run=true;dirty=true;ui()
+ if(session==='Tutorial'){closeMarket();selectUnits([])}
+ else selectUnits(recruits)
+ run=true;dirty=true;ui()
 }
 function recruit(i){purchase(i)}
 function levy(i){purchase(i,true)}

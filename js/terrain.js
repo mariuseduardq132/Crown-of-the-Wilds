@@ -309,7 +309,7 @@ function draw(){
  c.save();c.translate(x,y+w*.36);c.rotate(quality.value=='Low'?0:Math.sin(time*1.6+x*.18)*.037)
  treeArt(c,{x,y,w},true);c.restore()}
  sunAndRiver();tactics();destinationArt();drawPlots();nodes.forEach(drawSettlement);eveningLights()
- drawTeam();battlefieldEffects();sceneArt();atmosphere();weather();veilMap();selectionBox()}
+ drawTeam();battlefieldEffects();sceneArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w){
  if(i>=74){specialistPortrait(g,i,x,y,w);return}
  if(i>=18){

@@ -192,6 +192,7 @@ function finish(won){queueMicrotask(ambience);
 start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}
 function exitBattle(toMap){
  run=false;drag=null;closeMarket();options.close()
+ if(trainingContext){leaveLesson();screenOf(home);return}
  if(toMap&&session==='Story')showWorld(level>=6?1:0)
  else screenOf(home)
 }

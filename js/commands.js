@@ -68,6 +68,7 @@ function ui(){
  if(state.until>time)hint.textContent=state.alert
  hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
  if(waveMode())objective.textContent='Wave '+state.wave+' · Next raid in '+Math.ceil(state.nextWave-time)+'s'
+ if(session==='Tutorial')coach()
  if(session=='Sandbox')objective.textContent='Sandbox · Training grounds'
  if(team.some(v=>v.boss))objective.textContent+=' · '+wardens[enemy]+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP' 
 }
@@ -91,7 +92,7 @@ function zoomBy(f,x=320,y=166){
  cameraTarget={z,x:clamp(base.x+x/base.z-x/z,0,640-640/z),y:clamp(base.y+y/base.z-y/z,0,332-332/z)}
 }
 function local(e){let r=map.getBoundingClientRect();return {x:(e.clientX-r.left)*640/r.width,y:(e.clientY-r.top)*332/r.height}}
-map.onwheel=e=>{e.preventDefault();let p=local(e);zoomBy(e.deltaY<0?1.15:1/1.15,p.x,p.y)}
+map.onwheel=e=>{e.preventDefault();if(trainingContext)return;let p=local(e);zoomBy(e.deltaY<0?1.15:1/1.15,p.x,p.y)}
 mini.onpointerdown=e=>{
  closeMarket()
  const z=Math.max(2,view.z)
@@ -99,6 +100,7 @@ mini.onpointerdown=e=>{
 }
 let drag
 map.onpointerdown=e=>{
+ if(trainingContext&&e.button!==0)return
  if(e.button!==0&&e.button!==2)return
  cameraTarget=null
  map.setPointerCapture(e.pointerId)
@@ -109,7 +111,7 @@ map.onpointermove=e=>{
  const p=local(e)
  if(dist(drag.p,p)>3)drag.pan=true
  if(drag.box){drag.end=cursor(e);return}
- if(drag.pan)aim(drag.x+(drag.p.x-p.x)/view.z,drag.y+(drag.p.y-p.y)/view.z)
+ if(drag.pan&&!trainingContext)aim(drag.x+(drag.p.x-p.x)/view.z,drag.y+(drag.p.y-p.y)/view.z)
 }
 map.onpointerleave=()=>hoverLot=null
 map.onpointercancel=()=>drag=null
@@ -117,6 +119,7 @@ map.onpointerup=e=>{
  const d=drag;drag=null
  if(!d||paused||end)return
  const p=cursor(e)
+ if(trainingContext){if(!d.pan)lessonClick(p);return}
  closeMarket()
  if(d.box){
  casting=false

@@ -15,6 +15,7 @@ function begin(){
  stock=[100,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Realm';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
  learn=roster.map(()=>({rank:0,xp:0,branch:0}))
  for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();layoutPlots();for(const a of nodes)a.n=a.cap
+ if(session==='Tutorial')resetLesson()
  ui()
 }
 function stats(i,o=1){

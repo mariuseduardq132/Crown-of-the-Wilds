@@ -17,6 +17,7 @@ const assert=require('node:assert')
  console.log('Fullscreen',await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isFullScreen()))
  await w.keyboard.press('F11')
  await w.click('#options button:has-text("Done")')
+ await w.click('#training');await w.waitForSelector('#lesson');await w.click('.lessonTop button');await w.waitForSelector('#start')
  await w.click('#start');await w.locator('.flag').first().click();await w.click('.active')
  await w.waitForFunction(()=>ground&&keeps.naturalWidth&&crags.naturalWidth)
  assert(await w.evaluate(()=>{
