@@ -46,6 +46,7 @@ function ruin(a,u){
 }
 function rebuild(dt){
  for(const a of nodes){
+ if(a.attacker===a.o)a.pressure=0
  if(a.pressure>0){
  if(!field.some(u=>u.o===a.attacker&&dist(a,u)<60))a.pressure=0
  const loss=Math.min(a.pressure,dt*a.cap/(a.attacker===1&&decree(4)?4.5:6))
@@ -82,6 +83,7 @@ function siegePosition(u,a){
  return a
 }
 function besiege(u,a,dt){
+ if(a.o===u.o)return
  const d=dist(u,a),p=siegePosition(u,a)
  const reach=(a.castle?31:24)+(u.range>=28?12:5)
  if(!u.assaultSince)u.assaultSince=time

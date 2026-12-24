@@ -28,6 +28,7 @@ function order(u,b){
  u.reinforce=b.o==u.o;u.dest=b;u.home=null;u.face=b.x>u.x?1:-1;run=true
 }
 function strike(u,t){
+ if(u.o===t.o)return
  u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));u.face=t.x>u.x?1:-1
  let damage=damageOf(u,t)
  nationalStrike(u,t,damage)

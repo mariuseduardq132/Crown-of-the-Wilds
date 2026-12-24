@@ -10,6 +10,7 @@ function panel(){
  name.textContent=label;detail.textContent=sub;b.append(name,detail);b.onclick=action;shop.append(b);return b
  }
  const site=nodes[sel]
+ if(!site||site.o!==1)return
  if(mode=='Recruit')roster.forEach((v,i)=>{
  if(site&&!allows(site,i))return
  const n=squadCaps[i],price=n*priceAt(i),ok=unlockedAt(site,i)
@@ -54,7 +55,9 @@ function ui(){
  statsLine.textContent=u?(u.title||roster[u.i]||'Guard')+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+a.plots.filter(v=>v>=0).length+'/'+a.plots.length+' plots':'Select a site'
  hint.textContent=mode=='Build'?'Choose an empty plot. Build a House to field one more squad.':u?'Soldier selected. Tap terrain to move or a site to attack / reinforce.':a?'Recruit or select a garrison. Drag to pan.':'Select a friendly site or soldier. Capture every hostile site and claim all settlements.'
  baseKind.hidden=run||time>0;tabs.querySelectorAll('button').forEach(b=>{if(b.textContent=='Realm')b.disabled=!!a?.tower});if(a?.tower&&mode=='Realm'){mode='Recruit';dirty=true}
+ if(marketSite&&(marketSite!==a||a.o!==1||end||casting))closeMarket()
  if(dirty)panel()
+ if(marketSite)refreshMarket()
  for(let b of shop.children)b.disabled=paused||end||!!b.can&&!b.can()
  for(let b of tabs.children)b.classList.toggle('on',b.textContent==mode)
  squadUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
@@ -67,7 +70,7 @@ function ui(){
  if(team.some(v=>v.boss))objective.textContent+=' · '+wardens[enemy]+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP' 
 }
 for(let b of tabs.querySelectorAll('button'))b.onclick=()=>{
- if(b==musterBtn){muster();return}
+ if(b==musterBtn){closeMarket();muster();return}
  casting=false
  if(b==clearUnit){
  if(selected)selectUnits([])
@@ -81,6 +84,7 @@ function aim(x,y){
  view.y=Math.max(0,Math.min(332-332/view.z,y))
 }
 function zoomBy(f,x=320,y=166){
+ closeMarket()
  let z=view.z;view.z=Math.max(1,Math.min(3,z*f))
  aim(view.x+x/z-x/view.z,view.y+y/z-y/view.z)
 }
@@ -105,6 +109,7 @@ map.onpointerup=e=>{
  const d=drag;drag=null
  if(!d||paused||end)return
  const p=cursor(e)
+ closeMarket()
  if(d.box){
  casting=false
  const a=d.start
@@ -122,6 +127,42 @@ function selectionBox(){
  c.save();c.fillStyle='#78d6f631';c.strokeStyle='#e3faff';c.lineWidth=.85/view.z
  c.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);c.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);c.restore()
 }
-function overlay(t,b){title.textContent=t;go.textContent=b;veil.hidden=false}
+function overlay(t,b){closeMarket();title.textContent=t;go.textContent=b;veil.hidden=false}
 pause.onclick=()=>{if(end)return;paused=!paused;if(paused)overlay('Paused','Resume');else veil.hidden=true;ui()}
 reset.onclick=init;speed.onclick=()=>{rate=3-rate;speed.textContent=rate+'×'}
+
+// Share the actual purchase buttons with the dock so costs and permissions stay identical.
+let marketSite=null
+const market=document.createElement('div')
+market.id='market'
+market.hidden=true
+market.innerHTML='<div class="crest"><canvas width="128" height="128"></canvas></div><div class="marketHead"><strong></strong><button>Realm</button><button>Recruit</button><button>Build</button><button aria-label="Close recruitment">×</button></div><div class="marketNote"></div>'
+map.parentElement.append(market)
+const marketButtons=[...market.querySelectorAll('button')]
+marketButtons.forEach((b,i)=>b.onclick=()=>i===3?closeMarket():tabs.children[i].click())
+function closeMarket(){
+ if(!marketSite)return
+ marketSite=null;market.hidden=true
+ tabs.parentElement.append(shop)
+}
+function openMarket(a){
+ mode=a.tower?'Recruit':'Realm'
+ if(!operational(a)||a.o!==1)return
+ marketSite=a
+ market.hidden=false
+ market.style.setProperty('--realm',shades[faction])
+ market.querySelector('strong').textContent=a.place
+ market.insertBefore(shop,market.lastChild)
+ const x=(a.x-view.x)*view.z,y=(a.y-view.y)*view.z
+ market.style.left=clamp(x/6.4,32,68)+'%'
+ market.style.top=(y<190?clamp(y+30,52,209):clamp(y-147,38,205))/3.32+'%'
+ const pic=market.querySelector('canvas'),g=pic.getContext('2d')
+ g.clearRect(0,0,128,128)
+ const sheet=a.castle?keeps:hamlets
+ if(sheet.naturalWidth)g.drawImage(keepFrame(sheet,faction,a.castle,a.tower),0,0,128,128)
+}
+function refreshMarket(){
+ marketButtons[0].hidden=marketSite.tower
+ for(const b of marketButtons)b.classList.toggle('active',b.textContent===mode)
+ market.lastChild.textContent=siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'Squads '+squadCount()+' / '+squadLimit())
+}

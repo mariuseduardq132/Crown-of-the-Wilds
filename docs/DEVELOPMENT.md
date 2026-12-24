@@ -290,3 +290,6 @@ Campaign victory requires every site, including neutral villages and mage towers
 The campaign Journal shows the best time and stars. Battle management moved to Settings → Manage. Battle snapshots are no longer saved automatically. Legacy saves are still readable. Run python3 tests/conquest.py with Playwright and Chromium.
 
 Castles have three plots, villages and mage towers two. Use the + signs or Build. A House costs 60 coins and adds one squad to the four starting slots. Losing capacity never deletes existing soldiers. Mint and Sanctum stack. Test with python3 tests/plots.py. The built-in plot layout checks in tests/roads.cjs reject missing slots, blocked river cells and overlapping centers.
+
+## 0.18.0
+Click an operational friendly settlement to open its local shop. Realm, Recruit and Build reuse the dock actions. Mage towers offer magic recruits and construction. Click × to restore the dock. Campaign sites without an explicit starting owner belong to the defending nation. Other modes retain neutral sites. Friendly strikes, sieges and residual friendly siege damage are ignored. Run python3 tests/market.py in Chromium to exercise the three site types and friendly damage guards.

@@ -32,6 +32,8 @@ function worldStart(){
  combatUntil=-1;makeGrid();scene=session=='Story'?enemy:custom.land
  loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=12;baseKind.value='Castle'
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:85,next:35,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
+ // Unassigned campaign sites wear the defending realm's colors from turn one.
+ if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}
  for(let a of nodes){a.extra=[];a.heat=0}
  try{journal=JSON.parse(localStorage.getItem('wilds.notes'+faction))||{}}catch{}
  if(session!='Story'){

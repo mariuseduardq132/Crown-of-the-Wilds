@@ -73,3 +73,31 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 .record{display:flex;justify-content:space-between;padding:.5em;border-bottom:1px solid #af834566;gap:12px}
 .record span{color:#ffd67a}
 #game #clockBar{font-variant-numeric:tabular-nums}
+
+#game #market{
+ position:absolute;z-index:3;transform:translateX(-50%);width:61cqw;
+ background:linear-gradient(155deg,var(--realm),#19140efc 85%);
+ border:3px ridge #e6b955;box-shadow:0 .45cqw 1cqw #10070099,inset 0 0 0 2px #351b0c;
+ border-radius:1.6cqw;padding:.55cqw .85cqw;color:#ffedbb;text-align:center
+}
+#market .crest{position:absolute;left:-1cqw;top:-1.3cqw;width:7cqw;height:7cqw;border:4px ridge #f8c665;border-radius:50%;background:radial-gradient(#ffe69c,var(--realm));box-shadow:0 3px 6px #160c06}
+#market .crest canvas{width:100%}
+.marketHead{display:flex;align-items:center;margin-left:6cqw;gap:.45cqw}
+.marketHead strong{font:bold 1.5cqw Georgia;flex:1;text-shadow:0 2px #220f09}
+#game .marketHead button{padding:.32cqw 1.15cqw;font:bold 1.12cqw Georgia;min-height:0}
+#game .marketHead button.active{background:linear-gradient(#ffda79,#ba7626);color:#281007;text-shadow:none}
+#game .marketHead button:last-child{border-radius:50%;padding:.13cqw .59cqw;font-size:1.4cqw}
+#game #market #shop{display:flex;justify-content:center;margin:.45cqw 0 0 5.4cqw;height:7.8cqw;gap:.36cqw}
+#game #market #shop button{max-width:10cqw;min-height:0;padding:.1cqw;font:bold 1cqw Georgia;border:2px ridge #d4a554;border-radius:.65cqw;background:radial-gradient(var(--realm),#17120e)}
+#game #market #shop button:enabled:hover{border-color:#ffef95;box-shadow:0 0 9px #ffda66}
+#game #market #shop button>canvas{width:3.75cqw}
+#game #market #shop small{font-size:.83cqw;color:#ffe193}
+.marketNote{font:bold 1cqw Georgia;margin-top:.32cqw}
+@media(max-width:750px) and (orientation:portrait){
+ #game #market{width:97cqw;left:50%!important;top:97%!important}
+ #game #market #shop{display:grid;grid-template-columns:repeat(4,1fr);height:auto;margin:1vw 0}
+ #game #market #shop button{max-width:none;font-size:2.7vw;min-height:16vw}
+ #game #market #shop button>canvas{width:8vw}
+ #game #market #shop small,.marketNote{font-size:2.3vw}
+ #game .marketHead button,#game .marketHead button:last-child,.marketHead strong{font-size:3vw;padding:1vw}
+}

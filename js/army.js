@@ -304,6 +304,7 @@ function expandSquads(list){
 }
 let inspectedSite=null
 function dispatchClick(p){
+ closeMarket()
  inspectedSite=null
  const badge=badgeAt(p)
  let i=badge?.site??nodes.indexOf(siteAt(p)),a=nodes[i]
@@ -313,10 +314,10 @@ function dispatchClick(p){
  selectUnits(expandSquads([soldier]));casting=false;mode='Recruit'
  }else if(selectPlot(p)){return
  }else if(selected){
- if(a&&selected.inside===i){selectUnits([]);sel=i;dirty=true;ui();return}
+ if(a&&selected.inside===i){selectUnits([]);sel=i;openMarket(a);dirty=true;ui();return}
  sendFormation(p,a);return
  }else if(a?.o===1){
- mode=a.tower?'Recruit':'Realm';sel=i
+ sel=i;openMarket(a)
  }else {sel=null;inspectedSite=a}
  dirty=true;ui()
 }
