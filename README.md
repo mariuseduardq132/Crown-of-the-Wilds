@@ -1,6 +1,16 @@
-# Crown of the Wilds 0.14 — ediție modulară
+# Crown of the Wilds
 
-Extrage arhiva completă sau ambele arhive mici în același director. Deschide Crown-of-the-Wilds/index.html în Chrome ori Edge. Păstrează directoarele lângă index.html. Toate resursele sunt locale. Dacă browserul blochează adresele file://, deschide un terminal în directorul cu index.html, rulează `python -m http.server 8000 --bind 127.0.0.1` cu Python 3 și accesează http://127.0.0.1:8000/ . Oprește serverul cu Ctrl+C. Dacă folosești varianta în două părți, prima conține jocul, texturile și sunetele, iar a doua conține modelele grafice 2D.
+## Windows x64
+
+[Descarcă ultima versiune publicată](https://github.com/mariuseduardq132/Crown-of-the-Wilds/releases/latest) și alege installerul Crown-Setup din Assets. Jocul funcționează offline. Comută între fereastră și ecran complet cu F11.
+
+În versiunea 0.15.0 deschide Settings → Updates, introdu `mariuseduardq132/Crown-of-the-Wilds` și apasă Save source & restart. Apoi folosește Check for updates și, după descărcare, Install & restart. Versiunile oficiale ulterioare includ deja sursa de actualizare.
+
+[Salvări, recuperare și compilare](WINDOWS.md) · [Rezultatele testelor Windows](https://github.com/mariuseduardq132/Crown-of-the-Wilds/actions/workflows/release.yml)
+
+## Versiunea web
+
+Deschide index.html în Chrome sau Edge. Păstrează directoarele lângă index.html. Dacă browserul blochează resursele locale, rulează `python -m http.server 8000 --bind 127.0.0.1` în directorul proiectului și deschide http://127.0.0.1:8000/.
 
 Pentru a transfera progresul din copia veche, exportă din Journal → Saves înainte de mutare și apoi importă salvarea în noua copie. Browserul poate păstra stocarea locală separat pentru fiecare adresă.
 
