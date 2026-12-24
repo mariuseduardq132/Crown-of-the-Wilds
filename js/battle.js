@@ -8,6 +8,7 @@ const available=i=>session!='Story'||licensed(faction,i)
 const pay=cost=>cost.every((v,i)=>stock[i]>=v)
 function charge(cost){cost.forEach((v,i)=>stock[i]-=v)}
 function begin(){
+ cameraTarget=orderMark=null
  closeMarket();radar.hidden=true;radarToggle.setAttribute("aria-expanded","false")
  resetArmy();grouping=false;signals=[];transfer=false;readyAt=0;casting=false;wave=pointer=null
  run=false
@@ -33,6 +34,7 @@ function strike(u,t){
  u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));u.face=t.x>u.x?1:-1
  let damage=damageOf(u,t)
  nationalStrike(u,t,damage)
+ if(!t.ruin)experience(u,t.hp==null?1:damage>=t.hp?5:2)
  const angle=Math.atan2(u.y-t.y,u.x-t.x)
  const radius=t.castle==null?0:t.castle?19:t.tower?9:13
  ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22)
@@ -70,6 +72,7 @@ function tick(dt){
  u.cd-=dt;u.slow-=dt;u.hit-=dt
  if(u.poison>0){u.poison-=dt;u.hp-=dt*1.6}
  if(u.hp<=0||u.frozen>time||state.peace>time)continue
+ fieldMedicine(u)
  if(u.post!=null&&defendPost(u,dt))continue
  if(u.o==2&&!u.boss&&!u.retreat&&u.hp<u.max*.23){const fort=nodes.find(a=>a.o==2);if(fort){order(u,fort);u.retreat=true}}
  if(u.retreat&&u.dest?.o==2&&u.path.length&&dist(u,u.dest)>26){soldierStep(u,dt);continue}
@@ -88,6 +91,7 @@ function tick(dt){
  }
  separate()
  for(let u of team)if(u.o==1&&u.hp<=0){state.loss++;state.morale=Math.max(15,state.morale-.6)}
+ for(const u of team)if(u.o===2&&u.hp<=0)state.enemyMorale=Math.max(15,(state.enemyMorale??80)-.6)
  team=team.filter(u=>u.hp>0)
  if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)));dirty=true}
  fx=fx.filter(f=>(f.ttl-=dt)>0)

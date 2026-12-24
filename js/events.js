@@ -10,7 +10,7 @@ document.querySelector('[data-action="a8"]').onclick = () => { library.close() }
 document.querySelector('[data-action="a9"]').onclick = () => { options.showModal() }
 document.querySelector('[data-action="a10"]').onclick = () => { options.close();showBook('City') }
 document.querySelector('[data-action="a11"]').onclick = () => { zoomBy(.8) }
-document.querySelector('[data-action="a12"]').onclick = () => { zoomBy(1/view.z) }
+document.querySelector('[data-action="a12"]').onclick = () => { zoomBy(1/(cameraTarget||view).z) }
 document.querySelector('[data-action="a13"]').onclick = () => { zoomBy(1.25) }
 document.querySelector('[data-action="a14"]').onclick = () => { muster() }
 document.querySelector('[data-action="a15"]').onclick = () => { screenOf(home) }

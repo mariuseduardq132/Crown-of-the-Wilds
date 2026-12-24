@@ -135,3 +135,16 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
  #market #stationed{max-height:8vw}
  #market #stationed canvas{width:7vw}
 }
+
+.fieldGuide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:7px;width:100%}
+.fieldGuide>div{display:flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid #98703e;border-radius:6px;background:linear-gradient(110deg,#301b12,#21150f)}
+.fieldGuide canvas{width:44px;height:44px}
+.fieldGuide span{font:14px/1.35 system-ui;color:#edd6ac}
+.fieldGuide b{display:block;color:#ffdd8e;font:bold 18px Georgia}
+#game #fieldTools #stanceBtn{color:#ffe59c;background:linear-gradient(#276452,#163b37);border:1px solid #e7b666}
+#game #fieldTools:has(#stanceBtn:not([hidden])){bottom:1%;max-width:48%}
+#game #fieldTools:has(#stanceBtn:not([hidden])) button{font-size:1cqw!important;padding-inline:.35cqw}
+@media(max-width:750px) and (orientation:portrait){
+ #game #fieldTools:has(#stanceBtn:not([hidden])){bottom:auto;max-width:100%}
+ #game #fieldTools:has(#stanceBtn:not([hidden])) button{font-size:2.7vw!important}
+}

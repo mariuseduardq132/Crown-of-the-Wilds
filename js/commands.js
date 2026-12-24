@@ -16,7 +16,8 @@ function panel(){
  const n=squadCaps[i],price=n*priceAt(i),ok=unlockedAt(site,i)
  const b=card(recruitsByRealm[faction][i],ok?'':'Unlock · '+starPrices[i]+' ★',()=>recruit(i),74+7*faction+i)
  if(ok)showCost(b.lastChild,[price]);else b.classList.add('locked')
- b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+stats(i).hp+' · Damage '+stats(i).atk.toFixed(1)+' · Range '+stats(i).range
+ b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+Math.round(stats(i).hp*traits[faction][0])+' · Damage '+(stats(i).atk*traits[faction][1]).toFixed(1)+' · Range '+stats(i).range
+ b.title+=' · '+powers[i]+' · '+counters[classOf({i})]
  b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })
  if(mode=='Realm')(blood()?houseUnits[blood()]:units[faction]).forEach((v,i)=>{
@@ -25,6 +26,7 @@ function panel(){
  let b=card(v,'● '+price+' · '+['Scout','Ranged','Heavy'][i],()=>levy(i),blood()?12+blood():nationalSkin(faction,i))
  const [hp,atk,range,speed]=profiles[faction][i]
  if(!blood())b.title=v+' · '+nationTraits[faction]+' · HP '+hp+' · Attack '+atk+' · Range '+range+' · Speed '+speed
+ b.title+=' · '+classes[nativeRoles[faction][i]]+' · '+counters[nativeRoles[faction][i]]
  b.can=()=>site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })
  if(mode==='Build'&&site){
@@ -60,8 +62,8 @@ function ui(){
  if(marketSite)refreshMarket()
  for(let b of shop.children)b.disabled=paused||end||!!b.can&&!b.can()
  for(let b of tabs.children)b.classList.toggle('on',b.textContent==mode)
- squadUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
- clockBar.textContent=clockText(time)+(session==='Story'?' · '+'★'.repeat(missionScore())+' · '+starGuide():' · '+session)
+ squadUI();stanceUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
+ clockBar.textContent=seasons[seasonIndex()]+' · '+clockText(time)+(session==='Story'?' · '+'★'.repeat(missionScore())+' · '+starGuide():' · '+session)
  if(mode==='Realm'&&!blood()&&!selected&&!casting&&!a?.rebuilding)hint.textContent=factions[faction]+' · '+nationTraits[faction]
  if(state.until>time)hint.textContent=state.alert
  hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
@@ -85,15 +87,20 @@ function aim(x,y){
 }
 function zoomBy(f,x=320,y=166){
  closeMarket()
- let z=view.z;view.z=Math.max(1,Math.min(3,z*f))
- aim(view.x+x/z-x/view.z,view.y+y/z-y/view.z)
+ const base=cameraTarget||view,z=clamp(base.z*f,1,3)
+ cameraTarget={z,x:clamp(base.x+x/base.z-x/z,0,640-640/z),y:clamp(base.y+y/base.z-y/z,0,332-332/z)}
 }
 function local(e){let r=map.getBoundingClientRect();return {x:(e.clientX-r.left)*640/r.width,y:(e.clientY-r.top)*332/r.height}}
 map.onwheel=e=>{e.preventDefault();let p=local(e);zoomBy(e.deltaY<0?1.15:1/1.15,p.x,p.y)}
-mini.onpointerdown=e=>{if(view.z==1)zoomBy(2);aim(e.offsetX/mini.clientWidth*640-320/view.z,e.offsetY/mini.clientHeight*332-166/view.z)}
+mini.onpointerdown=e=>{
+ closeMarket()
+ const z=Math.max(2,view.z)
+ cameraTarget={z,x:clamp(e.offsetX/mini.clientWidth*640-320/z,0,640-640/z),y:clamp(e.offsetY/mini.clientHeight*332-166/z,0,332-332/z)}
+}
 let drag
 map.onpointerdown=e=>{
  if(e.button!==0&&e.button!==2)return
+ cameraTarget=null
  map.setPointerCapture(e.pointerId)
  drag={p:local(e),x:view.x,y:view.y,box:e.button===2,start:cursor(e),end:cursor(e)}
 }
@@ -159,7 +166,7 @@ function closeMarket(){
 function openMarket(a){
  mode=a.tower?'Recruit':'Realm'
  if(!operational(a)||a.o!==1)return
- marketSite=a
+ a.selectedAt=performance.now();marketSite=a
  market.hidden=false
  market.style.setProperty('--realm',shades[faction])
  market.querySelector('strong').textContent=a.place

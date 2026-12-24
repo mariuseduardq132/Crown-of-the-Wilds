@@ -75,10 +75,11 @@ function refreshGuild(){
 }
 function openGuild(){refreshGuild();guild.showModal()}
 function specialist(u){
- u.nation=faction;u.title=recruitsByRealm[faction][u.i];u.skin=74+faction*7+u.i
+ trainSpecialist(u,faction)
 }
 function specialistPortrait(g,id,x,y,w){
  const f=Math.floor((id-74)/7),i=(id-74)%7
+ if(hosts.naturalWidth){g.drawImage(hosts,i*160,f*160,160,160,x,y,w,w);return}
  g.save()
  g.filter='hue-rotate('+[48,185,10,270,-20,145,-45,60][f]+'deg) saturate(1.25)'
  portrait(g,i,x,y,w)

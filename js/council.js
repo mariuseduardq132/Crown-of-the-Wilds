@@ -15,7 +15,7 @@ function showBook(tab='City'){
  if(!book.open)book.showModal()
  pages.replaceChildren();choices.replaceChildren();notes.textContent=logline.textContent=''
  const active=!game.hidden
- const tabsHere=active?['City','Research','Forge','Envoys','Army','Orders']:['Battle','Saves']
+ const tabsHere=active?['City','Research','Forge','Army','Orders','Field Guide']:['Battle','Saves']
  for(let v of tabsHere)button(pages,v,()=>showBook(v)).classList.toggle('active',v==tab)
  heading.textContent=tab=='Battle'?'War Table':tab
  choices.style.display=tab=='Battle'?'block':'flex'
@@ -27,7 +27,7 @@ function showBook(tab='City'){
  },ok&&pay(cost)&&!end)
  }
  if(tab=='Battle'){
- notes.textContent=['Defeat the opposing realm.','Build and recruit without resource limits or AI orders.','Survive eight waves.','Endure increasingly powerful raids.','Fight a coalition of up to three enemy kingdoms.'][draft.mode]
+ notes.textContent=['Defeat the opposing realm.','Build and recruit without resource limits or AI orders.','Survive eight waves.','Endure increasingly powerful raids.','Fight up to three enemy kingdoms.'][draft.mode]
  pick('Mode',modes,'mode');pick('Your kingdom',factions,'hero');pick('Faction',houses,'house');notes.textContent+=' '+houseLore[draft.house];pick('Enemy leader',factions,'rival')
  pick('Region',regions,'map');pick('Layout',stories.map(s=>s[0]),'layout')
  pick('Resources',['Lean','Standard','Abundant'],'amount')
@@ -45,13 +45,10 @@ function showBook(tab='City'){
  }
  if(tab=='Saves'){saveTab(active);return}
  const a=nodes[sel],u=selected
+ if(tab==='Field Guide'){fieldGuide();return}
  if(tab=='Orders'){
  const story=session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9?frontierOrders[(faction-2)*8+level-2]:missions[state.variant]||stories[level]
- notes.textContent='Capture every settlement. '+contract().text+'. '+(session==='Story'?starGuide():'')
- if(!state.choice)for(let [n,label] of ['Escort the refugees','Seize the supplies'].entries())act(label,[],()=>{
- state.choice=n+1;state.rep+=n?-1:2;stock[n?0:1]+=n?45:24
- })
- else notes.textContent+=state.choice==1?' The refugees share your roads.':' Merchants remember the seizure.'
+ notes.textContent='Capture every settlement. '+(session==='Story'?contract().text+' · '+(state.orderWon?'Fulfilled':contract().atVictory?'Checked at victory':'+10 morale and +4 XP')+' · '+starGuide():'')+' · '+seasonEffects[seasonIndex()]
  }
  if(tab=='City'){
  if(a&&!operational(a)){notes.textContent='Wait for reconstruction to finish.';return}
@@ -65,24 +62,15 @@ function showBook(tab='City'){
  notes.textContent=(houseTech[blood()]||styles[faction])+' · '+state.tech+'/5 · Each step adds 4.5% damage. Level 3 grants a wider scouting radius. Research requires an academy after level 2.'
  act('Research '+(houseTech[blood()]||styles[faction]),[35+20*state.tech,12],()=>state.tech++,state.tech<5&&(state.tech<2||has(1)))
  }
- if(tab=='Research')doctrine(act)
+ if(tab=='Research'){doctrine(act);doctrineTree(act)}
  
  if(tab=='Forge'){
  notes.textContent='Craft and upgrade a realm set. Each level improves physical damage, armor, critical chance or magic damage. Complete all four for +12% damage. A forge is required.'
  ;['Blade','Armor','Ring','Relic'].forEach((v,i)=>{const k=state.gear[i];act(v+' · '+(rarities[k-1]||'Uncrafted'),[26+15*k,3+k],()=>state.gear[i]++,k<7&&has(2))})
  }
- if(tab=='Envoys'){
- notes.textContent='Reputation '+state.rep+' · Trade yields coins and mana. A truce suspends attacks for 30 seconds. An allied patrol joins your army. '+(state.trade?'Trade active.':'')
- act('Send a gift',[22],()=>{state.rep++})
- act('Trade compact',[42],()=>state.trade=true,!state.trade&&state.rep>=1)
- act('Negotiate truce',[60],()=>{state.pact=true;state.peace=time+30;state.rep--},!waveMode()&&state.rep>=1&&state.peace<=time)
- act('Ally with border lords',[75],()=>{state.allies=true;deploy([7,5,2].map(i=>spawn(owned()[0],i)),owned()[0])},state.rep>=2&&!state.allies&&availableSpace(1)>=3&&squadCount()+3<=squadLimit()&&owned().length>0)
- }
- if(tab=='Envoys')extraEnvoys(act)
  if(tab=='Army'){
- notes.textContent='Morale '+Math.floor(state.morale)+'%. Morale recovers over time. '+(u?(u.title||roster[u.i])+' · '+elements[u.i]+' · '+(u.commander?'Commander':'Squad'):'Select a squad on the field.')
+ notes.textContent=policies[faction]+' · '+seasonEffects[seasonIndex()]+' · Morale '+Math.floor(state.morale)+'%. Morale recovers over time. '+(u?(u.title||roster[u.i])+' · '+elements[u.i]+' · '+className(u)+' · Lv '+(1+(u.veterancy||0))+' · XP '+(u.drill||0)+' · '+counters[classOf(u)]:'Select a squad on the field.')
  if(u&&u.i<7&&!u.guard)act(powers[u.i]+' · 8 mana',[],activeSkill,stock[1]>=8&&!(u.cool>time))
- act('Promote commander',[60,12],()=>u.commander=true,u&&!u.commander&&!u.guard&&u.i<7)
  act('Regroup and shield',[0,14],()=>team.filter(v=>v.o==1&&dist(v,u)<=45).forEach(v=>{v.protect=time+8;v.regen=time+5}),!!u)
  if(u)nodes.forEach((v,i)=>{if(v.o==1&&v.extra.includes(8))act('Portal '+(i+1),[0,6],()=>{enter(u,v)},owned().some(b=>b!=v&&b.extra.includes(8)&&dist(u,b)<46))})
  }

@@ -54,7 +54,8 @@ function commander(){
  const source=forts.filter(operational).sort((a,b)=>
  (defenders(b).length+Number(b.castle)*5-risk(b))-(defenders(a).length+Number(a.castle)*5-risk(a)))[0]
  if(!source)return
- const rank=n=>strength(n)+dist(source,n)/9-(n.tower?8:0)
+ const plan=architecture(source)
+ const rank=n=>strength(n)+dist(source,n)/9+enemyPriority(plan,n,team)
  const target=urgency?danger:nodes.filter(n=>n.o!==2&&!n.ruin).sort((a,b)=>rank(a)-rank(b))[0]
  if(!target)return
  const ranged=team.filter(u=>u.o===1&&u.range>22).length
@@ -65,7 +66,9 @@ function commander(){
  const columns=readyCompanies(source)
  if(!columns.length)return
  const count=urgency||level>=9&&columns.length>=3?2:1
- marchUnits(columns.slice(0,count).flat(),target)
+ const march=columns.slice(0,count).flat()
+ for(const u of march)u.stance=urgency||ranged>=6?1:[1,3,2,2,1,3,2,0][plan]
+ marchUnits(march,target)
  if(!urgency)state.nextRaid=time+Math.max(28,48/mod()-level)
 
 }

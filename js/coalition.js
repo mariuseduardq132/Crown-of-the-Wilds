@@ -2,29 +2,19 @@ function councilAI(){
  ai=time+12/mod()
  const bases=nodes.filter(n=>n.o==2&&n.command)
  const rivals=owned()
- const truce=a=>a.treaty>time
  if(!bases.length){developRealm(enemy);commander();return}
- let rally=bases.length>1&&rivals.length>=bases.length
- if(rally&&!state.rally)alertGame('The enemy courts have formed a war council.')
- state.rally=rally
- const shared=rivals.sort((a,b)=>a.n-b.n)[0]
  for(let base of bases){
- if(!operational(base)||truce(base)||team.length>=285)continue
+ if(!operational(base)||team.length>=285)continue
  developRealm(base.realm,base,'wallet')
- const defense=bases.find(n=>n.n<12&&n!=base&&!truce(n))
- const target=nodes.find(n=>n.o==0)||(rally?shared:rivals.slice().sort((a,b)=>dist(a,base)-dist(b,base))[0])
+ const target=nodes.filter(n=>!n.o&&!n.ruin).concat(rivals).sort((a,b)=>
+ dist(a,base)/10+a.n+enemyPriority(base.realm,a,team)-dist(b,base)/10-b.n-enemyPriority(base.realm,b,team))[0]
  if(!target)continue
  if(readyCompanies(base).length<2)raiseReserve(base,base.realm,0,base,'wallet')
  const company=readyCompanies(base)[0]
- if(time>=state.nextRaid&&company){marchUnits(company,defense||target);state.nextRaid=time+28}
+ if(time>=(base.raidAt??state.nextRaid)&&company){
+ for(const u of company)u.stance=[1,3,2,2,1,3,2,0][base.realm]
+ marchUnits(company,target);base.raidAt=time+Math.max(28,48/mod())
  }
-}
-function extraEnvoys(act){
- if(session!='Custom Battle')return
- for(let a of nodes.filter(v=>v.command&&v.o==2)){
- act('Buy 45s of neutrality · '+factions[a.realm],[34],()=>{
- a.treaty=time+45;state.rep--;a.wallet=(a.wallet||0)+24
- },state.rep>=1&&!(a.treaty>time))
  }
 }
 function doctrine(act){

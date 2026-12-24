@@ -5,6 +5,7 @@ function loop(now){
  let step=+limit.value?1000/limit.value:0
  due=step ? (now-due>step?now:due)+step : now
  if(!game.hidden&&!document.hidden){
+ panCamera(now-last)
  if(run&&!paused&&!end&&!options.open&&!library.open&&!book.open){
  let left=Math.min(.1,(now-last)/1000)*rate
  while(left>0.00001&&!end){let dt=Math.min(.05,left);tick(dt);left-=dt}

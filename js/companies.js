@@ -9,6 +9,7 @@ function raiseCompany(a,nation,role,realm=true,budget=state,key='foe'){
  organise(group)
  for(const u of group){
  u.banner=nation;u.assigned=true
+ if(!realm&&role<7)trainSpecialist(u,nation)
  if(a.o===2&&nodes.includes(a))enter(u,a)
  }
  budget[key]-=price

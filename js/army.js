@@ -154,7 +154,7 @@ function marchUnits(list,dest){
  run=true
 }
 function sendFormation(dest,site){
- marchUnits(selection(),site||walkablePoint(dest));selectUnits([]);dirty=true;ui()
+ orderMark={x:dest.x,y:dest.y,at:time,attack:site&&site.o!==1};marchUnits(selection(),site||walkablePoint(dest));selectUnits([]);dirty=true;ui()
 }
 function updateRanks(dt){
  rowsById.clear()
@@ -166,11 +166,12 @@ function updateRanks(dt){
  let unitsHere=rowsById.get(id)
  if(!unitsHere){formations.delete(id);continue}
  unitsHere.sort((a,b)=>a.range-b.range||a.squad-b.squad||a.id-b.id)
- let n=unitsHere.length,cols=Math.ceil(Math.sqrt(n*1.35))
+ const stance=unitsHere[0].stance||0
+ let n=unitsHere.length,cols=Math.ceil(Math.sqrt(n*[1.35,2.1,1.3,3][stance]))
  const river=Math.abs(f.y-waterY(f.x)),choke=river<34||forest[indexAt(f)]
  if(choke)cols=Math.min(cols,3)
- else if(f.target>=0&&f.path.length)cols=Math.min(cols,Math.max(4,Math.ceil(n/10)))
- let dz=Math.min(...unitsHere.map(u=>u.speed*(u.haste>time?1.5:1)))*dt*marchRate*.88
+ else if(!stance&&f.target>=0&&f.path.length)cols=Math.min(cols,Math.max(4,Math.ceil(n/10)))
+ let dz=Math.min(...unitsHere.map(u=>u.speed*(u.stance===1?.8:1)*(u.haste>time?1.5:1)))*dt*marchRate*.88*(typeof seasonSpeed==="function"?seasonSpeed():1)
  const point=f.path[0]
  if(point){
  let next=f.path[Math.min(4,f.path.length-1)]
@@ -184,11 +185,12 @@ function updateRanks(dt){
  }
  const cx=Math.cos(f.angle),cy=Math.sin(f.angle),depth=ranksFor(unitsHere,cols),stride=choke?7:STEP
  const rally=!f.path.length&&f.target<0
- if(rally)rallyRanks(f,unitsHere,Math.ceil(Math.sqrt(n*1.35)),cx,cy)
+ if(rally)rallyRanks(f,unitsHere,cols,cx,cy)
  let finished=true
  for(let j=0;j<n;j++){
- const u=unitsHere[j],side=u.lateral*stride
+ const u=unitsHere[j],side=u.lateral*stride*(choke?1:stance===3?1.32:1)
  let front=((depth-1)/2-u.row)*stride
+ if(!choke&&stance===2)front-=Math.abs(side)*.8
  if(choke)front=clamp(front,-(Math.sqrt(n)*STEP),Math.sqrt(n)*STEP)
  let x=f.x+cx*front-cy*side,y=f.y+cy*front+cx*side
  if(!f.path.length&&f.target>=0){
@@ -260,7 +262,7 @@ function soldierStep(u,dt){
  if(!p)return
  let d=dist(u,p)
  if(d<.1){u.path.shift();return}
- let t=Math.min(1,u.speed*dt*marchRate*(u.haste>time?1.55:1)*(u.slow>0?.48:1)/d)
+ let t=Math.min(1,u.speed*dt*marchRate*(typeof seasonSpeed==="function"?seasonSpeed():1)*(u.stance===1?.8:1)*(u.haste>time?1.55:1)*(u.slow>0?.48:1)/d)
  let x=u.x+(p.x-u.x)*t,y=u.y+(p.y-u.y)*t
  if(blocked[indexAt({x,y})]){
  if(!(u.routeAfter>time)){
@@ -325,7 +327,9 @@ function dispatchClick(p){
 // Allocate unique ground tiles and pair rows in spatial order to reduce crossings.
 function rallyRanks(f,list,cols,cx,cy){
  const n=list.length
- if(f.slots?.length!==n){
+ const shape=list[0].stance||0
+ if(f.slots?.length!==n||f.shape!==shape){
+ f.shape=shape
  const slots=[]
  for(let ring=0;slots.length<n&&ring<64;ring++){
  for(let a=-ring;a<=ring;a++)for(let b=-ring;b<=ring;b++){
@@ -333,7 +337,7 @@ function rallyRanks(f,list,cols,cx,cy){
  let x=f.x+STEP*(a*cx-b*cy),y=f.y+STEP*(a*cy+b*cx)
  if(x<6||x>634||y<10||y>326||blocked[indexAt({x,y})])continue
  if(nodes.some(t=>Math.hypot(x-t.x,y-t.y)<(t.castle?23:16)))continue
- slots.push({x,y,cost:1.35*a*a+b*b})
+ slots.push({x,y,cost:shape===2?(a+Math.abs(b)*.8)**2+b*b:[1.35,3,1,6][shape]*a*a+b*b})
  }
  }
  f.slots=slots.sort((a,b)=>a.cost-b.cost).slice(0,n)

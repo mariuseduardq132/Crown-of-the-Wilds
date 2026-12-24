@@ -1,6 +1,6 @@
 const contracts=[
  ['Scout both flanks','Survey every site','scout',1],
- ['Open the trade route','Sign a trade pact','trade',1],
+ ['Hold the road','Control settlements','land',3],
  ['Supply the fleet','Store mana','mana',90],
  ['Repair the ramparts','Reach settlement level','tier',3],
  ['Grove of silence','Keep casualties below','loss',3],
@@ -14,29 +14,29 @@ const contracts=[
  ['North wind','Win with high morale','morale',85],
  ['Whispering glacier','Craft equipment pieces','gear',2],
  ['Oath of the watch','Build an academy','academy',1],
- ['Snowfall','Earn reputation','rep',2],
+ ['Snowfall','Control settlements','land',3],
  ['Dust runners','Win before 140 seconds','time',140],
  ['Venom harvest','Store mana','mana',75],
- ['At the wells','Negotiate a ceasefire','peace',1],
+ ['At the wells','Maintain morale','morale',88],
  ['Copper trail','Build mines','mine',2],
  ['Sand mirrors','Build a sanctum','sanctum',1],
  ['Traces in the ash','Research levels','tech',2],
  ['Salt fortress','Raise towers','tower',2],
  ['Toll road','Save coins','coin',400],
- ['Moon pact','Call border allies','friends',1],
+ ['Moon watch','Train a veteran','veteran',1],
  ['Sons of the eclipse','Control settlements','land',5],
  ['The black reliquary','Craft the relic','relic',1],
  ['Spirit road','Construct portals','portal',2],
- ['A sovereign rises','Recruit a commander','chief',1],
+ ['Battle tested','Train a veteran','veteran',1],
  ['Last beacon','Build a mana altar','altar',1]
 ]
 function contract(){
  const entry=contracts[(faction*14+level)%contracts.length]
  const count=n=>owned().filter(v=>v.extra.includes(n)).length
  const building=n=>owned().reduce((s,v)=>s+built(v,n),0)
- const current={scout:Number(visited.filter(Boolean).length==nodes.length),trade:+state.trade,mana:stock[1],tier:Math.max(0,...owned().map(v=>v.tier)),loss:state.loss,coin:stock[0],train:count(6),fort:owned().filter(v=>v.castle).length,farm:building(2),mint:building(0),wood:building(1),morale:state.morale,gear:state.gear.filter(Boolean).length,academy:count(1),rep:state.rep,time,peace:+!!state.pact,mine:count(3),sanctum:building(3),tech:state.tech,tower:count(5),friends:+state.allies,land:owned().length,relic:state.gear[3],portal:count(8),chief:+team.some(u=>u.commander),altar:count(7)}
+ const current={scout:Number(visited.filter(Boolean).length==nodes.length),trade:+state.trade,mana:stock[1],tier:Math.max(0,...owned().map(v=>v.tier)),loss:state.loss,coin:stock[0],train:count(6),fort:owned().filter(v=>v.castle).length,farm:building(2),mint:building(0),wood:building(1),morale:state.morale,gear:state.gear.filter(Boolean).length,academy:count(1),rep:state.rep,time,peace:+!!state.pact,mine:count(3),sanctum:building(3),tech:state.tech,tower:count(5),friends:+state.allies,land:owned().length,relic:state.gear[3],portal:count(8),veteran:+team.some(u=>u.o===1&&u.veterancy),altar:count(7)}
  const [name,label,key,n]=entry,v=current[key],done=['loss','time'].includes(key)?v<n:v>=n
- return {done,name,text:name+' — '+label+' ('+Math.floor(v)+' / '+n+')'}
+ return {done,name,atVictory:['loss','time','morale'].includes(key),text:name+' — '+label+' ('+Math.floor(v)+' / '+n+')'}
 }
 function sceneArt(){
  const high=quality.value!='Low'
@@ -93,7 +93,7 @@ function campaignJournal(){
   row.className='record'
   const name=places[route[i+1]][(i+1)%2]
   const title=document.createElement('b'),result=document.createElement('span')
-  title.textContent=(i+1)+' · '+name
+  title.textContent=(i+1)+' · '+name+(history[i]?.order?' ✓':'')
   result.textContent=i>progress[faction]?'Locked':!stars?'Available':(Number.isFinite(best)?clockText(best)+'  ':'')+'★'.repeat(stars)+'☆'.repeat(3-stars)
   row.append(title,result);choices.append(row)
  }

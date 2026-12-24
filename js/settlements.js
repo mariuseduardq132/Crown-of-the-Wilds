@@ -20,8 +20,8 @@ function drawSettlement(a,i){
  if(!a.ruin&&surface.naturalWidth){
  const frame=keepFrame(surface,nation,castle,tower)
  const strength=Math.min(1,a.n/a.cap)
- c.save();c.globalAlpha=.42*strength
- c.drawImage(frame.shadow,x-w*.566,y-h*.33,w*1.5566,h*.566)
+ c.save();c.globalAlpha=(.39+.09*Math.sin(time*.035))*strength
+ c.drawImage(frame.shadow,x-w*(.566+.06*Math.sin(time*.035)),y-h*.33,w*1.5566,h*.566)
  c.restore()
  }
  const k=colors[o],active=i===sel||sel==null&&inspectedSite===a
@@ -29,7 +29,8 @@ function drawSettlement(a,i){
  c.translate(x,y)
  if(active){
  c.scale(1,.54)
- const r=w*.66+Math.sin(performance.now()*.003)*.7
+ const age=quieterMotion.matches?1:clamp((performance.now()-(a.selectedAt??-2000))/260,0,1)
+ const r=w*(.66-.18*(1-age)**3)+Math.sin(performance.now()*.003)*.7
  c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=k+'30';c.fill()
  c.lineWidth=3.4;c.strokeStyle='#171d25be';c.stroke()
  c.strokeStyle=k;c.lineWidth=2.2;c.stroke()
@@ -60,7 +61,7 @@ function drawSettlement(a,i){
  c.restore()
  const lip=aprons.get(a)
  if(lip)c.drawImage(lip,x-45,y-28,90,50)
- settlementLights(a,w)
+ pennant(a,w);settlementLights(a,w)
  if(a.rebuilding)scaffolding(a,w)
  if(damage>.12){
  c.save();c.translate(x,y)

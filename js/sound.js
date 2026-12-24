@@ -19,10 +19,14 @@ function ray(x,y,tx,ty,k,ranged=true){let f=pool.find(v=>v.ttl<=0);if(!f)return
 function weather(){
  if(quality.value=='Low')return
  c.save()
+ if(seasonIndex()===3){
+ c.fillStyle='#e2f3ffac'
+ for(let i=0;i<95;i++)c.fillRect((i*149+Math.sin(i+time)*4+640)%640,(i*73+time*17)%332,.92,.92)
+ }
  const n=quality.value=='Ultra'?125:45
  {
  c.strokeStyle='#e2ffff66';c.lineWidth=.42;c.beginPath()
- for(let j=0;j<n;j++){let x=(j*171+time*24)%640,y=(j*59+time*138)%332;const land=landAt(x,y);if(land===0||land===5){c.moveTo(x,y);c.lineTo(x+2,y+7)}}
+ for(let j=0;j<n;j++){let x=(j*171+time*24)%640,y=(j*59+time*138)%332;const land=landAt(x,y);if(seasonIndex()===0&&(land===0||land===5)){c.moveTo(x,y);c.lineTo(x+2,y+7)}}
  c.stroke()
  }
  {

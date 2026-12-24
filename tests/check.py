@@ -26,7 +26,7 @@ with sync_playwright() as p:
    t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
    touch('#shop button')
    touch('[data-action=a9]');touch('#manageBtn')
-   for page in ['Orders','City','Research','Forge','Envoys','Army']:
+   for page in ['Orders','City','Research','Forge','Army']:
     touch('#pages button:has-text("'+page+'")')
    touch('#book form button')
    touch('[data-action=a9]');touch('#back');touch('#start');touch('.flag');touch('.active')

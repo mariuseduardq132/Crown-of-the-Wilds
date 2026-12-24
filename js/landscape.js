@@ -46,7 +46,11 @@ function scatterStone(g){
  if(Math.abs(y-waterY(x))<10||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r+15))||placed.some(q=>dist(q,v)<18))continue
  placed.push(v)
  softSpot(g,x,y,r*2,r,p[0]+'bd')
- if(r>3.1&&crags.naturalWidth)basalt(g,x,y,r*3.25,landAt(x,y))
+ if(r>3.1&&crags.naturalWidth){
+ const realm=landAt(x,y)
+ if(r>5.6){basalt(g,x-4,y-2,r*2.35,realm);basalt(g,x+6,y-2,r*2.8,realm)}
+ basalt(g,x,y,r*3.25,realm)
+ }
  else{rock(g,x,y,r,p);rock(g,x-r*.92,y+r*.14,r*.5,p)}
  rushes(g,x+r*.5,y+r*.22,r*.57,p)
  for(let k=0;k<6;k++)rock(g,x+(rand()-.5)*r*3,y+rand()*r*.62,.4+rand()*.8,p)

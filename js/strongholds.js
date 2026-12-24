@@ -63,6 +63,7 @@ function rebuild(dt){
  if(side===2)a.realm=claimant.banner??enemy
  Object.assign(a,{ruin:false,rebuilding:true,o:side,n:1,repair:0})
  if(side===1&&sel==null)sel=nodes.indexOf(a)
+ captureBonus(a,side)
  pulse(a,'Captured',colors[side]);dirty=true
  }else if(a.rebuilding){
  if(!defenders(a).length||a.pressure>0)continue

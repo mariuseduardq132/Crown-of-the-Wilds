@@ -1,17 +1,13 @@
 const atlasCache=new Map()
 function miniature(u){
- const key=[u.skin||u.i,u.face,u.o,colors[u.o],!!u.commander].join(':')
+ const key=(u.skin||u.i)*2+Number(u.face>0)
  if(atlasCache.has(key))return atlasCache.get(key)
  const im=document.createElement('canvas');im.width=im.height=76
  const g=im.getContext('2d')
  g.translate(38,38);g.scale(u.face,1)
  g.shadowColor='#fff6d0';g.shadowBlur=4
- g.filter='brightness(1.2) saturate(1.16)' 
+ g.filter='brightness(1.2) saturate(1.16)'
  portrait(g,u.skin||u.i,-35,-35,70)
- if(u.commander){
- g.fillStyle='#efbc4d'
- g.beginPath();g.moveTo(-26,-13);g.lineTo(-29,-32);g.lineTo(-19,-24);g.lineTo(-14,-36);g.lineTo(-9,-25);g.lineTo(0,-32);g.lineTo(-2,-15);g.fill()
- }
  if(sheet.naturalWidth&&folk.naturalWidth&&newArt.naturalWidth&&nationals.naturalWidth)atlasCache.set(key,im)
  return im
 }
@@ -19,17 +15,19 @@ function drawRanks(){
  drawn=0
  const list=team.filter(u=>!sheltered(u)&&u.hp>0&&seen(u)).sort((a,b)=>a.y-b.y)
  const shade=Math.sin(time*.035)*1.5
+ c.imageSmoothingQuality='low'
  for(let u of list){
  if(u.x+14<view.x||u.x-14>view.x+640/view.z||u.y+5<view.y||u.y-21>view.y+332/view.z)continue
  let k=colors[u.o]
- const z=u.boss?19:u.commander?9:7.25
+ const z=u.boss?19:u.veterancy===3?8.1:7.25
  const walking=u.moving&&u.frozen<=time||u.moving&&!u.frozen
- const beat=u.phase+time*(walking?14:3)
+ const role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
+ const beat=u.phase+time*(walking?(running?20:13)+u.i*.29:2.4+role*.19)
  let rise=walking?Math.abs(Math.sin(beat))*.68:Math.sin(beat)*.16
  let thrust=Math.max(0,1-(time-(u.lastAttack??-1))*5)
  let x=u.x+u.face*(thrust*.8-(u.hit>0?.55:0)),y=u.y-rise
  let on=picked.has(u.id)||selected==u
- if(walking&&quality.value!=='Low'&&u.id%3===0&&Math.abs(u.y-waterY(u.x))>10){
+ if(walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
  const puff=(time*2.2+u.phase)%1
  c.globalAlpha=.42*(1-puff);c.fillStyle=geology[landAt(u.x,u.y)][2]
  c.beginPath();c.ellipse(u.x-u.face*(2+4*puff),u.y-puff*2,1.3+puff,1+puff,0,0,7);c.fill()
@@ -44,7 +42,10 @@ function drawRanks(){
  }
  const im=miniature(u)
  if(u.hit>0)c.globalAlpha=.72
- c.drawImage(im,x-z/2,y-z,z,z)
+ if(list.length>140&&view.z<1.6&&!on&&!thrust&&u.hit<=0&&!u.veterancy){
+ const step=walking?.34*Math.sin(beat):0
+ c.drawImage(im,x-z/2+step,y-z,z,z)
+ }else drawFighter(u,im,x,y,z,role,walking,running,beat,thrust)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
  let w=u.boss?21:6
@@ -53,6 +54,7 @@ function drawRanks(){
  }
  }
  drawBadges()
+ c.imageSmoothingQuality=quality.value==="Ultra"?"high":quality.value.toLowerCase()
 }
 let badges=[]
 function badgeAt(p){
@@ -71,7 +73,7 @@ function drawBadges(){
  b={unit:u,site:sheltered(u)?u.inside:null,x:0,y:Infinity,count:0,active:false}
  groups.set(key,b)
  }
- b.count++;b.x+=u.x;b.y=Math.min(b.y,u.y);b.active||=picked.has(u.id)
+ b.count++;b.x+=u.x;b.y=Math.min(b.y,u.y);b.active||=picked.has(u.id);if((u.veterancy||0)>(b.unit.veterancy||0))b.unit=u
  }
  const occupied=new Set()
  for(const b of groups.values()){
@@ -91,19 +93,13 @@ function drawBadges(){
  b.fraction=Math.min(1,living.get(u.squad)/(u.initialSize||squadSize(u)))
  badges.push(b)
  c.save();c.translate(b.x,b.y)
- c.fillStyle='#26344a';c.strokeStyle=b.active?'#fff5a8':'#aa8954';c.lineWidth=b.active?1.1:.6
- c.beginPath();c.arc(0,0,9.5,0,Math.PI*2);c.fill();c.stroke()
- c.strokeStyle='#493c42';c.lineWidth=1.6;c.beginPath();c.arc(0,0,8,0,Math.PI*2);c.stroke()
- c.strokeStyle=colors[u.o];c.beginPath();c.arc(0,0,8,-Math.PI/2,Math.PI*2*b.fraction-Math.PI/2);c.stroke()
- c.beginPath();c.arc(0,0,7,0,Math.PI*2);c.clip()
- c.fillStyle=colors[u.o]+'33';c.fillRect(-8,-8,16,16)
- c.drawImage(miniature(u),-9,-9,18,18);c.restore()
+ insignia(b,u);c.restore()
  }
 }
 function inspectTroops(p){
  if(!team||game.hidden||drag)return
  const b=badgeAt(p)||badges.find(b=>dist(b,p)<10)
  const u=b?.unit||field.find(v=>!sheltered(v)&&dist(v,p)<6&&seen(v))
- map.title=u?(u.title||roster[u.i]||'Guard')+(u.o===2?' · Enemy':sheltered(u)?' · Select this squad':' · Select squad'):''
+ map.title=u?(u.title||roster[u.i]||'Guard')+' · '+className(u)+' · Lv '+(1+(u.veterancy||0))+' · '+(u.drill||0)+' XP · '+counters[classOf(u)]+(u.o===2?' · Enemy':sheltered(u)?' · Select this squad':' · Select squad'):''
 }
 map.addEventListener('pointermove',e=>inspectTroops(cursor(e)))

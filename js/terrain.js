@@ -203,6 +203,16 @@ scenery.src='assets/models/scenery/wilds.webp'
 let grove=[]
 function decorate(g){
  forest.fill(0);aprons.clear();scatterStone(g)
+ // Match the shoulder plants to the adjacent biome, away from gates and river crossings.
+ for(const lane of lanes)for(let j=7;j<58;j+=4){
+ const p=lane[j],v=lane[j+1],d=dist(p,v)||1
+ const offset=(j%8===3?-1:1)*(ROAD*.5+3)
+ const x=p.x+(p.y-v.y)*offset/d,y=p.y+(v.x-p.x)*offset/d
+ if(Math.abs(y-waterY(x))<12||nodes.some(a=>dist(a,{x,y})<33)||roadCost[indexAt({x,y})]<1)continue
+ const soil=geology[landAt(x,y)]
+ rushes(g,x,y,1.3+rand()*2.2,soil)
+ if(j%3===0)rock(g,x+1,y+1,.6+rand()*1.25,soil)
+ }
  const props=[]
  for(let j=0;j<560;j++){
  let x=rand()*640,y=rand()*342,w=17+rand()*22,p={x,y:y-w*.36}
@@ -218,7 +228,7 @@ function decorate(g){
  const shade=g.createRadialGradient(0,0,0,0,0,p.w*.55)
  shade.addColorStop(0,'#141a0dd9');shade.addColorStop(1,'#151c0a00')
  g.fillStyle=shade;g.fillRect(-p.w,-p.w,p.w*2,p.w*2);g.restore()
- if(p.biome!==7&&grove.length<10&&p.w>=30){grove.push(p);continue}
+ if(p.biome!==7&&grove.length<26&&p.w>=30){grove.push(p);continue}
  treeArt(g,p)
  }
  const spans=crossings
@@ -287,13 +297,18 @@ function tactics(){
 }
 function draw(){
  refreshLands()
- c.setTransform(3*view.z,0,0,3*view.z,-3*view.x*view.z,-3*view.y*view.z);c.drawImage(ground,0,0,640,332);revealLand()
+ // Hysteresis prevents resize churn near the crowd threshold. Zoom and Ultra keep full detail.
+ const crowded=field.length>(map.width===1280?135:175)
+ const ratio=quality.value!=='Ultra'&&crowded&&view.z<1.6?2:3
+ if(map.width!==640*ratio){map.width=640*ratio;map.height=332*ratio}
+ const scale=ratio*view.z
+ c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);c.imageSmoothingQuality='low';c.drawImage(ground,0,0,640,332);revealLand()
  if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
  c.imageSmoothingQuality=quality.value=='Ultra'?'high':quality.value.toLowerCase()
  for(let {x,y,w} of grove){
- c.save();c.translate(x,y+w*.36);c.rotate(quality.value=='Low'?0:Math.sin(time*1.6+x)*.031)
+ c.save();c.translate(x,y+w*.36);c.rotate(quality.value=='Low'?0:Math.sin(time*1.6+x*.18)*.037)
  treeArt(c,{x,y,w},true);c.restore()}
- tactics();drawPlots();nodes.forEach(drawSettlement);eveningLights()
+ sunAndRiver();tactics();destinationArt();drawPlots();nodes.forEach(drawSettlement);eveningLights()
  drawTeam();battlefieldEffects();sceneArt();atmosphere();weather();veilMap();selectionBox()}
 function portrait(g,i,x,y,w){
  if(i>=74){specialistPortrait(g,i,x,y,w);return}
@@ -320,6 +335,7 @@ function drawTeam(){
  drawRanks()
  for(let f of fx)strikeArt(f)
  overlays()
+ if(radar.hidden)return
  if(time>=lastRadar&&time-lastRadar<.09&&lastView===view.x+view.y*640+view.z*150000)return
  lastRadar=time;lastView=view.x+view.y*640+view.z*150000
  const g=mini.getContext('2d');g.setTransform(.45,0,0,.45,0,0);g.drawImage(ground,0,0,640,332)

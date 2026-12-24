@@ -52,22 +52,28 @@ function astar(a,b){
  return path
 }
 function bucket(u){return Math.floor(u.x/cell)+32*Math.floor(u.y/cell)}
+let activeSides=0
 function regroup(){
+ activeSides=0
  grid.clear()
  for(let u of field){
+ activeSides|=u.o
  let k=bucket(u);if(!grid.has(k))grid.set(k,[])
  grid.get(k).push(u)
  }
 }
 function nearest(u,r){
- let target=null,k=bucket(u)
- for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){
- let list=grid.get(k+x+y*32)
+ if(activeSides!==3)return null
+ let target=null,best=r*r
+ const x0=Math.floor((u.x-r)/cell),x1=Math.floor((u.x+r)/cell)
+ const y0=Math.floor((u.y-r)/cell),y1=Math.floor((u.y+r)/cell)
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+ let list=grid.get(x+y*32)
  if(!list)continue
  for(let v of list){
  if(v.o==u.o||v.hp<=0)continue
- const d=Math.sqrt((v.x-u.x)**2+(v.y-u.y)**2)
- if(d<=r&&!sheltered(v)){target=v;r=d}
+ const d=(v.x-u.x)**2+(v.y-u.y)**2
+ if(d<=best&&!sheltered(v)){target=v;best=d}
  }
  }
  return target

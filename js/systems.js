@@ -4,7 +4,7 @@ const climate=['Rain','Snow','Dust','Mist','Embers','Squall','Leaves','Starlight
 const elements=['Water','Earth','Frost','Earth','Venom','Arcane','Fire','Iron','Venom','Iron','Water','Fire','Arcane']
 const sitesList=['Barracks','Academy','Forge','Mine','Warehouse','Magic tower','Training hall','Altar','Portal']
 const rarities=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Divine']
-const treaties=['Trade pact','Armistice','Call allies']
+
 const styles=['Greenwatch','Glacial lore','Dune steel','Soul drain','Molten core','Ocean song','Skycraft','Star charts']
 const stories=[
  ['At first light','The village sent a rider. We can still reach them.'],
@@ -30,7 +30,7 @@ const capacity=()=>1400+owned().length*55+owned().filter(n=>n.extra.includes(4))
 const waveMode=()=>session=='Survival'||session=='Endless'
 function worldStart(){
  combatUntil=-1;makeGrid();scene=session=='Story'?enemy:custom.land
- loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=12;baseKind.value='Castle'
+ loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=session==='Story'&&level===0?32/mod():12;baseKind.value='Castle'
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:85,next:35,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
  // Unassigned campaign sites wear the defending realm's colors from turn one.
  if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}
@@ -88,6 +88,7 @@ function upkeep(dt){
  const cap=capacity()
  if(session!='Sandbox'){
  state.morale=clamp(state.morale+dt*.6,15,100)
+ state.enemyMorale=clamp((state.enemyMorale??80)+dt*.6,15,100)
  }
  for(let i=0;i<2;i++){
   stock[i]+=dt*passiveBonus(i)
@@ -95,16 +96,12 @@ function upkeep(dt){
  }
  if(waveMode())state.foe+=dt*productionRate*16*mod()
  else rivalIncome(dt)
+ resolveOrder()
  if(time>=state.next){
  state.next+=40
  const i=weatherResource()
  stock[i]+=24
- alertGame(climate[scene]+' · +24 '+icons[i])
- for(const u of team){
- const region=landAt(u.x,u.y)
- if(region===3||region===4)u.slow=2
- if(region===1||region===5)u.regen=time+4
- }
+ // Keep the existing resource payment without a timed combat event.
  }
  if(waveMode()&&time>=state.nextWave){
  state.nextWave=time+22;state.wave++
@@ -124,7 +121,7 @@ function upkeep(dt){
 }
 function damageOf(u,t){
  const magic=[0,5,6,10,12].includes(u.i),e=elements[u.i]
- let d=u.atk,def=t.hp!=null?(magic?[2,5,10,12]:[3,7,9]).includes(t.i)?.21:.06:t.castle?.08*t.tier:0
+ let d=u.atk*combatFactor(u,t),def=t.hp!=null?(magic?[2,5,10,12]:[3,7,9]).includes(t.i)?.21:.06:t.castle?.08*t.tier:0
  if(t.nation===0)def+=.18
  if(u.nation===4&&t.castle!=null)d*=1.55
  if(u.nation===5&&Math.abs(u.y-waterY(u.x))<28)d*=1.3
@@ -135,7 +132,7 @@ function damageOf(u,t){
  d*=(.7+state.morale*.004)*(decree(5)?1.12:1)
  d*=1+state.gear[magic?3:0]*.05+(has(magic?1:2)?.16:0)+state.tech*.045
  if(state.gear.every(v=>v))d*=1.12
- if(team.some(v=>v.commander&&v.o==1&&dist(v,u)<55))d*=1.15
+
  }else{d*=mod();def+=state.gear[1]*.03}
  if(Math.random()<.08+(u.o==1?state.gear[2]*.02:0)){d*=1.65;pulse(u,'Critical','#ffcf59')}
  return Math.max(.4,d*(1-Math.min(.72,def)))
@@ -164,7 +161,8 @@ function missionScore(){
 }
 function report(){
  const k=missionScore(),gain=addMedals(faction,level,k)
- journal[level]={stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
+ const sideOrder=state.orderWon||contract().done
+ journal[level]={order:!!(sideOrder||journal[level]?.order),stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
  try{localStorage.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
- return ' · '+clockText(time)+' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★'
+ return (sideOrder?' · Order fulfilled':'')+' · '+clockText(time)+' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★'
 }
