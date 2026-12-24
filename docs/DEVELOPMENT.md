@@ -275,3 +275,6 @@ Playwright a verificat în plus deschiderea filelor Council, trecerea dintre War
 
 ## 0.15.2
 New squads start inside the recruiting site and keep their own banner. Regular sizes are 9, 9, 7, 6, 7, 5, 3. Realm sizes are 9, 7, 6. Existing saves retain their soldiers. Per-soldier prices stay fixed. Production and AI budget growth scale by 0.85. Scenario rewards and starting stock are unchanged. Run tests/recruitment.js in a loaded game page after preloading terrain textures.
+
+## 0.15.4
+Terrain now has a per-biome base fill before image decode. The cached layer is replaced only after composition and decoration. Asset completion refreshes paused maps. Run python3 tests/map-loading.py with Chromium and Playwright to check delayed and failed texture requests, pause and level changes.

@@ -19,6 +19,13 @@ const assert=require('node:assert')
  await w.click('#options button:has-text("Done")')
  await w.click('#start');await w.locator('.flag').first().click();await w.click('.active')
  await w.waitForFunction(()=>ground&&keeps.naturalWidth&&crags.naturalWidth)
+ assert(await w.evaluate(()=>{
+  const pixels=ground.getContext('2d').getImageData(0,0,1920,996).data
+  for(let i=0;i<pixels.length;i+=4*79){
+   if(!pixels[i+3]||pixels[i]+pixels[i+1]+pixels[i+2]<5)return false
+  }
+  return true
+ }),'Incomplete terrain at level entry')
  await w.click('#tabs button:text-is("Recruit")');await w.click('#shop button:has-text("Goblin")')
  assert.equal(await w.evaluate(()=>team.length),9)
  assert(await w.evaluate(()=>team.every(u=>sheltered(u)&&u.inside===sel)&&new Set(team.map(u=>u.squad)).size===1))

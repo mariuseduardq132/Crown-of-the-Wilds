@@ -20,6 +20,9 @@ function landAt(x,y){
 }
 function texture(g,r){
  let img=r<4?art[r]:terrainTwo
+ g.fillStyle=geology[r][r===0?3:0]
+ g.fillRect(0,0,640,332)
+ if(!img.complete||!img.naturalWidth)return
  if(r<4)g.drawImage(img,0,0,640,332)
  else g.drawImage(img,r%2*img.width/2+2,r>=6?img.height/2+2:2,img.width/2-4,img.height/2-4,0,0,640,332)
 }
@@ -30,7 +33,7 @@ function paintLands(g){
  if(kinds.length===1)return
  const mask=document.createElement('canvas'),layer=document.createElement('canvas')
  mask.width=320;mask.height=166;layer.width=1920;layer.height=996
- const m=mask.getContext('2d'),buf=m.createImageData(320,166),l=layer.getContext('2d')
+ const m=mask.getContext('2d'),buf=m.createImageData(320,166),l=layer.getContext('2d',{willReadFrequently:true})
  for(const r of kinds.slice(1)){
  for(let i=0;i<districts.length;i++)buf.data[i*4+3]=realms[districts[i]]===r?255:0
  m.putImageData(buf,0,0)
@@ -44,10 +47,12 @@ function refreshLands(){
  if(ground&&landKey===key)return
  const kinds=new Set(nodes.map(architecture))
  for(const r of kinds)loadLand(r)
- for(const r of kinds)if(!(r<4?art[r]:terrainTwo).naturalWidth)return
- fadingGround=ground&&time>0&&quality.value!=='Low'?ground:null
+ const next=landscape()
+ decorate(next.getContext('2d'))
+ fadingGround=ground&&landKey&&time>0&&quality.value!=='Low'?ground:null
  transitionTime=time;landKey=key;lastRadar=-1
- landscape();decorate(ground.getContext('2d'))
+ ground=next
+ ground.oncontextrestored=()=>{landKey='';loop.still=false}
 }
 function revealLand(){
  if(!fadingGround)return

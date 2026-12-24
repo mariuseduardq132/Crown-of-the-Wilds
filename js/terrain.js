@@ -62,8 +62,8 @@ function plan(){
  }
 }
 function landscape(){
- ground=document.createElement('canvas');ground.width=1920;ground.height=996
- const g=ground.getContext('2d');g.scale(3,3);paintLands(g)
+ const ground=document.createElement('canvas');ground.width=1920;ground.height=996
+ const g=ground.getContext('2d',{willReadFrequently:true});g.scale(3,3);paintLands(g)
  seed=413+97*level+faction
  g.lineJoin=g.lineCap='round'
  for(let lane of lanes){
@@ -97,6 +97,7 @@ function landscape(){
  }
  for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*65)];g.fillStyle=n%2?'#61462845':'#fff6d474';g.fillRect(q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6)}
  }
+ return ground
 
 }
 const goods=new Image()
@@ -288,8 +289,8 @@ function standard(x,y,o){
 
 function draw(){
  refreshLands()
- if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!ground||!art[4].naturalWidth||!newArt.naturalWidth)return
  c.setTransform(3*view.z,0,0,3*view.z,-3*view.x*view.z,-3*view.y*view.z);c.drawImage(ground,0,0,640,332);revealLand()
+ if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
  c.imageSmoothingQuality=quality.value=='Ultra'?'high':quality.value.toLowerCase()
  for(let {x,y,w} of grove){
  c.save();c.translate(x,y+w*.36);c.rotate(quality.value=='Low'?0:Math.sin(time*1.6+x)*.031)
