@@ -43,7 +43,7 @@ function scatterStone(g){
  const placed=[]
  for(let j=0;j<225;j++){
  const x=rand()*640,y=rand()*332,v={x,y},p=geology[landAt(x,y)],r=1.5+rand()**3*6
- if(Math.abs(y-waterY(x))<10||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r+15))||placed.some(q=>dist(q,v)<18))continue
+ if(Math.abs(y-waterY(x))<10||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r+15))||placed.some(q=>dist(q,v)<18))continue
  placed.push(v)
  softSpot(g,x,y,r*2,r,p[0]+'bd')
  if(r>3.1&&crags.naturalWidth)basalt(g,x,y,r*3.25,landAt(x,y))
@@ -91,22 +91,44 @@ function courtyard(g,a){
  g.fillRect(xx,yy,.5+rand()*1.45,.3+rand()*.45)
  }
  }
- // Stagger the paving, then break it up where it meets the dirt.
- for(let row=0;row<8;row++)for(let col=-10;col<=10;col++){
- const xx=(col+row%2*.5)*2.8,yy=row*1.48+1-xx*xx*.009
- const edge=Math.hypot(xx/(w*.99),row/8)
- if(edge>.71+rand()*.4)continue
- g.globalAlpha=(1-edge*.65)*(castle?.93:.69)
- const sw=2.15+rand()*.58
- g.fillStyle=p[1];g.fillRect(xx-1.3,yy,sw,1.42)
- g.fillStyle=rand()<.52?p[2]:'#ceb593';g.fillRect(xx-1.3,yy-.24,sw,1.21)
- g.fillStyle='#ffedbc95';g.fillRect(xx-1.3,yy-.24,sw,.31)
+ // Irregular courses extend beyond the wall, with broken flags merging into the road.
+ function slab(r){g.beginPath();g.moveTo(-r,-.56);g.lineTo(-r+.5,-.88);g.lineTo(r-.26,-.78);g.lineTo(r,.42);g.lineTo(r*.62,.84);g.lineTo(-r,.7);g.closePath()}
+ for(let row=0;row<8;row++){
+ const step=castle?4.4:3.6
+ for(let col=-9;col<=9;col++){
+ const xx=(col+row%2*.5)*step,yy=row*1.65+1-xx*xx*.009
+ const edge=Math.hypot(xx/(w+5),row/8)
+ if(edge>.84+rand()*.32)continue
+ g.save();g.translate(xx,yy);g.rotate(-.015*xx+.12*(rand()-.5))
+ const r=step*(.39+rand()*.1)
+ g.globalAlpha=Math.min(.92,Math.max(.16,2.4-edge*2))
+ slab(r)
+ g.fillStyle=p[1];g.fill();g.translate(0,-.32)
+ slab(r)
+ g.fillStyle=rand()<.72?p[2]:'#ceb593';g.fill()
+ g.fillStyle='#ffedbc95';g.fillRect(-r+.54,-.74,r*1.26,.24)
+ g.restore()
+ }
  }
  g.globalAlpha=1
  softSpot(g,0,1,w*1.01,w*.29,'#442e1c91')
+ // Contact darkening at the wall line, with a continuous route out of the doorway.
+ for(let j=-12;j<=12;j++){
+ const t=j/12
+ softSpot(g,w*.88*t,w*(.16-.24*t*t),w*.19,w*.063,'#38241a95')
+ }
  const front=document.createElement('canvas');front.width=270;front.height=150
  const h=front.getContext('2d');h.scale(3,3);h.translate(45,28)
  aprons.set(a,front)
+ for(let j=0;j<90;j++){
+ const t=Math.sin(j*2.39)*.93
+ if(Math.abs(t)<.21)continue
+ const fx=w*t,fy=w*(.24-.29*t*t)+Math.sin(17*j)*1.25
+ if(j%13===0)rock(h,fx,fy,1.35,p)
+ h.fillStyle=p[j%3]+'a8'
+ h.beginPath();h.ellipse(fx,fy,.32+(j%5)*.24,.23+(j%4)*.11,t*.21,0,7);h.fill()
+ if(j%11===0&&!onPath(fx,fy))rushes(h,fx,fy,1.8,p)
+ }
  for(let sign of [-1,1]){
  const xx=(w+6)*sign
  for(let j=0;j<16;j++){
@@ -172,9 +194,25 @@ function keepFrame(sheet,nation,castle,tower){
  const wash=g.createLinearGradient(0,346,0,452)
  wash.addColorStop(0,'#0000');wash.addColorStop(.83,geology[nation][1]+'35');wash.addColorStop(1,geology[nation][0]+'99')
  g.globalCompositeOperation='source-atop';g.fillStyle=wash;g.fillRect(0,346,480,108)
- const edge=g.createLinearGradient(0,420,0,460)
+ const edge=g.createLinearGradient(0,391,0,450)
  edge.addColorStop(0,'#000');edge.addColorStop(1,'#0000')
  g.globalCompositeOperation='destination-in';g.fillStyle=edge;g.fillRect(0,0,480,480)
+ // Project the actual roof profile onto the ground, cache it with the atlas frame.
+ const shade=document.createElement('canvas')
+ shade.width=660;shade.height=240
+ const ctx=shade.getContext('2d')
+ ctx.setTransform(1,0,-.39,.31,182,-8)
+ ctx.drawImage(stamp,0,0)
+ ctx.resetTransform();ctx.globalCompositeOperation='source-in'
+ ctx.fillStyle='#2e1e1ace';ctx.fillRect(0,0,660,240)
+ const shadow=document.createElement('canvas')
+ shadow.width=660;shadow.height=240
+ const blur=shadow.getContext('2d')
+ blur.filter='blur(8px)';blur.drawImage(shade,0,0)
+ stamp.shadow=shadow
+ // Match local ambient light and settle the last courses of masonry into the soil.
+ g.globalCompositeOperation='source-atop'
+ g.fillStyle=geology[nation][1]+'1c';g.fillRect(0,0,480,480)
  keepFrames.set(key,stamp)
  return stamp
 }

@@ -63,7 +63,7 @@ function plan(){
 }
 function landscape(){
  const ground=document.createElement('canvas');ground.width=1920;ground.height=996
- const g=ground.getContext('2d',{willReadFrequently:true});g.scale(3,3);paintLands(g)
+ const g=ground.getContext('2d',{willReadFrequently:true});g.scale(3,3);paintLands(g);prepareSites(g)
  seed=413+97*level+faction
  g.lineJoin=g.lineCap='round'
  // Stroke every branch together so the shoulders stay outside the junctions.

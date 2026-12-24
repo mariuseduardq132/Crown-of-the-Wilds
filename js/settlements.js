@@ -16,6 +16,14 @@ function nameSettlements(){
 function drawSettlement(a,i){
  const {x,y,o,castle,tower}=a,nation=architecture(a)
  const w=(castle?54:tower?43:36)*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
+ const surface=castle?keeps:hamlets
+ if(!a.ruin&&surface.naturalWidth){
+ const frame=keepFrame(surface,nation,castle,tower)
+ const strength=Math.min(1,a.n/a.cap)
+ c.save();c.globalAlpha=.42*strength
+ c.drawImage(frame.shadow,x-w*.566,y-h*.33,w*1.5566,h*.566)
+ c.restore()
+ }
  const k=colors[o],active=i===sel||sel==null&&inspectedSite===a
  c.save()
  c.translate(x,y)

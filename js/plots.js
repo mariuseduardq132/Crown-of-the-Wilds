@@ -85,7 +85,14 @@ function yardFrame(realm){
  img.width=224;img.height=160
  const g=img.getContext('2d'),soil=geology[realm]
  g.scale(8,8);g.translate(14,14)
+ g.filter='brightness(88%) saturate(82%)'
  g.drawImage(worksite,-13,-12,26,17.4)
+ g.filter='none'
+ // Remove the hard sandy outline but retain the stakes and timber above it.
+ g.save();g.translate(0,-3.8);g.scale(13,9.3)
+ const edge=g.createRadialGradient(0,0,.49,0,0,1)
+ edge.addColorStop(0,'black');edge.addColorStop(.49,'#000e');edge.addColorStop(1,'#0000')
+ g.globalCompositeOperation='destination-in';g.fillStyle=edge;g.fillRect(-2,-2,4,4);g.restore()
  g.globalCompositeOperation='source-atop'
  const tint=g.createLinearGradient(0,-11,0,5)
  tint.addColorStop(0,soil[1]+'24');tint.addColorStop(.55,soil[0]+'38');tint.addColorStop(1,soil[2]+'a8')
@@ -93,8 +100,8 @@ function yardFrame(realm){
  g.globalCompositeOperation='source-over'
  for(let j=0;j<37;j++){
  const t=j*2.4,r=1+.09*Math.sin(j*32)
- g.fillStyle=soil[j%4+1]+'ac'
- g.beginPath();g.ellipse(12*r*Math.cos(t),-1+5.9*r*Math.sin(t),.27+j%4*.14,.25+j%3*.08,0,0,7);g.fill()
+ g.fillStyle=soil[j%3]+'68'
+ g.beginPath();g.ellipse(10.8*r*Math.cos(t),-1+4.8*r*Math.sin(t),.27+j%4*.14,.25+j%3*.08,0,0,7);g.fill()
  }
  yardFrames.set(realm,img)
  return img
@@ -110,10 +117,10 @@ function drawPlots(){
  function oval(x,y,w,h,color){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()
  }
- oval(0,0,10,3.8,'#49312242')
+ softSpot(c,1,-1,13,6,'#392417cb')
  if(id<0){
  if(worksite.naturalWidth)c.drawImage(yardFrame(architecture(a)),-14,-14,28,20)
- c.translate(0,-5.7+.28*beat)
+ c.translate(0,-5.7+.28*beat);c.scale(.81,.81)
  if(active)c.scale(1.18,1.18)
  // Small painted marker inside the foundation, independent of the hit area.
  c.lineJoin='round'

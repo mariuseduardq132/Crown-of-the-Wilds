@@ -60,3 +60,33 @@ function revealLand(){
  if(t>=1){fadingGround=null;return}
  c.save();c.globalAlpha=1-t*t*(3-2*t);c.drawImage(fadingGround,0,0,640,332);c.restore()
 }
+
+// Replace baked scenery under settlements before roads and the playable river are drawn.
+// Sample a clear patch of the same biome at native scale and feather the outer verge.
+function prepareSites(g){
+ const patch=document.createElement('canvas')
+ patch.width=420;patch.height=348
+ const b=patch.getContext('2d')
+ for(const a of nodes){
+ const realm=architecture(a),img=realm<4?art[realm]:terrainTwo
+ if(!img.naturalWidth)continue
+ const sw=img.width/(realm<4?1:2),sh=img.height/(realm<4?1:2)
+ const ox=realm<4?0:sw*(realm%2),oy=realm<6?0:sh
+ const footprints=[a,...lots.filter(q=>q.a===a)]
+ for(const v of footprints){
+ const main=v===a
+ const rx=main?(a.castle?65:53):39,ry=main?(a.castle?56:47):33
+ const x=v.x,y=v.y-(main?9:3)
+ const width=rx*6,height=ry*6
+ const u=.49+.14*Math.sin(x*.33),t=.5+.09*Math.cos(y*.17)
+ const w=sw*rx/320,h=sh*ry/166
+ b.clearRect(0,0,width,height)
+ b.drawImage(img,ox+sw*u-w/2,oy+sh*t-h/2,w,h,0,0,width,height)
+ b.save();b.scale(width/2,height/2);b.translate(1,1)
+ const fade=b.createRadialGradient(0,0,0,0,0,1)
+ fade.addColorStop(0,'black');fade.addColorStop(.59,'black');fade.addColorStop(.81,'#0009');fade.addColorStop(1,'#0000')
+ b.globalCompositeOperation='destination-in';b.fillStyle=fade;b.fillRect(-1,-1,2,2);b.restore()
+ g.drawImage(patch,0,0,width,height,x-rx,y-ry,rx*2,ry*2)
+ }
+ }
+}
