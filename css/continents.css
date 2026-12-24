@@ -1,0 +1,9 @@
+
+#flags.east .portrait{background:linear-gradient(transparent 72%,#10171e),url(../assets/models/leaders/shores.webp) var(--offset) top/400% auto}
+#atlas.distant{background-image:url(../assets/textures/maps/shores.webp)}
+#chapters,#continents{display:flex;justify-content:center;gap:1cqw;margin:1cqw auto}
+#chapters button,#continents button{font:bold 1.55cqw Georgia;padding:.65cqw 2cqw;border:1px solid #947545}
+#chapters .current,#continents .current{background:linear-gradient(#855725,#4c321e);border-color:#ffdc81}
+#campaigns,#world{width:min(97vw,136dvh)}
+#objective{position:absolute;top:1%;left:50%;transform:translateX(-50%);background:#130e19df;border:1px solid #b69458;border-radius:20px;padding:.3cqw 1.3cqw;color:#ffdf92;pointer-events:none;white-space:nowrap;font:bold 1.23cqw Georgia}
+@media(max-width:750px) and (orientation:portrait){#chapters button,#continents button{font-size:3.4vw;padding:2vw}#objective{font-size:2.4vw}}

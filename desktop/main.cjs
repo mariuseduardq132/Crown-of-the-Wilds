@@ -1,0 +1,49 @@
+const {app,protocol,net,BrowserWindow,ipcMain,dialog,session,shell}=require('electron')
+const path=require('node:path'),fs=require('node:fs'),{pathToFileURL}=require('node:url')
+const {repository,updates}=require('./updates.cjs')
+const meta=require('../package.json')
+const dir=path.join(app.getPath('appData'),'CrownOfTheWilds')
+fs.mkdirSync(dir,{recursive:true})
+app.setPath('userData',dir)
+app.setAppUserModelId('games.crownofthewilds.desktop')
+protocol.registerSchemesAsPrivileged([{scheme:'wilds',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}])
+const read=(key,d={})=>{try{return JSON.parse(fs.readFileSync(path.join(dir,key)))}catch{return d}}
+const write=(k,v)=>{const p=path.join(dir,k);fs.writeFileSync(p+'.new',JSON.stringify(v));fs.renameSync(p+'.new',p)}
+let win
+const prefs=read('desktop.json')
+if(!app.requestSingleInstanceLock())app.quit()
+else app.whenReady().then(async()=>{
+ protocol.handle('wilds',req=>{
+  const url=new URL(req.url)
+  const p=url.pathname.slice(1)
+  if(url.host!=='game'||!(/^(index\.html|(?:assets|css|js)\/[a-zA-Z0-9_./-]+)$/.test(p))||p.includes('..'))return new Response(null,{status:403})
+  return net.fetch(pathToFileURL(path.join(app.getAppPath(),p)).href)
+ })
+ session.defaultSession.setPermissionRequestHandler((wc,perm,cb)=>cb(perm==='fullscreen'))
+ win=new BrowserWindow({width:1366,height:850,minWidth:900,minHeight:600,backgroundColor:'#10171e',autoHideMenuBar:true,fullscreen:!!prefs.fullscreen,icon:path.join(app.getAppPath(),'build/icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:true}})
+ win.removeMenu()
+ const wc=win.webContents
+ wc.setWindowOpenHandler(()=>({action:'deny'}));wc.on('will-navigate',e=>e.preventDefault())
+ const toggle=()=>{prefs.fullscreen=!win.isFullScreen();win.setFullScreen(prefs.fullscreen);write('desktop.json',prefs)}
+ wc.on('before-input-event',(e,k)=>{if(k.type==='keyDown'&&k.key==='F11'&&!k.isAutoRepeat){e.preventDefault();toggle()}})
+ const yes=async(message,detail)=>(await dialog.showMessageBox(win,{type:'warning',message,detail,buttons:['Cancel','Continue'],defaultId:0,cancelId:0})).response===1
+ const repo=meta.releaseRepo||prefs.repo||''
+ const installed=app.isPackaged&&process.platform==='win32'
+ const updater=installed?updates({up:require('electron-updater').autoUpdater,dir,version:app.getVersion(),repo,send:data=>{if(!wc.isDestroyed())wc.send('update',data)},write,confirm:v=>yes('Install '+v+' and restart?', 'The current battle and profile will be saved.') }):null
+ ipcMain.handle('desktop',async(e,action,value)=>{
+  if(e.sender!==wc||e.senderFrame!==wc.mainFrame)throw Error('Invalid sender')
+  if(action==='fullscreen')toggle()
+  if(action==='folder')await shell.openPath(dir)
+  if(action==='source'&&!meta.releaseRepo&&repository(value)&&await yes('Trust github.com/'+value+'?', 'This repository will supply executable updates. Only use a repository you own and control. The game will restart.')){
+   prefs.repo=value;write('desktop.json',prefs);app.relaunch();app.quit()
+  }
+  if(action==='check')await updater?.check()
+  if(action==='install')await updater?.install(value)
+  if(action==='restore'&&await yes('Restore the pre-update profile?', 'The current profile will be backed up first.'))return read('before-update.json',null)
+  return {...updater?.get(),version:app.getVersion(),repo,installed,locked:!!meta.releaseRepo,backup:fs.existsSync(path.join(dir,'before-update.json'))}
+ })
+ app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.focus()})
+ await win.loadURL('wilds://game/index.html')
+ if(updater&&repo){if(updater.get().status!=='failed')setTimeout(updater.check,6500);setInterval(updater.check,6*3600000).unref()}
+})
+app.on('window-all-closed',()=>app.quit())

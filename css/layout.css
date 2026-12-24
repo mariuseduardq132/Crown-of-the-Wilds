@@ -1,0 +1,14 @@
+
+body{background:radial-gradient(ellipse at center,#203536,#080e14 85%)}
+#game{width:min(99vw,123dvh,1540px);box-shadow:0 12px 70px #000b}
+#game header,#dock{background:linear-gradient(180deg,#28363b,#101921 75%);border:1px solid #a87e47}
+#game header{padding:.68cqw 1cqw;border-radius:10px 10px 0 0}
+#game strong{color:#ffda8b;text-shadow:0 2px 3px black}
+#game #gold b{padding:.32cqw .56cqw;background:#0b141a;border:1px solid #5f513b;border-radius:20px;text-align:center}
+#game #hint{background:linear-gradient(90deg,#211927,#392843,#211927);color:#fff1ce;letter-spacing:.015em}
+#game #magic{background:linear-gradient(#813f95,#452358);border-color:#e7ad61;color:#ffe098}
+#dock{border-radius:0 0 10px 10px}
+#shop button{background:radial-gradient(ellipse at top,#364950,#111d24);border-color:#a68852;box-shadow:inset 0 0 0 2px #131719}
+#shop button:enabled:hover{border-color:#ffe69a;transform:translateY(-2px)}
+#game #tabs button.on{background:linear-gradient(#75602a,#423418);color:#fff3c9}
+@media(max-width:750px) and (orientation:portrait){#game{width:98vw}#tabs{justify-content:center}#game #hint{height:10cqw}}

@@ -1,0 +1,20 @@
+
+#game{width:min(99vw,123dvh,1460px);font:600 1.35cqw system-ui}
+#game header{padding:.65cqw 0;gap:.7cqw}#game strong{font-size:1.75cqw}
+#game button{font:600 1.27cqw system-ui;padding:.55cqw;border:1px solid #8e784d;background:linear-gradient(#293d46,#15242c)}
+#game button:hover,#game button.on{background:#465842;border-color:#ffde86}
+#game button:disabled{opacity:.58}
+#gold{display:flex;gap:1cqw}#gold b{display:inline-block;min-width:5cqw}
+#map,#mini{touch-action:none}#map{cursor:crosshair}
+#dock{display:grid;grid-template-columns:18% 1fr;gap:1cqw;padding:1cqw;background:#16232b;border:1px solid #917952}
+#mini{width:100%;border:1px solid #ad8b55;cursor:pointer}
+#tabs,#shop,#zoom{display:flex;gap:.5cqw}
+#tabs{margin-bottom:.55cqw;align-items:center}#tabs span{margin-left:auto;color:#dce7dc}
+#shop button{flex:1;display:grid;justify-items:center;gap:.1cqw}
+#shop canvas{width:4cqw}#shop small{font-size:1.03cqw;color:#e3daca}
+#zoom button{flex:1}#game section{height:3.3cqw;font-size:1.36cqw}
+#game aside button{font-size:2cqw}
+@media(max-width:750px) and (orientation:portrait){
+#game{width:98vw;font-size:2.6cqw}#game header{flex-wrap:wrap}#game strong,#game button{font-size:2.9cqw}#game button{min-height:32px}#game header{justify-content:center}#game strong{margin-right:0}#gold{gap:2cqw}#gold b{min-width:9cqw}
+#dock{grid-template-columns:1fr}#radar{display:flex;gap:2cqw}#mini{width:32%}#zoom{flex:1}#shop{display:grid;grid-template-columns:repeat(3,1fr)}#shop canvas{width:8cqw}#shop small{font-size:2cqw}#tabs{flex-wrap:wrap}#game section{font-size:2.5cqw;height:8cqw;text-align:center}#tabs span{width:100%}
+}

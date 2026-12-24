@@ -1,0 +1,7 @@
+#desktopPanel{display:flex;gap:7px;justify-content:center;margin:.5em 0}
+#updater{width:min(94vw,630px);font:16px/1.45 system-ui;color:#ffebbe;background:linear-gradient(145deg,#193441,#0b141f);border:2px solid #b79655;padding:22px}
+#updater output,#updater pre{display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-height:23vh;overflow:auto;font:15px/1.5 system-ui;color:#bfdfdf;margin:12px auto}
+#updater button,#desktopPanel button{font:600 15px Georgia;padding:9px 14px;margin:4px;width:auto}
+#updater input{font-size:15px;width:55%;padding:6px}
+#updater progress{accent-color:#ffc660;width:100%}
+#updater [hidden]{display:none}

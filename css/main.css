@@ -1,0 +1,24 @@
+
+*{box-sizing:border-box}body{margin:0;background:#10171e;color:#ffe8b1;font: bold 1.55cqw system-ui;min-height:100vh;display:grid;place-items:center}main{width:min(100%,130vh,1150px);container-type:inline-size}header,footer,section,button{display:flex;align-items:center;gap:1cqw}header{padding:1.4cqw 0}strong{font: bold 2.7cqw Georgia;margin-right:auto}button{background:#243441;border:2px solid #495762;color:inherit;font:inherit;border-radius:.7cqw;padding:.7cqw 1cqw;cursor:pointer;justify-content:center}button:hover{border-color:#ffce72;background:#394955}button:disabled{opacity:.52}canvas{image-rendering:pixelated}#map{image-rendering:auto;width:100%;display:block;cursor:pointer;outline:2px solid #99754c}section{justify-content:center;height:4.6cqw;color:#e3ebd5}footer button{flex:1;text-align:left}footer canvas{width:6cqw}small{display:block;color:#a6c4ca;font-size:1.22cqw}#gold{color:#ffd15c}#score{color:#75e4ef}article{position:relative}aside{position:absolute;inset:0;background:#08121ccd;display:grid;place-content:center;text-align:center;font: bold 4cqw Georgia}aside button{font: bold 2cqw system-ui;margin-top:2cqw}aside[hidden]{display:none}
+[hidden]{display:none!important}
+#home{position:fixed;inset:0;background:linear-gradient(90deg,#03131799,transparent 65%),linear-gradient(0deg,#020d15bf,transparent 34%),url(../assets/textures/ui/title.webp) center/cover;display:grid;align-content:center;padding-left:7vw;font:16px Georgia}
+#brand{width:max-content;text-align:center;margin-bottom:5vh;color:#ffdc91;filter:drop-shadow(0 4px 4px #071215);font-size:min(7vw,12vh)}
+h1{font: bold 1em/.94 Georgia;margin:0;letter-spacing:-.05em;background:linear-gradient(#fffad8,#ffce72 46%,#d38b37 51%,#ffedab);background-clip:text;color:transparent}
+#brand div{font-size:.23em;letter-spacing:.32em;margin:.6em 0}
+nav{display:grid;width:min(315px,44vw);gap:1.6vh}
+nav button,dialog button,#musicBar button{background:linear-gradient(#223a3c,#0c2127);border:1px solid #d5aa62;border-radius:6px;box-shadow:0 3px 8px #0007,inset 0 0 0 3px #0004;color:#fff1cd;font: bold clamp(14px,2.6vh,24px) Georgia;min-height:6.7vh}
+#start{background:linear-gradient(#924fa2,#492261);border:2px solid #ffcc70}
+button:hover,#start:hover{filter:brightness(1.34)}
+#musicBar{display:flex;position:absolute;bottom:3vh;right:3vw;gap:6px}
+#musicBar button,dialog button{font:16px Georgia;min-height:40px;padding:8px 14px}
+dialog{background:linear-gradient(150deg,#183336,#0c1720);border:2px solid #c79953;border-radius:12px;color:#ffe4ac;width:min(440px,94vw);padding:24px;font:16px system-ui;box-shadow:0 12px 70px #000a}
+dialog::backdrop{background:#010a12a8;backdrop-filter:blur(4px)}
+h2{font: bold 32px Georgia;margin:0 0 20px;text-align:center}
+label,.row{display:flex;justify-content:space-between;align-items:center;margin:15px 0;gap:10px}
+input{accent-color:#ffc969;max-width:40%}select{background:#13202c;color:wheat;padding:7px;border-radius:5px}
+dialog button{width:100%}#songs button{margin:4px 0;justify-content:start;overflow-wrap:anywhere}
+#songs .current{background:#643779;color:white}
+#meter{position:fixed;right:6px;top:6px;background:#071613db;color:#a6ffd4;font:14px monospace;padding:5px;pointer-events:none}
+#file{max-width:100%;margin-bottom:20px}
+@media(max-aspect-ratio:1/1){#home{background-position:62% center}#brand{font-size:11vw}nav{width:60vw}}
+@media(min-aspect-ratio:1/1){#home{align-content:start;padding-top:6vh}#brand{font-size:min(5.4vw,9vh)}nav{position:absolute;bottom:9vh;left:50%;transform:translateX(-50%);width:min(280px,30vw)}}

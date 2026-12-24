@@ -1,0 +1,12 @@
+
+@media(max-width:750px) and (orientation:portrait){
+#game #tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#game #tabs button{height:auto;min-height:36px;font-size:12px}
+#game #tabs #magic{grid-column:span 2}
+#game #tabs #statsLine{grid-column:1/-1}
+#game #hint{font:600 11px/1.2 system-ui}
+#game #shop button{min-height:68px}
+#game header button{font-size:12px;padding:4px}
+#home nav{margin-bottom:6vh}#musicBar{bottom:1vh}
+}
+#book #choices button:disabled{cursor:default}

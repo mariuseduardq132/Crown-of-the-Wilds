@@ -1,0 +1,21 @@
+
+#game header #gold{gap:.23cqw}#game header #gold b{min-width:6.5cqw;font-size:1.26cqw;padding:.3cqw}#gold canvas{width:2.2cqw}#gold em{font-size:.8cqw}
+#game header strong{font-size:1.44cqw}#game header button{font-size:1.15cqw}
+#book{width:min(780px,95vw);max-height:91dvh;background:radial-gradient(ellipse at top,#34404a,#191821 70%);padding:18px;border:2px solid #c09b5f}
+#book h2{margin-bottom:10px}#pages,#choices{display:flex;flex-wrap:wrap;gap:7px}
+#book button{width:auto;flex:auto;padding:8px 11px;font-size:15px}
+#book button.active{background:#83486c}#book button:disabled{opacity:.52}
+#book p{line-height:1.5;color:#f5ebd7;font-size:15px}
+#book select{max-width:60%}#book label{margin:8px 0}
+#book form{margin-top:15px;text-align:right}
+#book[open],.realm:not([hidden]){animation:appear .24s ease-out}
+@keyframes appear{from{opacity:0;transform:translateY(8px)}}
+#logline{min-height:1.2em;color:#a6eacc;margin-top:8px}
+#game #clockBar{position:absolute;bottom:1%;left:1%;background:#13141dd9;border-left:3px solid #d6ad61;color:wheat;padding:.45cqw .8cqw;font:600 1.17cqw system-ui;pointer-events:none}
+#gold canvas.mineral{filter:grayscale(1)}
+#home nav{gap:1vh}
+@media(max-width:750px) and (orientation:portrait){
+#game header #gold b{min-width:15vw;font-size:3vw}#gold em{font-size:1.6vw}#gold canvas{width:4vw}#game header button,#game header strong{font-size:2.8vw}
+#game #clockBar{font-size:2.2vw}#book{padding:10px}#book button{font-size:13px}
+}
+@media(max-height:500px){#home nav{bottom:2vh;gap:.5vh}#home nav button{min-height:7vh;padding:3px}}

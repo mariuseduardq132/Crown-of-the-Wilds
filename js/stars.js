@@ -1,0 +1,88 @@
+// Earn only improvements to the best result. The wallet survives older battle saves.
+const starPrices=[0,0,2,3,4,5,7]
+const recruitsByRealm=[
+ ['Abbey Slime','Page Goblin','Crown Wolf','Gate Orc','River Warden','Royal Mage','Lion Drake'],
+ ['Snow Slime','Frost Goblin','Ice Wolf','Glacier Orc','Ice Newt','Winter Seer','Frost Wyrm'],
+ ['Dune Slime','Dust Goblin','Sun Wolf','Sand Orc','Dune Viper','Mirage Mage','Sand Drake'],
+ ['Mire Slime','Cave Goblin','Shade Wolf','Oath Orc','Bog Hunter','Hex Weaver','Void Drake'],
+ ['Ore Slime','Pit Goblin','Steel Wolf','Forge Orc','Stone Scale','Rune Smith','Iron Wyrm'],
+ ['Foam Slime','Reef Goblin','Tide Wolf','Deck Orc','Pearl Diver','Tide Caller','Sea Drake'],
+ ['Ash Slime','Coal Goblin','Fire Wolf','Cinder Orc','Lava Skink','Pyromancer','Ember Wyrm'],
+ ['Star Slime','Sky Goblin','Moon Wolf','Halo Orc','Dawn Scale','Astral Sage','Sun Drake']
+]
+function readRecord(key,otherwise){
+ try{return JSON.parse(localStorage.getItem(key))||otherwise}catch{return otherwise}
+}
+const medals=factions.map((_,f)=>{
+ const history=readRecord('wilds.notes'+f,{})
+ const saved=readRecord('wilds.medals'+f,null)
+ const scores=Array.from({length:14},(_,j)=>Math.max(saved?.scores[j]||0,history[j]?.stars||0,j<progress[f]?1:0))
+ const gifts=saved?.gifts||gates.map(g=>progress[f]>=g)
+ return {scores,gifts,paid:saved?.paid||[],edicts:saved?.edicts||[]}
+})
+function remember(f){
+ try{localStorage.setItem('wilds.medals'+f,JSON.stringify(medals[f]))}catch{}
+}
+medals.forEach((v,f)=>remember(f))
+function balance(f){
+ const m=medals[f]
+ return m.scores.reduce((a,b)=>a+b,0)-courtCost(m)-m.paid.reduce((a,id)=>a+starPrices[id],0)
+}
+function licensed(f,i){const m=medals[f];return !starPrices[i]||m.gifts[i]||m.paid.includes(i)}
+function spendStar(i){
+ const f=faction
+ if(!starPrices[i]||licensed(f,i)||balance(f)<starPrices[i])return
+ medals[f].paid.push(i);remember(f);refreshGuild();showWorld(chapter)
+}
+function addMedals(f,j,n){
+ const old=medals[f].scores[j]
+ if(n<=old)return 0
+ medals[f].scores[j]=n;remember(f);return n-old
+}
+function importMedals(d){
+ medals.forEach((m,f)=>{
+ const entry=d.medals?.[f]
+ const old=JSON.parse(d.records[f][2]||'{}')||{}
+ m.scores=m.scores.map((n,j)=>Math.max(n,entry?.scores[j]||0,clamp(Math.trunc(old[j]?.stars)||0,0,3),j<d.progress[f]?1:0))
+ for(let i=0;i<7;i++)if(entry?entry.gifts[i]:d.progress[f]>=gates[i])m.gifts[i]=true
+ for(const i of entry?.paid||[]){
+ if(!licensed(f,i)){
+ if(balance(f)>=starPrices[i])m.paid.push(i)
+ else m.gifts[i]=true
+ }
+ }
+ for(const i of entry?.edicts||[])if(!m.edicts.includes(i)&&balance(f)>=decrees[i][0])m.edicts.push(i)
+ remember(f)
+ })
+}
+function validMedals(v){
+ return Array.isArray(v)&&v.length===8&&v.every(m=>Array.isArray(m?.scores)&&m.scores.length===14&&m.scores.every(n=>Number.isInteger(n)&&n>=0&&n<=3)&&Array.isArray(m.gifts)&&m.gifts.length===7&&m.gifts.every(x=>typeof x==='boolean')&&Array.isArray(m.paid)&&m.paid.every(i=>Number.isInteger(i)&&i>=2&&i<=6)&&new Set(m.paid).size===m.paid.length&&validCourt(m)&&courtCost(m)+m.paid.reduce((n,i)=>n+starPrices[i],0)<=m.scores.reduce((a,b)=>a+b,0))
+}
+function refreshGuild(){
+ const f=faction
+ guildTitle.textContent=factions[f]+' · '+balance(f)+' ★ available'
+ guildList.replaceChildren()
+ recruitsByRealm[f].forEach((name,i)=>{
+ const b=document.createElement('button'),pic=document.createElement('canvas'),desc=document.createElement('small')
+ pic.width=pic.height=110;portrait(pic.getContext('2d'),74+f*7+i,0,0,110)
+ const owned=licensed(f,i)
+ desc.textContent=roster[i]+' · '+(owned?'Unlocked':'Unlock · '+starPrices[i]+' ★')
+ b.append(pic,document.createTextNode(name),desc)
+ b.disabled=owned||balance(f)<starPrices[i];b.classList.toggle('owned',owned)
+ b.onclick=()=>spendStar(i);guildList.append(b)
+ })
+ guildTrait.textContent=nationTraits[f]
+}
+function openGuild(){refreshGuild();guild.showModal()}
+function specialist(u){
+ u.nation=faction;u.title=recruitsByRealm[faction][u.i];u.skin=74+faction*7+u.i
+}
+function specialistPortrait(g,id,x,y,w){
+ const f=Math.floor((id-74)/7),i=(id-74)%7
+ g.save()
+ g.filter='hue-rotate('+[48,185,10,270,-20,145,-45,60][f]+'deg) saturate(1.25)'
+ portrait(g,i,x,y,w)
+ g.restore()
+ g.fillStyle=tones[f];g.strokeStyle='#251829';g.lineWidth=w*.022
+ g.beginPath();g.moveTo(x+w*.72,y+w*.65);g.lineTo(x+w*.94,y+w*.65);g.lineTo(x+w*.94,y+w*.84);g.lineTo(x+w*.83,y+w*.94);g.lineTo(x+w*.72,y+w*.84);g.closePath();g.fill();g.stroke()
+}

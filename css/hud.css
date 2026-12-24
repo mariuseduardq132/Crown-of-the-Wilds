@@ -1,0 +1,53 @@
+
+#game{width:min(99vw,137dvh,1680px);background:#101b22;box-shadow:0 12px 66px #0009;color:#f2e5c4}
+#game #orders,#game [hidden]{display:none!important}
+#game header,#game #dock{background:linear-gradient(165deg,#213039,#101a21 60%,#1d292f);border:1px solid #85704e}
+#game header{height:4.7cqw;padding:0 1cqw}
+#game header strong{font:600 1.4cqw Georgia;color:#f2d89b}
+#game header #gold{gap:.35cqw}
+#game header #gold b{min-width:6.25cqw;border:0;border-left:1px solid #ffffff24;background:none;border-radius:0;padding:.3cqw .48cqw;gap:.32cqw;font:600 1.12cqw system-ui;font-variant-numeric:tabular-nums;color:#ffefcf}
+#gold em{font-size:.72cqw;font-weight:600;letter-spacing:.08em;color:#acbec1}
+#gold canvas{width:2.1cqw;filter:drop-shadow(0 2px 2px #0009)}
+#game button{background:linear-gradient(#2c3c44,#19272f);border-color:#63747788;border-radius:.38cqw;box-shadow:inset 0 1px #ffffff0d;color:#e3ddca}
+#game header button{height:2.8cqw;min-width:2.8cqw;font-size:1.04cqw}
+#game #hint{background:#101a21;border-top:1px solid #aa8b52;font:500 1.03cqw system-ui;color:#cdd8d8;height:2.3cqw;min-height:0;justify-content:center}
+#game #dock{grid-template-columns:14% 23% minmax(0,1fr);gap:1cqw;padding:.7cqw 1cqw;align-items:center}
+#game #mini{width:100%;border:1px solid #a48d62;border-radius:.4cqw}
+#game #zoom button{font-size:1cqw;padding:.23cqw}
+#inspector{border-right:1px solid #bba16855;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.33cqw;padding:0 .55cqw}
+#siteTitle{font:bold 1.65cqw Georgia;color:#f6d79a}
+#siteInfo,#statsLine{font:500 1.02cqw/1.26 system-ui;color:#c1d1d1}
+#game #baseKind{width:90%;font:600 1cqw system-ui!important;border:1px solid #917952;border-radius:5px}
+#stationed{display:flex;gap:.3cqw;overflow:auto}
+#stationed:empty,#statsLine:empty{display:none}
+#game #stationed button{flex:none;padding:0;border-radius:50%;border:1px solid #997847}
+#stationed canvas{display:block;width:2.8cqw;image-rendering:auto}
+#game #stationed button.on{border-color:#ffdb7c;background:#686044}
+#game #tabs{gap:.35cqw;margin-bottom:.5cqw}
+#game #tabs button{font:600 1cqw system-ui;height:2.45cqw;padding:.28cqw .55cqw;flex:1;white-space:nowrap}
+#game #tabs #magic{flex:auto}
+#game #shop{height:7.3cqw;gap:.38cqw}
+#game #shop button{background:radial-gradient(ellipse at top,#36494d,#101b23 90%);min-width:0;max-width:14%;font:600 1.04cqw Georgia;gap:.12cqw;border-color:#93806088}
+#game #shop button:only-child,#game #shop button:first-child:nth-last-child(-n+5),#game #shop button:first-child:nth-last-child(-n+5)~button{max-width:none}
+#game #shop canvas{width:3.85cqw}
+#game #shop small{min-height:1.1cqw;font-size:.86cqw}
+#game #shop small canvas{width:1.12cqw}
+#game #shop button.locked{opacity:.59}
+#game #clockBar{font-size:.96cqw}
+@media(max-width:750px) and (orientation:portrait){
+#game{width:98vw}#game header{height:auto;gap:1vw;padding:1.5vw 0}
+#game header strong{font-size:3.5vw}#game header button{font-size:2.8vw;padding:.8vw 1.8vw}
+#game header #gold b{font-size:2.7vw;min-width:15vw;gap:.6vw}
+#gold em{font-size:1.6vw}#gold canvas{width:4.4vw}
+#game #dock{grid-template-columns:34% 1fr;gap:2vw;padding:2vw}
+#game #radar{flex-direction:column}#game #zoom button{font-size:3vw}
+#game #hint{font:500 2.6vw/1.2 system-ui;height:8vw}
+#game #clockBar{font-size:2.3vw}
+#inspector{border:none;gap:1vw}#siteTitle{font-size:4vw}#siteInfo,#statsLine,#game #baseKind{font-size:2.8vw!important}
+#stationed canvas{width:8vw}#actions{grid-column:1/-1}
+#game #tabs{display:flex;flex-wrap:wrap;gap:1vw;margin-bottom:1vw}
+#game #tabs button{font-size:2.9vw;padding:.65vw 1vw;min-height:33px}
+#game #shop{height:auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:1vw}
+#game #shop button{font-size:2.8vw;max-width:none;min-height:62px;padding:1vw}
+#game #shop canvas{width:8vw}#game #shop small{font-size:2.45vw}#game #shop small canvas{width:3vw}
+}

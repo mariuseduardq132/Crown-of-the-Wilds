@@ -1,0 +1,16 @@
+
+#guild{width:min(94vw,810px);max-height:92dvh;background:radial-gradient(ellipse at top,#34474c,#101920 75%);border:2px solid #bd975d;color:#fff0c8;padding:22px;border-radius:16px;text-align:center}
+#guild::backdrop{background:#050a10c7}
+#guild h2{font:700 clamp(19px,3vw,27px) Georgia;margin:5px}
+#guild p{font:500 14px/1.5 system-ui;color:#d4e4e6}
+#guild #guildTrait{color:#ffd785}
+#guildList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,41%),1fr));gap:9px}
+#guildList button{display:grid;align-content:start;justify-items:center;gap:4px;padding:8px;font:bold 16px Georgia;background:#18262f;border:1px solid #ab8853}
+#guildList canvas{width:80px;image-rendering:auto}
+#guildList small{font:500 12px system-ui;text-wrap:balance;color:#ffdd87}
+#guildList button.owned{opacity:1;border-color:#629a8d}
+#guildList button.owned small{color:#9fe0c0}
+#guild form button{margin:15px auto 0;font:600 16px system-ui;padding:8px 26px}
+#atlas .pin em{display:block;font:normal max(10px,1.15cqw) Georgia;color:#ffcf59;text-align:center}
+#chapters #openGuildBtn{background:#3e3143;color:#ffdc81}
+@media(max-width:750px){#chapters #openGuildBtn{font-size:2.8vw}#guild{padding:10px}}

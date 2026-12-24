@@ -1,0 +1,92 @@
+<!doctype html><html lang="en">
+<head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><link rel=icon href="data:,"><title>Crown of the Wilds</title>
+<link rel="stylesheet" href="css/main.css">
+<link rel="stylesheet" href="css/battlefield.css">
+<link rel="stylesheet" href="css/orders.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/controls.css">
+<link rel="stylesheet" href="css/visuals.css">
+<link rel="stylesheet" href="css/campaign.css">
+<link rel="stylesheet" href="css/continents.css">
+<link rel="stylesheet" href="css/journal.css">
+<link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/guild.css">
+<link rel="stylesheet" href="css/court.css">
+<script defer src="js/events.js"></script>
+<script defer src="js/core.js"></script>
+<script defer src="js/army.js"></script>
+<script defer src="js/companies.js"></script>
+<script defer src="js/strongholds.js"></script>
+<script defer src="js/defence.js"></script>
+<script defer src="js/legions.js"></script>
+<script defer src="js/battle.js"></script>
+<script defer src="js/commands.js"></script>
+<script defer src="js/settlements.js"></script>
+<script defer src="js/routes.js"></script>
+<script defer src="js/landscape.js"></script>
+<script defer src="js/terrain.js"></script>
+<script defer src="js/territories.js"></script>
+<script defer src="js/music.js"></script>
+<script defer src="js/campaign.js"></script>
+<script defer src="js/nations.js"></script>
+<script defer src="js/navigation.js"></script>
+<script defer src="js/systems.js"></script>
+<script defer src="js/heritage.js"></script>
+<script defer src="js/coalition.js"></script>
+<script defer src="js/chronicle.js"></script>
+<script defer src="js/sound.js"></script>
+<script defer src="js/council.js"></script>
+<script defer src="js/stars.js"></script>
+<script defer src="js/court.js"></script>
+<script defer src="js/saves.js"></script>
+<script defer src="js/loop.js"></script>
+<link rel="stylesheet" href="css/desktop.css">
+<script defer src="js/desktop.js"></script>
+</head>
+<body>
+<div id=home><div id=brand>♛<h1>CROWN</h1><div>━━ OF THE ━━</div><h1>WILDS</h1></div>
+<nav><button id=start>Start Game</button><button data-action="a0">♫　Playlist</button><button data-action="a1">⚙　Settings</button><button data-action="a2">War Table</button><button data-action="a3">Saved Games</button></nav>
+<div id=musicBar><button id=toggle>▶</button><button id=nowPlaying data-action="a4"></button><button id=next>▶▶</button></div></div>
+<dialog id=options><h2>Settings</h2>
+<label>Music volume <input type=range id=volume value=45><output id=percent></output></label>
+<label>Sound effects <input type=range id=effects value=50><output id=amount></output></label>
+<label>Graphics quality<select id=quality><option>High</option><option>Medium</option><option>Low</option><option>Ultra</option></select></label>
+<label>Frame limit<select id=limit><option>60</option><option>30</option><option>90</option><option>120</option><option value=0>Unlimited</option></select></label>
+<label>Difficulty<select id=difficulty><option>Easy</option><option selected>Normal</option><option>Hard</option><option>Expert</option><option>Nightmare</option></select></label><label>Hide distant enemy troops<input type=checkbox id=fog></label><label>Adaptive music<input type=checkbox id=adaptive></label><label>Show FPS<input type=checkbox id=counter></label>
+<button data-action="a5">Music playlist</button><br><button data-action="a6">Done</button></dialog>
+<dialog id=library><h2>Medieval Playlist</h2><div id=songs></div><div class=row><button id=prev>Previous</button><button id=playback>Play</button><button data-action="a7">Next</button></div>
+<p id=statusLine>Original instrumentals • Continuous play</p>
+<label for=file>Add local tracks for this session</label><input id=file type=file accept="audio/*" multiple><button data-action="a8">Done</button></dialog>
+<div id=meter hidden></div>
+<main hidden id=game>
+<header><strong>♛ Crown of the Wilds</strong><span id=score></span><span id=gold></span><button id=speed>1×</button><button id=pause title="Pause (Space)">Ⅱ</button><button id=reset title="Restart">↻</button><button data-action="a9">⚙ Settings</button><button id="journalBtn" data-action="a10">Journal</button><button id=back>Map</button></header>
+<article><canvas id=map width=1920 height=996></canvas><div id=clockBar></div><div id=objective></div><aside hidden id=veil><div id=title></div><button id=go></button></aside></article>
+
+<div id=orders><select id=baseKind aria-label="Starting settlement" title="Starting settlement" data-base-style><option>Castle</option><option>Village</option><option>Mage Tower</option></select><span class="orderTip">Click squad · Right-drag for multiple squads</span><span id=troopStatus></span></div>
+<section id=hint></section><div id=dock><div id=radar><canvas width=288 height=150 id=mini></canvas><div id=zoom><button data-action="a11">−</button><button data-action="a12">Fit</button><button data-action="a13">+</button></div></div><div id=inspector><div id=siteTitle></div><div id=siteInfo></div><div id=stationed></div><div id=statsLine></div><div id=baseSlot></div></div><div id=actions><div id=tabs><button>Recruit</button><button>Realm</button><button>Build</button><button id=clearUnit>Garrison</button><button id=magic></button><button id=musterBtn data-action="a14">All</button></div><div id=shop></div></div></div>
+
+
+
+</main>
+<div id=campaigns class=realm hidden><div class=bar><button data-action="a15">‹ Main Menu</button>Choose Your Campaign<button data-action="a16">Settings</button></div>
+<div id=continents><button data-action="a17">The Wilds</button><button data-action="a18">The Far Shores</button></div><div id=flags></div><p>Choose a kingdom and conquer the other capitals, then sail to the second continent.</p></div>
+<div id=world class=realm hidden><div class=bar><button data-action="a19">‹ Campaigns</button><div id=realmTitle></div><button id=march></button></div><div id=chapters></div><div id=atlas></div></div>
+
+
+<dialog id=book><h2 id=heading></h2><div id=pages></div><p id=notes></p><div id=choices></div><div id=logline></div><form method=dialog><button>Close</button></form></dialog>
+<input hidden id=uploadSave type=file accept=".json">
+
+
+
+<dialog id=guild><h2 id=guildTitle></h2><p>Win a mission for one star. Earn one more for losing fewer than 4 soldiers and another for winning in under 3 minutes. Complete the contract to extend that limit to 4 minutes. Only your best result counts.</p><p id=guildTrait></p><div id=guildList></div><p>Unlock a squad here, then hire it with gold in Recruit. Unlocks belong to this nation.</p><form method=dialog><button>Campaign map</button></form></dialog>
+
+<dialog id=court aria-labelledby="courtName">
+<div class=hall><div id=courtTitle></div><h2 id=courtName>Royal Council</h2></div>
+<div class=ledger><span id=courtGold></span><span id=courtLedger></span></div>
+<div id=courtCards></div>
+<p>Decrees are permanent for this nation. All six cost 21 stars, leaving 21 for the full recruit roster.</p>
+<form method=dialog><button>Campaign map</button></form>
+</dialog>
+</body>
+</html>

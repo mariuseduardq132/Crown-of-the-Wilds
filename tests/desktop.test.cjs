@@ -1,0 +1,37 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const {EventEmitter}=require('node:events')
+const {updates,repository}=require('../desktop/updates.cjs')
+const fixture=()=>{
+ const up=new EventEmitter(),dir=fs.mkdtempSync(path.join(os.tmpdir(),'crown-')),events=[]
+ const info={version:'0.16.0',releaseNotes:'<p>New maps</p>',files:[{url:'Crown.exe',size:256,sha512:Buffer.alloc(64).toString('base64')}]}
+ up.setFeedURL=opts=>assert.equal(opts.repo,'wilds')
+ up.checkForUpdates=async()=>({isUpdateAvailable:true,updateInfo:info})
+ up.downloadUpdate=async()=>up.emit('download-progress',{percent:50,bytesPerSecond:42,total:128,transferred:64})
+ up.quitAndInstall=()=>{up.launched=true}
+ const start=()=>updates({up,dir,version:'0.15.0',repo:'games/wilds',send:s=>events.push(s),write:(key,v)=>fs.writeFileSync(path.join(dir,key),JSON.stringify(v)),confirm:async()=>true})
+ return {up,dir,info,start,events}
+}
+test('source validation',()=>{assert(repository('games/wilds'));for(const bad of ['a','../bad','file:///exe','a/b?c'])assert(!repository(bad))})
+test('differential progress, backup and interrupted install',async()=>{
+ const {up,dir,start,events}=fixture(),u=start()
+ await u.check()
+ assert.equal(up.disableDifferentialDownload,false)
+ assert(events.some(e=>e.speed===42&&e.transferTotal===128&&e.total===256))
+ assert.equal(u.get().notes.trim(),'New maps')
+ await u.install({'wilds.quest0':'5'})
+ assert(up.launched)
+ assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'before-update.json')))['wilds.quest0'],'5')
+ assert.equal(start().get().status,'failed')
+})
+test('missing checksum, failed download, retry and no new version',async()=>{
+ const {up,info,start}=fixture(),u=start(),original=info.files[0].sha512
+ info.files[0].sha512=''
+ assert.equal((await u.check()).status,'failed')
+ info.files[0].sha512=original
+ up.downloadUpdate=async()=>{throw Error('checksum mismatch')}
+ assert.equal((await u.check()).status,'failed')
+ await u.install({});assert(!up.launched)
+ up.checkForUpdates=async()=>({isUpdateAvailable:false})
+ assert.equal((await u.check()).status,'current')
+})

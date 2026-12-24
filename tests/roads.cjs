@@ -1,0 +1,41 @@
+const read=n=>require('fs').readFileSync('js/'+n+'.js','utf8')
+function part(n,start,end){let t=read(n);return t.slice(t.indexOf(start),end?t.indexOf(end):undefined)}
+eval(`
+let nodes,session='Story',grove,districts,fadingGround,lastRadar,level,enemy,route,faction,oldLayout=false
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+`+read('army')+part('battle','function stats','function strike')+read('routes')+read('navigation')+part('terrain','const ROAD','function landscape')+part('strongholds','function expandMap','function chooseBase')+part('chronicle','const frontierOrders')+part('campaign','function expedition','function battle')+`
+let team,time,run,badges,arrived=0,tries=0,marchRate=.58;let bad=0,spans=0,under=0,missing=0,count=0,stuck=0
+for(faction=0;faction<8;faction++){
+`+part('campaign',' const circle=[0,1,3,2]',' const done=progress')+`
+for(level=0;level<14;level++){
+enemy=route[level+1];plan();makeGrid()
+if(level===(faction*3)%14||process.env.ALL){
+ const line=lanes.filter(l=>(l[0].y-waterY(l[0].x))*(l.at(-1).y-waterY(l.at(-1).x))<0).sort((a,b)=>dist(b[0],b.at(-1))-dist(a[0],a.at(-1)))[0]
+ if(!line)throw Error('No river crossing')
+ const a=line[0],b=line.at(-1)
+ team=[];resetArmy();a.o=b.o=1;time=0
+ for(let j=0;j<16;j++)enter(spawn(a,1),a)
+ send(a,b);tries+=team.length
+ for(let j=0;j<1550;j++){
+ field=team.filter(u=>!sheltered(u));if(!field.length)break
+ for(const u of field){u.safeX=u.x;u.safeY=u.y}
+ time+=.05;updateRanks(.05)
+ for(const u of field)if(dist(u,b)<21)enter(u,b);else soldierStep(u,.05)
+ separate()
+ for(const u of field)if(blocked[indexAt(u)])throw Error('Water '+[faction,level,u.x,u.y])
+ }
+ if(defenders(b).length!==16)console.log('stranded',faction,level,field.length,field[0].x,field[0].y)
+ arrived+=defenders(b).length
+}
+spans+=crossings.length
+if(!crossings.length)missing++
+for(const a of nodes)if(Math.abs(a.y-waterY(a.x))<22)under++
+for(const l of lanes){
+ count++
+ if(l.some(p=>blocked[indexAt(p)])){if(bad<4)console.log(faction,level,l.find(p=>blocked[indexAt(p)]));bad++}
+ if(l.some((p,i)=>i&&!straight(l[i-1],p)))stuck++
+}
+}}
+console.log({arrived,tries,bad,under,missing,spans,count,stuck})
+if(tries!==arrived||bad||under||missing||stuck)process.exitCode=1
+`)

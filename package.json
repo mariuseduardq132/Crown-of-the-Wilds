@@ -1,0 +1,21 @@
+{
+  "name": "crown-of-the-wilds",
+  "version": "0.15.1",
+  "main": "desktop/main.cjs",
+  "private": true,
+  "author": "Crown of the Wilds",
+  "description": "Fantasy real-time strategy",
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "42.11.18",
+    "electron-builder": "26.18.0",
+    "resedit": "3.1.1"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --config builder.cjs --win nsis --x64 --publish never",
+    "test": "node --test tests/*.test.cjs"
+  }
+}

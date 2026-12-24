@@ -1,0 +1,96 @@
+const roster=['Slime','Goblin','Magic Wolf','Orc','Lizardfolk','Mage','Dragon']
+const prices=[7,9,13,19,17,25,48].map(g=>[g,0,0,0])
+const gates=[0,0,1,2,3,4,5]
+const powers=['Regenerate','Plunder','Frost bite','Siege rage','Venom','Chain lightning','Flame nova']
+let stock,selected,team,fx,view,chosen,learn,mode,dirty,stampUI,flash
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const available=i=>session!='Story'||licensed(faction,i)
+const pay=cost=>cost.every((v,i)=>stock[i]>=v)
+function charge(cost){cost.forEach((v,i)=>stock[i]-=v)}
+function begin(){
+ resetArmy();grouping=false;signals=[];transfer=false;readyAt=0;casting=false;wave=pointer=null
+ run=false
+ stock=[100,48,38,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Realm';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
+ learn=roster.map(()=>({rank:0,xp:0,branch:0}))
+ for(let a of nodes)Object.assign(a,{build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();for(const a of nodes)a.n=a.cap
+ ui()
+}
+function stats(i,o=1){
+ const scale=o===2?1+Math.floor(level/2)*.07:1
+ return {hp:Math.round([11,9,14,24,19,12,38,13,16,24,16,18,14][i]*scale),
+ atk:[2,3,4,5,5,7,10,3,4,5,4,5,6][i]*scale,
+ speed:[28,38,56,24,34,29,39,32,31,24,32,49,26][i],range:[16,19,18,17,28,48,39,17,18,18,36,21,45][i]}
+}
+function order(u,b){
+ u.detour=u.routeAfter=0;u.assaultSince=0;u.company=0;u.retreat=false;const a=nodes.indexOf(roadOrigin(u))
+ u.path=a>=0&&nodes.includes(b)?paths[a][nodes.indexOf(b)].p.slice(1):[b]
+ if((a<0||!nodes.includes(b))&&b.hp==null)u.path=astar(u,b);else if(!u.path.length)u.path=[b]
+ u.reinforce=b.o==u.o;u.dest=b;u.home=null;u.face=b.x>u.x?1:-1;run=true
+}
+function strike(u,t){
+ u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));u.face=t.x>u.x?1:-1
+ let damage=damageOf(u,t)
+ nationalStrike(u,t,damage)
+ const angle=Math.atan2(u.y-t.y,u.x-t.x)
+ const radius=t.castle==null?0:t.castle?19:t.tower?9:13
+ ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22)
+ if(t.hp!=null){if(team.length<65&&quality.value=="High")pulse(t,"−"+Math.round(damage),"#ffda89");t.hp-=damage;t.hit=.15}
+ else{
+ const guard=defenders(t)[0]
+ if(guard){guard.hp-=damage;return}
+ if(t.ruin)return
+ t.pressure=Math.min(t.cap*.22,(t.pressure||0)+damage)
+ t.attacker=u.o;t.hitAt=time
+ }
+}
+function tick(dt){
+ time+=dt
+ for(let a of nodes)if(a.o){
+
+ if(a.o==1){for(let i=0;i<6;i++)stock[i]+=dt*yieldAt(a,i);}
+ }
+ upkeep(dt);if(time>=ai)strategy()
+ field=team.filter(v=>!sheltered(v)&&v.hp>0)
+ respondToSieges()
+ field=team.filter(v=>!sheltered(v)&&v.hp>0)
+ for(let u of field){u.safeX=u.x;u.safeY=u.y}
+ regroup();rebuild(dt);updateRanks(dt);siegeTick(dt)
+ for(let u of field){
+ if(u.dest?.castle!=null&&u.dest.o===u.o&&!u.reinforce){
+ u.reinforce=true;u.assaultSince=0;u.detour=0
+ if(!formations.has(u.company))u.path=astar(u,u.dest)
+ }
+ if(u.post==null&&u.o==2&&!u.boss&&!formations.has(u.company)&&!u.path.length&&!u.reinforce&&(!u.dest||u.dest.o==2||u.dest.hp<=0)){
+ let next=nodes.find(a=>a.o==1)||team.find(v=>v.o==1)
+ if(next)order(u,next)
+ }
+ u.cd-=dt;u.slow-=dt;u.hit-=dt
+ if(u.poison>0){u.poison-=dt;u.hp-=dt*1.6}
+ if(u.hp<=0||u.frozen>time||state.peace>time)continue
+ if(u.post!=null&&defendPost(u,dt))continue
+ if(u.o==2&&!u.boss&&!u.retreat&&u.hp<u.max*.23){const fort=nodes.find(a=>a.o==2);if(fort){order(u,fort);u.retreat=true}}
+ if(u.retreat&&u.dest?.o==2&&u.path.length&&dist(u,u.dest)>26){soldierStep(u,dt);continue}
+ if(u.dest?.castle!=null&&u.dest.o==u.o&&dist(u,u.dest)<(u.dest.castle?27:21)){enter(u,u.dest);continue}
+ let t=nearest(u,u.range)
+ if(!t&&u.dest?.castle!=null&&u.dest.o!==u.o&&dist(u,u.dest)<54&&straight(u,u.dest)){
+ besiege(u,u.dest,dt);continue
+ }
+ if(!t&&!u.path.length&&!u.dest?.castle)t=nodes.find(n=>!n.ruin&&n.o!=u.o&&dist(u,n)<=u.range)
+ if(!t&&!u.path.length&&!formations.has(u.company)){
+ const rival=nearest(u,50)
+ if(rival)u.path=astar(u,rival)
+ }
+ if(t){if(u.cd<=0)strike(u,t);continue}
+ soldierStep(u,dt)
+ }
+ separate()
+ for(let u of team)if(u.o==1&&u.hp<=0){state.loss++;state.morale=Math.max(15,state.morale-.6)}
+ team=team.filter(u=>u.hp>0)
+ if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)&&!sheltered(v)));dirty=true}
+ fx=fx.filter(f=>(f.ttl-=dt)>0)
+ if(waveMode()){if(!owned().length)finish(false);else if(session=='Survival'&&state.wave>=8&&!team.some(u=>u.o==2))finish(true);if(time-stampUI>.15||dirty)ui();return}
+ if(checkTask())return
+ if(state.task=='Conquest'&&victoryCheck(dt)&&!team.some(u=>u.boss)){finish(true);return}
+ for(let o of [1,2])if(!nodes.some(a=>a.o==o)&&!team.some(u=>u.o==o)&&!(o==2&&nodes.some(a=>a.ruin||a.rebuilding&&a.o===1))){finish(o==2);return}
+ if(time-stampUI>.15||dirty)ui()
+}

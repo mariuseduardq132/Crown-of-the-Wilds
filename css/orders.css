@@ -1,0 +1,21 @@
+
+#orders{display:flex;align-items:center;gap:.45cqw;background:linear-gradient(#29333b,#191d27);padding:.38cqw 1cqw;border-block:1px solid #977749;color:#efdfba;font:600 1.24cqw system-ui}
+#orders input{width:6.5cqw;background:#111820;color:#ffe4a0;border:1px solid #b69258;border-radius:4px;padding:.3cqw;font:inherit;text-align:center}
+#game #orders button{min-width:3.5cqw;padding:.3cqw .65cqw}
+#troopStatus{margin-left:auto;color:#b5eddb}
+#game{width:min(99vw,118dvh,1590px)}
+#game #shop button:enabled:hover{box-shadow:inset 0 0 0 2px #e6bf78}
+#game #shop .locked{opacity:.63}
+#game section{min-height:3cqw}
+#game #shop button,#tabs button{transition:filter .12s,background .16s}
+#book{border-radius:16px;box-shadow:0 12px 55px #000b,inset 0 0 0 4px #12151c}
+#book p{background:#12182290;padding:12px;border-left:3px solid #c6a463}
+#book p:empty{display:none}
+#pages button{font-weight:bold}
+#choices button:enabled:hover,#pages button:hover{border-color:#ffedab}
+@media(max-width:750px) and (orientation:portrait){
+#game{width:98vw}#orders{font-size:3vw;flex-wrap:wrap;justify-content:center;gap:1vw}
+#orders input{width:16vw;height:34px}#game #orders button{min-width:10vw}
+#orders #troopStatus{margin:0 auto;text-align:center}#orders:has(#baseKind:not([hidden])) #troopStatus{order:-1}#baseKind{min-height:32px}
+}
+@media(max-width:750px){.orderTip{display:none}}

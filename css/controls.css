@@ -1,0 +1,47 @@
+
+#game{background:#121916;border-radius:12px;box-shadow:0 12px 54px #000b,0 0 0 2px #503421}
+#game header,#game #dock{background:linear-gradient(180deg,#403127,#211b1a 15%,#231a1c 90%,#463325);border:2px solid #ad834c}
+#game header{height:5.7cqw;padding:0 1.15cqw;gap:.45cqw}
+#game header strong{font: bold 1.81cqw Georgia}
+#game button{background:linear-gradient(#493b32,#282127);border-color:#9c7946;color:#ffecbe;border-radius:.48cqw;box-shadow:0 2px 3px #0006,inset 0 0 0 1px #0006}
+#game header button{min-width:3.3cqw;height:3.3cqw}
+#game header #gold{gap:.65cqw;margin:0 auto}
+#game header #gold b{background:#120f14;border:1px solid #775735;border-radius:.6cqw;min-width:8cqw;display:flex;align-items:center;text-align:left;gap:.55cqw;font-size:1.55cqw;line-height:1.1}
+#gold em{display:block;color:#ecd5b4;font:600 .94cqw system-ui;text-transform:uppercase;letter-spacing:.08em}
+#gold canvas{width:3cqw;image-rendering:auto}
+#game #hint{background:linear-gradient(90deg,#18171a,#403443,#18171a);color:#fff1cf;font: bold 1.35cqw Georgia;border-top:1px solid #c8a05c}
+#game #dock{padding:.8cqw;border-radius:0 0 10px 10px}
+#game #shop{height:10cqw}
+#game #shop button{background:radial-gradient(ellipse at 50% 30%,#3a5252,#181c23 75%);padding:.35cqw .15cqw;align-content:center;gap:.25cqw;font:bold 1.31cqw Georgia}
+#game #shop button:hover:enabled{background:radial-gradient(ellipse at 50% 30%,#56785c,#191d1b 80%)}
+#game #shop button.locked{filter:saturate(.4);opacity:.69}
+#game #shop canvas{width:5.4cqw;image-rendering:auto;filter:drop-shadow(0 2px 3px #0007)}
+#game #shop small{display:flex;align-items:center;justify-content:center;gap:.14cqw;min-height:1.5cqw;font:600 1.07cqw system-ui;color:#eee0c2}
+#game #shop small canvas{width:1.32cqw}
+#game #tabs button{font: bold 1.29cqw Georgia;height:3.1cqw;padding:.52cqw .76cqw}
+#game #tabs button.on{background:linear-gradient(#866431,#5c3c1f);box-shadow:inset 0 0 0 1px #f7c472}
+#statsLine{font-size:1.15cqw;text-align:right}
+#game #mini{image-rendering:auto;border:2px ridge #dfae64}
+#game #radar{display:flex;flex-direction:column;justify-content:space-between}
+@media(max-width:750px) and (orientation:portrait){
+#game header{height:auto;gap:1vw;padding:1vw}
+#game header strong{font-size:4vw}
+#game header #gold{width:100%;order:5;justify-content:space-evenly}
+#game header #gold b{font-size:3.7vw;min-width:21vw;gap:1vw}
+#gold em{font-size:2.2vw}#gold canvas{width:7vw}
+#game #radar{flex-direction:row}
+#game #shop{height:auto}
+#game #tabs button,#game #shop button{font-size:3.2vw;min-height:8vw}
+#game #tabs button{flex:1}
+#game #shop canvas{width:10vw}
+#game #shop small,#statsLine{font-size:2.7vw;text-align:center}
+#game #shop small canvas{width:3.3vw}
+#game #hint{font-size:3vw;padding:1vw}
+#game header strong{width:100%;text-align:center}
+#game header button{padding:1vw 3vw}
+#campaigns #flags{display:grid;grid-template-columns:1fr 1fr;gap:2vw}
+.flag .portrait{height:46vw}.flag b{font-size:4vw;height:auto}.flag span,.flag p{font-size:2.8vw}
+.realm .bar,.realm .bar button,#campaigns>p{font-size:3vw}
+#atlas .pin{width:8vw;height:8vw;font-size:3vw}
+#atlas .pin span{font-size:2vw}
+}

@@ -1,0 +1,19 @@
+
+.realm{width:min(96vw,145vh);font:1.55cqw Georgia;container-type:inline-size}
+.bar{display:flex;align-items:center;justify-content:space-between;font:bold 2.3cqw Georgia;margin:1.3cqw 0}
+.bar button{font:1.55cqw Georgia}
+#flags{display:flex;gap:1.4cqw;border-top:6px ridge #efbd63;padding:0 1cqw}
+.flag{flex:1;display:block;padding:0 0 4cqw;clip-path:polygon(0 0,100% 0,100% 90%,50% 100%,0 90%);border:2px solid var(--tone);background:linear-gradient(#121820 58%,var(--shade));transition:.2s}
+.flag:hover{transform:translateY(-.7cqw);background:var(--shade)}
+.portrait{height:33cqw;background:linear-gradient(transparent 72%,#10171e),url(../assets/models/leaders/wilds.webp) var(--offset) top/400% auto}
+.flag b{display:block;font:bold 2.15cqw Georgia;margin:.6cqw auto;width:80%;height:5cqw}
+.flag span{color:var(--tone);font:bold 1.15cqw system-ui;letter-spacing:.1em}
+.flag p{font:1.4cqw Georgia;margin:1cqw 0}
+#atlas{position:relative;aspect-ratio:16/9;background:url(../assets/textures/maps/wilds.webp) center/100% 100%}
+#atlas svg{width:100%;height:100%;position:absolute}
+.pin{position:absolute;transform:translate(-50%,-50%);background:#121c27;border: .3cqw solid var(--tone);width:4.7cqw;height:4.7cqw;border-radius:100%;font:bold 2.3cqw Georgia;box-shadow:0 0 0 .25cqw #271708,0 .4cqw 1cqw #111}
+.pin:disabled{opacity:1;cursor:default;color:#bababa;background:#282432}
+.pin.active{background:#ffdf89;color:#271708;box-shadow:0 0 0 .3cqw #482800,0 0 2cqw 1cqw gold}
+.pin span{position:absolute;top:110%;white-space:nowrap;background:#101722eb;color:#fff4d5;padding:.3cqw .65cqw;font:bold 1.25cqw Georgia;border-radius:.4cqw}
+#campaigns{text-align:center}
+#campaigns>p{font:1.65cqw Georgia}

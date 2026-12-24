@@ -1,0 +1,54 @@
+const fs=require('node:fs'),path=require('node:path')
+function repository(value){
+ return typeof value==='string' && /^[a-z\d][a-z\d-]{0,38}\/[a-z\d_-][\w.-]{0,99}$/i.test(value)
+}
+function describe(info){
+ const f=info.files?.find(f=>/\.exe$/i.test(f.url))
+ if(!f||!f.sha512||Buffer.from(f.sha512,'base64').length!==64||!(f.size>0))throw Error('Missing installer checksum or size')
+ const notes=Array.isArray(info.releaseNotes)?info.releaseNotes.map(n=>n.note).join('\n'):info.releaseNotes
+ return {next:info.version,total:f.size,notes:String(notes||'No release notes supplied.').replace(/<[^>]*>/g,' ').slice(0,8000)}
+}
+function updates({up,dir,version,repo,send,write,confirm}){
+ const pending=path.join(dir,'pending.json')
+ let state={version,repo,status:'idle'},busy=false
+ if(fs.existsSync(pending)){
+  const old=JSON.parse(fs.readFileSync(pending))
+  if(old.version===version)state={...state,status:'failed',error:'The previous update did not finish. You can retry. Your profile backup was kept.'}
+  else fs.unlinkSync(pending)
+ }
+ const show=data=>{state={...state,...data};send(state)}
+ const fail=e=>show({status:'failed',error:String(e.message||e).slice(0,500)})
+ up.autoDownload=false;up.autoInstallOnAppQuit=false;up.allowPrerelease=false;up.allowDowngrade=false;up.disableDifferentialDownload=false
+ up.on('error',fail)
+ up.on('download-progress',p=>show({status:'downloading',percent:p.percent,speed:p.bytesPerSecond,bytes:p.transferred,transferTotal:p.total}))
+ async function check(){
+  if(!repo||busy||state.status==='ready')return state
+  busy=true
+  try{
+   show({status:'checking',error:'',notes:'',next:'',total:0,percent:0,bytes:0,speed:0})
+   const [owner,name]=repo.split('/')
+   up.setFeedURL({provider:'github',owner,repo:name})
+   const result=await up.checkForUpdates()
+   if(!result)throw Error('Updates require an installed Windows build.')
+   if(!result.isUpdateAvailable)show({status:'current'})
+   else{
+    show({...describe(result.updateInfo),status:'downloading'})
+    await up.downloadUpdate()
+    show({status:'ready',percent:100,speed:0})
+   }
+  }catch(e){fail(e)}finally{busy=false}
+  return state
+ }
+ async function install(profile){
+  if(busy||state.status!=='ready'||!await confirm(state.next))return
+  try{
+   if(!profile||typeof profile!=='object'||!Object.keys(profile).every(k=>k.startsWith('wilds.')))throw Error('Backup failed')
+   write('before-update.json',profile)
+   write('pending.json',{version,next:state.next})
+   show({status:'installing'})
+   up.quitAndInstall(false,true)
+  }catch(e){fail(e)}
+ }
+ return {check,install,get:()=>state}
+}
+module.exports={repository,describe,updates}
