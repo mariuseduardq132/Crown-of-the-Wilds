@@ -27,12 +27,17 @@ function validateSave(d){
 }
 function restore(raw){
  const d=validateSave(raw)
+ if(d.session==='Story'&&needsShores(d.faction,d.level))return expansion.open()
  if(d.worldWidth!==640){
  const scale=p=>{if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){p.x*=4/3;p.y*=4/3}}
  scale(d.view);d.nodes.forEach(scale)
  for(const [,f] of d.formations||[])[f,f.goal,...f.path,...f.slots||[]].forEach(scale)
  for(const u of d.team)[u,u.slot,u.dest,u.home,...u.path].forEach(scale)
  d.worldWidth=640
+ }
+ if(d.session==='Story'&&d.level>=12){
+ if(Math.max(progress[d.faction],d.progress[d.faction])<12)throw Error('Chapter I incomplete')
+ progress[d.faction]=Math.max(progress[d.faction],d.progress[d.faction])
  }
  importMedals(d)
  session=d.session;custom=d.custom;faction=d.faction;route=d.route;pageRealm=faction>>2

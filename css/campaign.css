@@ -17,3 +17,9 @@
 .pin span{position:absolute;top:110%;white-space:nowrap;background:#101722eb;color:#fff4d5;padding:.3cqw .65cqw;font:bold 1.25cqw Georgia;border-radius:.4cqw}
 #campaigns{text-align:center}
 #campaigns>p{font:1.65cqw Georgia}
+#expansionDialog{width:min(440px,82vw);max-height:82dvh;overflow:auto;text-align:center;line-height:1.45}
+#expansionDialog small{color:#ffcf74}
+#expansionDialog form{margin-top:12px}
+#expansionDialog :is(input,textarea){display:block;box-sizing:border-box;width:100%;margin:8px auto;padding:10px;background:#1f140e;color:#ffe9ba;border:1px solid #b88e4e;border-radius:6px;font-size:16px}
+#expansionDialog output{display:block;color:#ffb390}
+#expansionDialog small,#expansionDialog>button{display:block;margin:12px auto}

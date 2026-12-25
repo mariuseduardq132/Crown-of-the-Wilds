@@ -31,6 +31,8 @@
 <script defer src="js/territories.js"></script>
 <script defer src="js/music.js"></script>
 <script defer src="js/campaign.js"></script>
+<script defer src="js/expansion-config.js"></script>
+<script defer src="js/expansion.js"></script>
 <script defer src="js/nations.js"></script>
 <script defer src="js/navigation.js"></script>
 <script defer src="js/systems.js"></script>
@@ -54,6 +56,15 @@
 <div id=home><div id=brand>♛<h1>CROWN</h1><div>━━ OF THE ━━</div><h1>WILDS</h1></div>
 <nav><button id=start>Start Game</button><button id=training>Tutorial</button><button data-action="a0">♫　Playlist</button><button data-action="a1">⚙　Settings</button><button data-action="a2">War Table</button><button data-action="a3">Legacy saves</button></nav>
 <div id=musicBar><button id=toggle>▶</button><button id=nowPlaying data-action="a4"></button><button id=next>▶▶</button></div></div>
+<dialog id="expansionDialog" aria-labelledby="dlcTitle">
+<h2 id="dlcTitle">The Far Shores · DLC</h2>
+<p>Unlock four new nations and the Far Shores map with one purchase. Finish 12 missions to cross the sea with each nation.</p>
+<small>Purchases are not available yet.</small>
+<label hidden>Checkout address <input readonly></label>
+<form><label>Already purchased? Enter your license<textarea rows="3" required maxlength="160" spellcheck="false"></textarea></label>
+<output aria-live="polite"></output><button>Activate DLC</button></form>
+<form method="dialog"><button>Back</button></form>
+</dialog>
 <dialog id=options><h2>Settings</h2>
 <div id=battleMenu><div id=missionName></div><div class=row><button id=manageBtn data-action="a10">Manage</button><button id=reset>Restart</button></div><div class=row><button id=back>Back to Map</button><button id=leaveBattle>Back to Main Menu</button></div></div>
 <label>Music volume <input type=range id=volume value=45><output id=percent></output></label>
@@ -77,7 +88,7 @@
 
 </main>
 <div id=campaigns class=realm hidden><div class=bar><button data-action="a15">‹ Main Menu</button>Choose Your Campaign<button data-action="a16">Settings</button></div>
-<div id=continents><button data-action="a17">The Wilds</button><button data-action="a18">The Far Shores</button></div><div id=flags></div><p>Choose a kingdom and conquer the other capitals, then sail to the second continent.</p></div>
+<div id=continents><button data-action="a17">The Wilds</button><button data-action="a18">The Far Shores</button></div><div id=flags></div><p>Choose a kingdom and conquer the other capitals, then sail to the second continent with the Far Shores DLC.</p></div>
 <div id=world class=realm hidden><div class=bar><button data-action="a19">‹ Campaigns</button><div id=realmTitle></div><button id=march></button></div><div id=chapters></div><div id=atlas></div></div>
 
 

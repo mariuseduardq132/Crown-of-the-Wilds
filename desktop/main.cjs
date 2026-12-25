@@ -23,7 +23,11 @@ else app.whenReady().then(async()=>{
  win=new BrowserWindow({width:1366,height:850,minWidth:900,minHeight:600,backgroundColor:'#10171e',autoHideMenuBar:true,fullscreen:!!prefs.fullscreen,icon:path.join(app.getAppPath(),'build/icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:true}})
  win.removeMenu()
  const wc=win.webContents
- wc.setWindowOpenHandler(()=>({action:'deny'}));wc.on('will-navigate',e=>e.preventDefault())
+ wc.setWindowOpenHandler(({url})=>{
+  if(url==='https://buy.stripe.com/7sYcN57U6aiB0FzfKubfO00')shell.openExternal(url).catch(()=>dialog.showErrorBox('Checkout','Copy the checkout address into your browser.'))
+  return {action:'deny'}
+ })
+ wc.on('will-navigate',e=>e.preventDefault())
  const toggle=()=>{prefs.fullscreen=!win.isFullScreen();win.setFullScreen(prefs.fullscreen);write('desktop.json',prefs)}
  wc.on('before-input-event',(e,k)=>{if(k.type==='keyDown'&&k.key==='F11'&&!k.isAutoRepeat){e.preventDefault();toggle()}})
  const yes=async(message,detail)=>(await dialog.showMessageBox(win,{type:'warning',message,detail,buttons:['Cancel','Continue'],defaultId:0,cancelId:0})).response===1

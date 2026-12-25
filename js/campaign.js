@@ -17,6 +17,7 @@ newArt.src='assets/models/units/shores.webp'
 
 let pageRealm=0,chapter=0
 function switchRealms(n){
+ if(n===1&&!expansion.owned())return expansion.open()
  pageRealm=n;selectRealm()
 }
 let grouping=false
@@ -107,6 +108,8 @@ function atmosphere(){
 let progress=factions.map((_,i)=>{try{return Number(localStorage.getItem('wilds.quest'+i))||0}catch{return 0}})
 function screenOf(el){queueMicrotask(ambience);for(let e of [home,campaigns,world,game])e.hidden=e!==el}
 function selectRealm(){
+ if(!expansion.owned())pageRealm=0
+ continents.children[1].textContent='The Far Shores'+(expansion.owned()?'':' · DLC')
  screenOf(campaigns); flags.replaceChildren()
  flags.classList.toggle('east',pageRealm==1)
  Array.from(continents.children).forEach((el,i)=>el.classList.toggle('current',i==pageRealm))
@@ -129,23 +132,32 @@ function missionLabel(j){
  if([4,6,10].includes(k))return places[route[j]][0]
  return local[k]
 }
-function showWorld(ch=progress[faction]>=12?1:0){
- if(typeof ch!='number')ch=progress[faction]>=12?1:0
+function needsShores(f,j){
+ return (f>=4||j>=12)&&!expansion.owned()
+}
+function secondChapter(f){
+ return progress[f]>=12 && expansion.owned()
+}
+function showWorld(ch){
+ if(needsShores(faction,0))return expansion.open()
+ const unlocked=secondChapter(faction)
+ if(typeof ch!='number')ch=unlocked?1:0
+ if(!unlocked)ch=0
  screenOf(world);chapter=ch
  const circle=[0,1,3,2],startIdx=circle.indexOf(faction%4),homeBase=faction<4?0:4
  const rivals=[1,2,3,4,5,6,7].map(d=>circle[(startIdx+d)%4]+(d<4?homeBase:4-homeBase))
  route=[faction,...[0,0,0,0,0,1,1,1,2,2,2,2,3,3,3,4,4,5,5,5,6,6,6,6].map(i=>rivals[i])]
  const done=progress[faction]
  realmTitle.textContent=factions[faction]+' · '+(done==24?'Complete':done+' / 24 levels')
- march.textContent=done==24?'Replay':'Continue ›'
+ march.textContent=done==24?'Replay':done>=12&&!unlocked?'Chapter II · DLC':'Continue ›'
  march.onclick=()=>battle(done%24)
  atlas.classList.toggle('distant',!!homeBase!==!!ch)
  chapters.replaceChildren()
  for(let i=0;i<2;i++){
  let b=document.createElement('button')
- b.textContent=(i?'II · ':'I · ')+((!!homeBase!==!!i)?'The Far Shores':'The Wilds')+(i&&done<12?' · Win 12':'')
- b.disabled=i==1&&done<12;b.classList.toggle('current',ch==i)
- b.onclick=()=>showWorld(i);chapters.append(b)
+ b.textContent=(i?'II · ':'I · ')+((!!homeBase!==!!i)?'The Far Shores':'The Wilds')+(i&&!expansion.owned()?' · DLC':i&&done<12?' · Win 12':'')
+ b.disabled=i==1&&done<12&&expansion.owned();b.classList.toggle('current',ch==i)
+ b.onclick=()=>i&&!unlocked?expansion.open():showWorld(i);chapters.append(b)
  }
  const shopLink=document.createElement('button')
  shopLink.id='openGuildBtn';shopLink.textContent='Unlock recruits · '+balance(faction)+' ★';shopLink.onclick=openGuild;chapters.append(shopLink)
@@ -211,6 +223,8 @@ function expedition(){
  }
 }
 function battle(j){
+ if(session==='Story'&&needsShores(faction,j))return expansion.open()
+ if(session==='Story'&&j>=12&&progress[faction]<12)return showWorld(0)
  level=j;enemy=route[j+1];colors[1]=tones[faction];colors[2]=tones[enemy]
  game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]

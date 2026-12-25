@@ -1,0 +1,1 @@
+const expansionConfig = {"publicKey":{"kty":"EC","x":"s59mHPYePdCGBeXcn2rG6fnGldCDd71kyeCzU6LrMrQ","y":"JHCOXZ-f3Nu9WFBO4SMaychmzR0lAxGqNv1NQBoaA6g","crv":"P-256"},"checkout":"https://buy.stripe.com/7sYcN57U6aiB0FzfKubfO00"}
