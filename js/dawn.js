@@ -40,12 +40,15 @@
  function align(){
   const w=home.clientWidth,h=home.clientHeight
   const scale=Math.max(w/1672,h/941)*1672/800
-  const anchor=parseFloat(getComputedStyle(home).backgroundPositionX)/100
+  // The first two layers are gradients at 0%. Read the actual art layer.
+  const css=getComputedStyle(home)
+  const anchor=parseFloat(css.backgroundPositionX.split(',').at(-1))/100
+  const vertical=parseFloat(css.backgroundPositionY.split(',').at(-1))/100
   Object.assign(water.style,{width:340*scale+'px',height:150*scale+'px',
-   left:(w-800*scale)*anchor+450*scale+'px',top:(h-941*800/1672*scale)/2+195*scale+'px'})
+   left:(w-800*scale)*anchor+450*scale+'px',top:(h-941*800/1672*scale)*vertical+195*scale+'px'})
  }
  new ResizeObserver(align).observe(home)
- const falls=[[680,209,26,85,-10],[733,265,11,57,-5],[556,249,10,57,-3],[482,246,6,32,-5]]
+ const falls=[[683,210,22,82,-10],[735,266,10,48,-5],[557,250,8,47,-3],[483,247,5,26,-4]]
  let frame=0,last=0
  function paint(ms){
   if(home.hidden||document.hidden||!sky.isConnected){frame=0;return}
@@ -54,20 +57,27 @@
   last=ms
   g.clearRect(450,195,340,150)
   for(const [x,y,w,h,dx] of falls){
+   g.save()
+   g.beginPath()
+   g.moveTo(x,y);g.lineTo(x+w,y)
+   g.quadraticCurveTo(x+w+dx,y+h*.27,x+w+dx,y+h)
+   g.lineTo(x+dx,y+h);g.quadraticCurveTo(x+dx,y+h*.25,x,y)
+   g.clip()
    for(let i=0;i<w*2;i++){
     const t=(ms*(.00068+.0001*(i%5))+i*.618)%1
     const a=t*(.4+.6*t),b=Math.min(1,a+.05+.13*(i%4)/3)
     const u=x+w*((i*.3819)%1)
     g.strokeStyle=i%4?'#f0fcff':'#396481'
-    g.globalAlpha=Math.sin(t*Math.PI)*.48
+    g.globalAlpha=Math.sin(t*Math.PI)*.32
     g.lineWidth=.5+(i%3)*.4
     g.beginPath();g.moveTo(u+dx*Math.sqrt(a),y+a*h)
     g.lineTo(u+dx*Math.sqrt(b),y+b*h);g.stroke()
     const r=2+t*6
-    g.globalAlpha=.12*Math.sin(t*Math.PI)
+    g.globalAlpha=.045*Math.sin(t*Math.PI)
     g.fillStyle='#edfeff'
     g.beginPath();g.ellipse(u+dx+(i%2?1:-1)*t*9,y+h-t*9,r,r*.75,0,0,7);g.fill()
    }
+   g.restore()
   }
  }
  function sync(){
