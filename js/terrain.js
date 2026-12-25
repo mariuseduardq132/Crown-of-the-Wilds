@@ -132,9 +132,9 @@ function resourceLine(){
  const pic=b.firstChild
  if(goods.naturalWidth&&!pic.ready){tile(pic.getContext('2d'),i?3:0,1,0,0,80);pic.ready=true}
  const towers=i?owned().reduce((n,a)=>n+mageIncome(a),0):0
- const rate=incomeRate(i).toFixed(2)
+ const rate=Number(incomeRate(i).toFixed(2))
  b.title=icons[i]+' · +'+rate+'/s'+(i?' · Mage towers: +'+towers+'/s':'')
- const value=Math.floor(stock[i])+'<em>+'+rate+'/s'+(towers?' · ♜+'+towers:'')+'</em>'
+ const value=Math.floor(stock[i])+'<em>+'+rate+'/s'+'</em>'
  if(b.lastChild.innerHTML!==value)b.lastChild.innerHTML=value
  })
 }
@@ -165,7 +165,16 @@ function strikeArt(f){
  c.save();c.lineCap='round';c.strokeStyle=f.k;c.fillStyle='#ffeca3';c.lineWidth=1.5
  if(f.ranged){
  let r=Math.min(1,t*1.6)
- for(let i=0;i<6;i++){
+ if(f.arrow){
+ const dx=f.tx-f.x,dy=f.ty-f.y
+ c.save()
+ c.translate(f.x+dx*r,f.y-4+dy*r-30*r*(1-r))
+ c.rotate(Math.atan2(dy-30+60*r,dx))
+ c.strokeStyle='#4e2d17';c.lineWidth=.85
+ c.beginPath();c.moveTo(-6,0);c.lineTo(0,0);c.stroke()
+ c.fillStyle='#fff4c8';c.beginPath();c.moveTo(1,0);c.lineTo(-1,-.8);c.lineTo(-1,.8);c.fill()
+ c.fillRect(-6,-.54,1.4,1.08);c.restore()
+ }else for(let i=0;i<6;i++){
  let s=Math.max(0,r-i*.038)
  c.globalAlpha=1-i/6;c.beginPath();c.arc(f.x+(f.tx-f.x)*s,f.y-8+(f.ty-f.y)*s-30*s*(1-s),2-i*.26,0,7);c.fillStyle=i?f.k:'#fff2a1';c.fill()
  }

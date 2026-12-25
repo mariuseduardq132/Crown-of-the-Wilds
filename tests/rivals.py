@@ -28,10 +28,10 @@ with sync_playwright() as pw:
  for(let j=0;j<4;j++)check(levy().length===9,'full squad')
  const gold=state.foe
  check(!levy().length&&state.foe===gold,'blocked at four')
- state.foe=59;developRealm()
- check(squadLimit(2)===4&&state.foe===59,'insufficient funds')
+ state.foe=99;developRealm()
+ check(squadLimit(2)===4&&state.foe===99,'insufficient funds')
  state.foe=gold;developRealm()
- check(state.foe===gold-60&&squadLimit(2)===5&&squadLimit()===4,'house')
+ check(state.foe===gold-100&&squadLimit(2)===5&&squadLimit()===4,'house')
  const house=sites.find(a=>built(a,5)),lot=lots.find(p=>p.a===house&&house.plots[p.slot]===5)
  check(!lotAt(lot),'enemy plot protected')
  check(levy().length===9&&!levy().length,'fifth')

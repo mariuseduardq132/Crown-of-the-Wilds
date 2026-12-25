@@ -6,7 +6,7 @@
   for(let j=0;j<2;j++)recruit(i)
   for(let j=0;j<80;j++)tick(.05)
   if(defenders(a).length!==2*n||selection().length!==n)throw Error(kind+' garrison')
-  for(let k=0;k<2;k++)if(Math.abs((yieldAt(a,k)-(a.tower&&k===1?1:0))/baseYield(a,k)-.85)>1e-6)throw Error('income')
+  if(yieldAt(a,0)!==(a.castle?3:a.tower?1:2)||yieldAt(a,1)!==(a.castle?1:a.tower?2:0))throw Error('income')
   restore(JSON.parse(JSON.stringify(capture())))
   draw()
   const icons=badges.filter(b=>b.site===sel)

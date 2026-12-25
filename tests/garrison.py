@@ -51,8 +51,8 @@ with sync_playwright() as pw:
  assert t.evaluate("""()=>{
   for(const a of nodes)for(const side of [1,2]){
     a.o=side
-    if(Math.abs(yieldAt(a,0)-baseYield(a,0)*.85*.88)>1e-6)return false
-    if(Math.abs(yieldAt(a,1)-baseYield(a,1)*.85-mageIncome(a))>1e-6)return false
+    if(Math.abs(yieldAt(a,0)-(a.castle?3:a.tower?1:2))>1e-6)return false
+    if(Math.abs(yieldAt(a,1)-(a.castle?1:a.tower?2:0))>1e-6)return false
   }
   return true
  }""")

@@ -100,14 +100,14 @@ function besiege(u,a,dt){
  const d=dist(u,a)
  // Fire from the approach road. Move onto the site only after the breach.
  if(!a.ruin&&u.range>=28&&d<=u.range){
- if(u.cd<=0)strike(u,a)
+ readyStrike(u,a)
  return
  }
  const p=siegePosition(u,a)
  const reach=u.range>=28?u.range:(a.castle?36:29)
  if(!u.assaultSince)u.assaultSince=time
  // Strike on contact, then spread around the walls between swings.
- if(!a.ruin&&d<=reach&&u.cd<=0)strike(u,a)
+ if(!a.ruin&&d<=reach)readyStrike(u,a)
  if(d>reach||a.ruin&&!occupies(u,a)||dist(u,p)>5&&time-u.assaultSince<4){
  u.path=[straight(u,p)?p:passage(u,p)]
  soldierStep(u,dt)

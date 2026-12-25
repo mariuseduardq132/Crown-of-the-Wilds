@@ -20,12 +20,16 @@ function drawRanks(){
  if(u.x+14<view.x||u.x-14>view.x+640/view.z||u.y+5<view.y||u.y-21>view.y+332/view.z)continue
  let k=colors[u.o]
  const z=u.boss?19:u.veterancy===3?8.1:7.25
- const walking=u.moving&&u.frozen<=time||u.moving&&!u.frozen
- const role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
- const beat=u.phase+time*(walking?(running?20:13)+u.i*.29:2.4+role*.19)
- let rise=walking?Math.abs(Math.sin(beat))*.68:Math.sin(beat)*.16
- let thrust=Math.max(0,1-(time-(u.lastAttack??-1))*5)
- let x=u.x+u.face*(thrust*.8-(u.hit>0?.55:0)),y=u.y-rise
+ const pace=u.frozen>time?0:u.pace||0
+ const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
+ const beat=walking?u.gait:u.phase+time*(2.4+role*.19)
+ const rise=walking?pace*(1-Math.cos(beat*2))*(running?.32:.21):Math.sin(beat)*.1
+ const age=time-(u.lastAttack??-1)
+ const wind=time-u.aimTime<.08&&u.cd>0?clamp(1-u.cd/.2,0,1):0
+ const thrust=age<.34?Math.sin(Math.PI*(.28+.72*age/.34))**2:0
+ const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
+ const impact=clamp(u.hit/.15,0,1)
+ let x=u.x+(u.aimX??u.face)*reach-u.face*impact*.58,y=u.y-rise+(u.aimY||0)*reach*.65
  let on=picked.has(u.id)||selected==u
  if(walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
  const puff=(time*2.2+u.phase)%1
@@ -42,10 +46,10 @@ function drawRanks(){
  }
  const im=miniature(u)
  if(u.hit>0)c.globalAlpha=.72
- if(list.length>140&&view.z<1.6&&!on&&!thrust&&u.hit<=0&&!u.veterancy){
+ if(list.length>140&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
  const step=walking?.34*Math.sin(beat):0
  c.drawImage(im,x-z/2+step,y-z,z,z)
- }else drawFighter(u,im,x,y,z,role,walking,running,beat,thrust)
+ }else drawFighter(u,im,x,y,z,role,walking,running,beat,thrust,wind,pace,rise)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
  let w=u.boss?21:6

@@ -37,14 +37,15 @@ const sheltered=u=>u.inside>=0
 const defenders=a=>team.filter(u=>sheltered(u)&&nodes[u.inside]===a&&u.hp>0)
 const availableSpace=o=>LIMIT-team.reduce((n,u)=>n+Number(u.o==o),0)
 
-const realmPrice=[9,18,25]
+// Prices are for complete squads, independent of formation size.
+const realmPrice=[100,120,180]
 const realmTypes=[[7,7,7],[7,5,7],[8,8,8],[0,2,3],[9,9,9],[10,10,10],[11,11,11],[12,12,12]]
 function resetArmy(){
  serial=company=0;formations.clear();picked.clear();field=[];badges=[];rowsById.clear()
 }
 function priceAt(i,realm=false,a=nodes[sel]){
- const price=realm?realmPrice[i]:prices[i][0]
- return Math.max(1,Math.ceil(price*(a?.extra?.includes(0)?.8:1)*(a&&built(a,1)?.9:1)))
+ const price=realm?realmPrice[i]:prices[i]
+ return Math.max(1,Math.round(price*(a?.extra?.includes(0)?.8:1)*(a&&built(a,1)?.9:1)))
 }
 function spawn(a,i,hp=0){
  const s=stats(i,a.o),id=++serial
@@ -52,7 +53,7 @@ function spawn(a,i,hp=0){
  team.push(u);return u
 }
 function purchase(i,realm=false){
- const a=nodes[sel],n=(realm?realmCaps:squadCaps)[i],price=n*priceAt(i,realm)
+ const a=nodes[sel],n=(realm?realmCaps:squadCaps)[i],price=priceAt(i,realm)
  if(!a||a.o!=1||!allows(a,i,realm)||(!realm&&!unlockedAt(a,i))||price>stock[0]||n>availableSpace(1)||squadCount()>=squadLimit())return
  stock[0]-=price
  const recruits=[]
@@ -87,7 +88,7 @@ function house(a,id){
  sel=nodes.indexOf(a);selectUnits(list);casting=false;mode='Recruit';dirty=true;ui()
 }
 function enter(u,a){
- u.rest=0;u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
+ u.pace=0;u.rest=0;u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
 }
 function deploy(list,a){
  if(!list.length)return
@@ -230,7 +231,7 @@ function occupyBin(u,x,y){
  if(!bin.length)usedBins.push(bin)
  bin.push(u)
 }
-function separate(){
+function separate(dt){
  if(!field.length)return
  for(const bin of usedBins)bin.length=0
  usedBins.length=0
@@ -257,7 +258,12 @@ function separate(){
  }
  }
  occupyBin(u,u.x,u.y)
- u.moving=Math.abs(u.x-u.safeX)+Math.abs(u.y-u.safeY)>.02
+ // Drive the gait with accepted movement, so collision stops do not slide.
+ const travel=Math.hypot(u.x-u.safeX,u.y-u.safeY)
+ u.moving=travel>.015
+ const stride=u.speed>=40?11:9
+ u.gait=((u.gait??u.phase)+travel*2*Math.PI/stride)%(2*Math.PI)
+ u.pace=(u.pace||0)+(Math.min(1,travel/(dt*13))-(u.pace||0))*Math.min(1,dt*12)
  }
 }
 function soldierStep(u,dt){

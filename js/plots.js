@@ -2,7 +2,7 @@
 let lots=[],chosenLot=null
 const parcelCount=a=>a.castle?3:2
 const built=(a,id)=>a.plots?a.plots.reduce((n,v)=>n+Number(v===id),0):Number(a.build===id)
-const plotCosts=[[40],[32],[46],[40],[64,8],[60]]
+const plotCosts=[[100],[100],[150],[100],[350],[100]]
 const squadLimit=(side=1,nation=null)=>4+nodes.reduce((n,a)=>n+(a.o===side&&operational(a)&&(nation==null||architecture(a)===nation)?built(a,5):0),0)
 function squadCount(side=1,nation=null){
  const ids=new Set()

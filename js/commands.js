@@ -13,7 +13,7 @@ function panel(){
  if(!site||site.o!==1)return
  if(mode=='Recruit')roster.forEach((v,i)=>{
  if(site&&!allows(site,i))return
- const n=squadCaps[i],price=n*priceAt(i),ok=unlockedAt(site,i)
+ const n=squadCaps[i],price=priceAt(i),ok=unlockedAt(site,i)
  const b=card(recruitsByRealm[faction][i],ok?'':'Unlock · '+starPrices[i]+' ★',()=>recruit(i),74+7*faction+i)
  if(ok)showCost(b.lastChild,[price]);else b.classList.add('locked')
  b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+Math.round(stats(i).hp*traits[faction][0])+' · Damage '+(stats(i).atk*traits[faction][1]).toFixed(1)+' · Range '+stats(i).range
@@ -22,7 +22,7 @@ function panel(){
  })
  if(mode=='Realm')(blood()?houseUnits[blood()]:units[faction]).forEach((v,i)=>{
  if(!allows(site,i,true))return
- const n=realmCaps[i],price=priceAt(i,true)*n
+ const n=realmCaps[i],price=priceAt(i,true)
  let b=card(v,'● '+price+' · '+['Scout','Ranged','Heavy'][i],()=>levy(i),blood()?12+blood():nationalSkin(faction,i))
  const [hp,atk,range,speed]=profiles[faction][i]
  if(!blood())b.title=v+' × '+n+' · '+nationTraits[faction]+' · HP '+hp+' · Attack '+atk+' · Range '+range+' · Speed '+speed
@@ -33,7 +33,7 @@ function panel(){
  const a=site,slot=selectedSlot(a)
  for(const i of [0,3,5,1,2,4]){
  const cost=plotCosts[i]
- const b=card(buildings[i],['+1.5 coins/s','−10% recruits','Coins & mana','+1.5 mana/s','Output & walls','+1 squad'][i]+' · '+costText(cost),()=>{
+ const b=card(buildings[i],['+2 coins/s','−10% recruits','+1 coin & mana/s','+2 mana/s','+65% yield · 2× walls','+1 squad'][i]+' · '+costText(cost),()=>{
  if(!b.can())return
  cue(2);charge(cost)
  placeBuilding(a,i,slot)

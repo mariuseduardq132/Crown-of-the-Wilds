@@ -31,7 +31,7 @@ with sync_playwright() as pw:
  a.plots=[-1,-1,-1];check(incomeRate(1)<m&&incomeRate(0)<g,'income')
  stock[0]=1000
  for(let j=0;j<5;j++)recruit(1)
- check(team.length===36&&stock[0]===676,'cap')
+ check(team.length===36&&stock[0]===600,'cap')
  a.plots[0]=5;levy(0);check(squadCount()===5,'house')
  a.o=2;check(squadLimit()===4&&squadCount()===5,'lost')
  a.o=1;team=team.slice(9);check(squadCount()===4,'casualty')

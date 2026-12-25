@@ -31,7 +31,7 @@ const waveMode=()=>session=='Survival'||session=='Endless'
 function worldStart(){
  combatUntil=-1;makeGrid();scene=session=='Story'?enemy:custom.land
  loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=session==='Story'&&level===0?32/mod():12;baseKind.value='Castle'
- state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:85,next:35,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
+ state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:100,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
  // Unassigned campaign sites wear the defending realm's colors from turn one.
  if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}
  for(let a of nodes){a.extra=[];a.heat=0}
@@ -56,20 +56,17 @@ function worldStart(){
  nameSettlements();visited=nodes.map(a=>a.o===1);chapterQuest();sight()
 }
 function alertGame(text){state.alert=text;state.until=time+4}
-const productionRate=i=>i===0?.85*.88:.85
-const mageIncome=a=>operational(a)?Number(!!a.tower)+Number(a.extra.includes(5)):0
-function yieldAt(a,i){return productionRate(i)*baseYield(a,i)+(i===1?mageIncome(a):0)}
-function baseYield(a,i){
+// Per-second settlement income. Both treasuries use the same rates.
+const mageIncome=a=>operational(a)?2*Number(!!a.tower)+Number(a.extra.includes(5)):0
+function yieldAt(a,i){
  if(!operational(a))return 0
- const coins=i===0
- const base=coins?(a.castle?1:3):.24
- const bonus=coins?(built(a,0)*1.5+built(a,2))+(a.extra.includes(3)?1:0)
-  :(built(a,3)*1.5+built(a,2)*.4)+(a.extra.includes(7)?.8:0)
- const multiplier=(coins&&a.o===1&&decree(2)?1.15:1)*(1+(a.tier-1)*.65)*(weatherResource()===i?1.35:1)
- return (base+bonus)*multiplier
+ const base=i===0?(a.castle?3:a.tower?1:2):Number(a.castle)+mageIncome(a)
+ const plots=2*built(a,i===0?0:3)+built(a,2)
+ const extra=i===0?Number(a.extra.includes(3)):(a.extra.includes(7)?.8:0)
+ const multiplier=(i===0&&a.o===1&&decree(2)?1.15:1)*(1+(a.tier-1)*.65)
+ return (base+plots+extra)*multiplier
 }
-function weatherResource(){return [1,1,0,1,0,0,0,1][scene]}
-function passiveBonus(i){return productionRate(i)*(i===0?(state.trade?.8:0):((state.trade?.16:0)+(state.branch===2?.5:0)))}
+function passiveBonus(i){return i===0?(state.trade?.8:0):((state.trade?.16:0)+(state.branch===2?.5:0))}
 function incomeRate(i){return owned().reduce((sum,a)=>sum+yieldAt(a,i),passiveBonus(i))}
 function upkeep(dt){
 
@@ -94,15 +91,9 @@ function upkeep(dt){
   stock[i]+=dt*passiveBonus(i)
   if(session!=='Sandbox')stock[i]=clamp(stock[i],0,cap)
  }
- if(waveMode())state.foe+=dt*productionRate(0)*16*mod()
+ if(waveMode())state.foe+=dt*12*mod()
  else rivalIncome(dt)
  resolveOrder()
- if(time>=state.next){
- state.next+=40
- const i=weatherResource()
- stock[i]+=24
- // Keep the existing resource payment without a timed combat event.
- }
  if(waveMode()&&time>=state.nextWave){
  state.nextWave=time+22;state.wave++
  const origin=nodes[1]

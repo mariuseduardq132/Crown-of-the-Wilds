@@ -35,7 +35,7 @@ with sync_playwright() as pw:
  const d=JSON.parse(JSON.stringify(capture()));d.version=6;d.stock=[105,1,2,34,4,5];restore(d)
  check(stock.join()==='105,34'&&team.length===9,'old save')
  const tower=nodes.find(a=>a.tower);tower.o=1;tower.ruin=false;tower.rebuilding=false
- const m=incomeRate(1);tower.tower=false;check(Math.abs(m-incomeRate(1)-1)<1e-6,'tower');tower.tower=true
+ const m=incomeRate(1);tower.tower=false;check(Math.abs(m-incomeRate(1)-2)<1e-6,'tower');tower.tower=true
  const prev=stock[1];tick(.05);check(Math.abs(stock[1]-prev-m*.05)<.00001,'production')
  check(pay([40,8]),'cost');charge([40,8]);check(stock[1]<27,'charge')
  restore(JSON.parse(JSON.stringify(capture())));check(stock.length===2,'restore')

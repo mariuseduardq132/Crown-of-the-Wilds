@@ -43,7 +43,7 @@ function defendPost(u,dt){
 
 // Keep firing while stepping behind a nearby melee screen. Never kite alone.
 function fight(u,t,dt){
- if(u.cd<=0)strike(u,t)
+ readyStrike(u,t)
  if(u.range<28||t.hp==null||t.hp<=0)return
  const d=dist(u,t)
  if(!d||d>=u.range*.73)return

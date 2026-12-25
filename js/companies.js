@@ -3,7 +3,7 @@ function raiseCompany(a,nation,role,realm=true,budget=state,key='foe'){
  const owner=session==='Custom Battle'?nation:null
  if(a.o!==2||squadCount(2,owner)>=squadLimit(2,owner))return []
  const n=realm?realmCaps[role]:squadCaps[role]
- const price=priceAt(role,realm,a)*n
+ const price=priceAt(role,realm,a)
  if(!n||availableSpace(2)<n||!(budget[key]>=price))return []
  const group=Array.from({length:n},()=>realm?enlist(a,nation,role):spawn(a,role))
  organise(group)
@@ -58,7 +58,7 @@ function developRealm(nation=null,budget=state,key='foe'){
  else return
  const [coins,mana=0]=plotCosts[id]
  // Keep the first levy affordable before investing in industry.
- if(!(budget[key]>=coins+(id!==5&&squadCount(2,nation)===0?81:0))||(budget.foeMana??25)<mana)return
+ if(!(budget[key]>=coins+(id!==5&&squadCount(2,nation)===0?priceAt(0,true,site):0))||(budget.foeMana??25)<mana)return
  budget[key]-=coins;budget.foeMana=(budget.foeMana??25)-mana
  placeBuilding(site,id,emptySlot(site))
 }

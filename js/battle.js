@@ -1,5 +1,5 @@
 const roster=['Slime','Goblin','Magic Wolf','Orc','Lizardfolk','Mage','Dragon']
-const prices=[7,9,13,19,17,25,48].map(g=>[g,0])
+const prices=[100,100,180,180,120,200,300]
 const gates=[0,0,1,2,3,4,5]
 const powers=['Regenerate','Plunder','Frost bite','Siege rage','Venom','Chain lightning','Flame nova']
 let stock,selected,team,fx,view,chosen,learn,mode,dirty,stampUI,flash
@@ -30,6 +30,13 @@ function order(u,b){
  if(!u.path.length)u.path=[b]
  u.reinforce=b.o==u.o;u.dest=b;u.home=null;u.face=b.x>u.x?1:-1;run=true
 }
+function readyStrike(u,t){
+ u.aimTime=time
+ const d=dist(u,t)||1
+ u.aimX=(t.x-u.x)/d;u.aimY=(t.y-u.y)/d
+ if(u.cd<=.2&&Math.abs(u.aimX)>.1)u.face=Math.sign(u.aimX)
+ if(u.cd<=0)strike(u,t)
+}
 function strike(u,t){
  if(u.o===t.o)return
  u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));u.face=t.x>u.x?1:-1
@@ -38,7 +45,7 @@ function strike(u,t){
  if(!t.ruin)experience(u,t.hp==null?1:damage>=t.hp?5:2)
  const angle=Math.atan2(u.y-t.y,u.x-t.x)
  const radius=t.castle==null?0:t.castle?19:t.tower?9:13
- ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22)
+ ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22,classOf(u)===1)
  if(t.hp!=null){if(team.length<65&&quality.value=="High")pulse(t,"−"+Math.round(damage),"#ffda89");t.hp-=damage;t.hit=.15}
  else{
  const guard=defenders(t)[0]
@@ -91,7 +98,7 @@ function tick(dt){
  if(t){fight(u,t,dt);continue}
  soldierStep(u,dt)
  }
- separate()
+ separate(dt)
  for(let u of team)if(u.o==1&&u.hp<=0){state.loss++;state.morale=Math.max(15,state.morale-.6)}
  for(const u of team)if(u.o===2&&u.hp<=0)state.enemyMorale=Math.max(15,(state.enemyMorale??80)-.6)
  team=team.filter(u=>u.hp>0)

@@ -14,8 +14,8 @@ function ambience(){
 }
 effects.addEventListener('change',ambience)
 const pool=Array.from({length:110},()=>({ttl:0}))
-function ray(x,y,tx,ty,k,ranged=true){let f=pool.find(v=>v.ttl<=0);if(!f)return
- Object.assign(f,{x,y,tx,ty,k,ttl:.35,ranged});fx.push(f)}
+function ray(x,y,tx,ty,k,ranged=true,arrow=false){let f=pool.find(v=>v.ttl<=0);if(!f)return
+ Object.assign(f,{x,y,tx,ty,k,ttl:.35,ranged,arrow});fx.push(f)}
 function weather(){
  if(quality.value=='Low')return
  c.save()
