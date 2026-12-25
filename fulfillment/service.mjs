@@ -1,6 +1,18 @@
 import {createHmac,timingSafeEqual,randomBytes,sign,generateKeyPairSync} from 'node:crypto'
 import {Buffer} from 'node:buffer'
 const reply=status=>new Response(null,{status})
+// The link uses tax-exclusive pricing. Adaptive Pricing reports the buyer's
+// local amount separately in presentment_details, not in this EUR subtotal.
+function matchesPrice(s,env){
+ const base=Number(env.AMOUNT)
+ if(s.currency!==env.CURRENCY||!Number.isSafeInteger(base)||s.amount_subtotal!==base)return false
+ const details=s.total_details
+ if((details?.amount_discount??0)!==0||(details?.amount_shipping??0)!==0)return false
+ const tax=details?.amount_tax??0
+ if(!Number.isSafeInteger(tax)||tax<0||!Number.isSafeInteger(s.amount_total))return false
+ if(tax>0&&(!s.automatic_tax?.enabled||s.automatic_tax.status!=='complete'))return false
+ return s.amount_total===base+tax
+}
 export async function processPayment(req,env,send){
  if(req.method!=='POST'||new URL(req.url).pathname!=='/stripe')return reply(404)
  if(!env.STRIPE_SECRET?.startsWith('whsec_')||!/^plink_[a-zA-Z0-9]+$/.test(env.LINK_ID)||
@@ -15,7 +27,7 @@ export async function processPayment(req,env,send){
  if(event.livemode!==true||!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type))return reply(204)
  const s=event.data.object
  if(s.payment_link!==env.LINK_ID||s.payment_status!=='paid')return reply(204)
- if(s.mode!=='payment'||s.currency!==env.CURRENCY||s.amount_total!==Number(env.AMOUNT)||
+ if(s.mode!=='payment'||!matchesPrice(s,env)||
     !sessionId.test(s.id))return reply(422)
  await send(s.id)
  return reply(204)

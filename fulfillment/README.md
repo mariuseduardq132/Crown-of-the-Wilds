@@ -1,2 +1,4 @@
 # The Far Shores
 Use the Stripe Payment Link redirect /success?session_id={CHECKOUT_SESSION_ID} on this Worker. Treat that link like a password. Only a signed live paid webhook for LINK_ID, AMOUNT and CURRENCY grants a license. Monitor 422 responses (unexpected totals, taxes or currencies) and reconcile manually. Replay verified events for missed purchases. No email delivery. Keep the ORDERS namespace intact across deployments. Its issuer-v1 record holds the signing key. Pin the public JWK from /public-key in the game before enabling redirects. Legacy codes remain valid. No automatic revocation on refunds.
+
+The configured AMOUNT is the tax-exclusive subtotal in minor units. Only completed Stripe automatic tax may increase the total. Display currency is independent. Run node service.test.mjs before deploying.
