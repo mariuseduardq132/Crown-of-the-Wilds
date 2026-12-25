@@ -14,6 +14,7 @@ with sync_playwright() as pw:
   t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
   t.goto('http://127.0.0.1:%s/'%s.server_port)
   t.click('#start');t.locator('.flag').first.click()
+  if t.is_visible('#awakening'):t.click('#awakening .omit')
   client=t.context.new_cdp_session(t)
   def pinch(selector,start,end):
    r=t.locator(selector).bounding_box()

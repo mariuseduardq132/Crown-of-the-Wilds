@@ -20,6 +20,7 @@ with sync_playwright() as pw:
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  t.wait_for_function('expansion.owned()')
  t.click('#start');t.locator('.flag').first.click()
+ if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.evaluate("""()=>{
   menuMotion.value='on'
   for(let f=0;f<8;f++){
@@ -52,6 +53,7 @@ with sync_playwright() as pw:
  assert t.locator('.pin:visible').count()==2
  t.reload()
  t.click('#start');t.locator('.flag').first.click()
+ if t.is_visible('#awakening'):t.click('#awakening .omit')
  assert t.evaluate("progress[0]===1 && !atlas.getAnimations().length")
  assert not errors,errors
  print('PASS reload')

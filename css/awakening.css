@@ -1,0 +1,32 @@
+#awakening{position:absolute;inset:0;z-index:3000;display:grid;place-items:center;background:radial-gradient(ellipse,#553122,#140e12 72%);font-family:Georgia,serif;color:#391e12;touch-action:manipulation;cursor:pointer}
+#awakening[hidden]{display:none}
+.folio{width:min(92%,145vh);aspect-ratio:1.88;display:flex;position:relative;perspective:1600px;container-type:inline-size;background:#371913;outline:4px double #b98941;box-shadow:0 0 0 10px #3a1c14,0 16px 35px #000b}
+.folio .scene,.folio article,.folio .leaf:after{width:50%;box-sizing:border-box;position:relative;background:url(../assets/awakening/15.webp) center/100% 100%;box-shadow:inset 0 0 22px #49200477,0 3px #ab773e,0 5px #e4be79,0 7px #835232}
+.folio .scene{display:grid;place-items:center;overflow:hidden}
+.folio img,.folio aside{position:absolute;width:89%;height:84%;object-fit:cover;object-position:center;box-shadow:0 0 0 2px #623619,0 0 0 4px #b78946,inset 0 0 15px #110805;overflow:hidden}
+.folio aside:before,.folio aside:after{content:'';position:absolute;inset:20% -45% -20%;background:radial-gradient(ellipse,#ffedd451,transparent 58%);animation:drift 10s alternate infinite ease-in-out}
+.folio aside:after{inset:55% -20% -20%;animation-duration:6s}
+.folio .fire aside:after{background:radial-gradient(ellipse,#ff6d164f,transparent 65%);animation:flicker 1.3s infinite alternate}
+.folio i{position:absolute;bottom:-2%;width:3px;height:3px;background:#ffe899;border-radius:100%;box-shadow:0 0 6px 2px #ffae46;animation:embers 6s linear infinite}
+.folio article{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:5% 5.2%;box-shadow:inset 14px 0 23px -8px #40150099}
+.folio small{font:bold 1.25cqw Georgia;letter-spacing:.18em;color:#77421c}
+.folio h2{color:#741f18;font: bold 3.05cqw/1.05 Georgia;margin:2.2cqw 0 1.8cqw;text-shadow:0 1px #fff9}
+.folio p{font:2.03cqw/1.36 Georgia;min-height:18cqw;margin:0;text-align:left;color:#301708;white-space:pre-wrap}
+.folio p:first-letter{font:bold 3.1cqw Georgia;color:#872417}
+#awakening button{background:linear-gradient(#8b3920,#461414);color:#ffe8ac;border:3px double #dca35a;border-radius:5px;font:bold max(12px,1.52cqw) Georgia;padding:1cqw 2cqw;box-shadow:0 3px 6px #42130077}
+#awakening .advance{animation:litSeal 2s alternate infinite}
+#awakening .omit{position:absolute;right:2%;top:2%;font-size:clamp(12px,1.5vw,19px);padding:6px 16px}
+.folio .leaf{position:absolute;inset:0 0 0 50%;transform-origin:left;transform-style:preserve-3d;pointer-events:none}
+.folio .leaf article,.folio .leaf:after{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden}
+.folio .leaf article{padding:10%}
+.folio .leaf:after{content:'';transform:rotateY(180deg)}
+#awakening.still *,#awakening.still aside:before,#awakening.still aside:after{animation:none}
+@keyframes litSeal{to{box-shadow:0 0 16px #db8217}}
+@keyframes drift{from{transform:translateX(-22%)}to{transform:translateX(24%)}}
+@keyframes flicker{0%,55%{opacity:.3}26%,85%{opacity:.95}}
+@keyframes embers{to{transform:translate(24px,-38cqw);opacity:0}}
+@media(pointer:coarse){.folio{width:min(91%,calc(var(--h)*1.6))}.folio p{font-size:max(12px,2.25cqw);line-height:1.2;min-height:21cqw}.folio small{font-size:1.6cqw}}
+.forsaken .portrait{position:relative}
+.forsaken .portrait:after{content:'';position:absolute;bottom:1%;left:33%;width:34%;aspect-ratio:1;border:2px solid #aa804c;border-radius:50%;background:url(../assets/awakening/14.webp) center/cover}
+#awakening{height:auto;gap:0;justify-content:stretch;grid-template-columns:100%;grid-template-rows:100%}
+.folio aside{inset:auto;pointer-events:none;background:transparent}

@@ -1,6 +1,6 @@
 // Keep labels separate from action keys, option values and saved state.
 const romanian={
- 'Optional mission':'Misiune secundară',
+ 'The Forsaken':'Cei Uitați','Optional mission':'Misiune secundară',
  'Fullscreen':'Ecran complet','Updates':'Actualizări','Game updates':'Actualizări joc','Save source & restart':'Salvează sursa și repornește','Check for updates':'Caută actualizări','Install & restart':'Instalează și repornește','Restore backup':'Restaurează copia de siguranță','Open profile folder':'Deschide dosarul profilului',
  'Activate license':'Activează licența','Invalid Far Shores license.':'Licență The Far Shores invalidă.','Choose the original license .txt file.':'Alege fișierul .txt original al licenței.','File loaded. Press Activate license.':'Fișier încărcat. Apasă pe Activează licența.',
  'After payment, save your license from the confirmation page. Keep the link private.':'După plată, salvează licența de pe pagina de confirmare. Păstrează linkul privat.',

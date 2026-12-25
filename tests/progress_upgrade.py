@@ -43,6 +43,7 @@ with sync_playwright() as pw:
  t.tap('[data-action=a6]');t.reload()
  assert t.inner_text('#start')=='Începe jocul'
  t.tap('#start');t.locator('.flag').first.tap()
+ if t.is_visible('#awakening'):t.click('#awakening .omit')
  print(t.evaluate("""()=>{
   battle(1)
   if(time||team.some(u=>u.o===1))throw Error('mid-mission resumed')

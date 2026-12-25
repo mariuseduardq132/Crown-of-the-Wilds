@@ -1,0 +1,99 @@
+// The first number is the last completed mission. The archive follows the existing save.
+const wildChronicle=(()=>{
+ const pages=[
+ ['A Land of Peace','Un ținut pașnic','For centuries, the kingdoms of the Wilds lived in peace, protected by an ancient magic that guarded the lands against the darkness beneath.','Veacuri întregi, regatele din The Wilds au trăit în pace. O magie străveche le păzea de întunericul din adâncuri.'],
+ ['The Forgotten Evil','Răul uitat','But beneath the mountains, an ancient civilization remained imprisoned, forgotten by history... yet never truly defeated.','Dar sub munți zăcea încătușată o civilizație străveche, uitată de istorie… și totuși niciodată învinsă.'],
+ ['The Awakening','Trezirea','On the night of the Crimson Moon, the ancient seals shattered. The Forsaken had awakened.','În noaptea Lunii Stacojii, vechile peceți s-au sfărâmat. Cei Uitați se treziseră.'],
+ ['The Monster King','Regele monștrilor','Led by Varkhul, the Hollow King, the monsters emerged from the depths to reclaim a world they once ruled.','Sub porunca lui Varkhul, Regele Vidului, monștrii au ieșit din adâncuri să-și ia înapoi lumea pe care o stăpâniseră cândva.'],
+ ['The Invasion','Invazia','Village after village fell. The northern defenses collapsed, and the shadow of the Forsaken spread across the Wilds.','Satele au căzut unul câte unul. Apărarea nordului a cedat, iar umbra Celor Uitați s-a întins peste The Wilds.'],
+ ['The Last Hope','Ultima speranță','With the kingdoms divided and their armies scattered, the fate of the Wilds now rests in your hands, Commander.','Regatele sunt dezbinate și oștile risipite. Soarta ținuturilor e acum în mâinile tale, comandante.'],
+ ['The Bell Keeper','Păzitoarea clopotului','General Morga rang the abbey bell three times. Her soldiers lowered their spears. Long ago, three strokes had called her children home.','Generala Morga a tras de trei ori clopotul abației. Ostașii ei au coborât sulițele. Demult, trei bătăi îi chemau copiii acasă.'],
+ ['A Crossing','Trecerea','“The king ordered me to take the bridge,” Morga told the last fleeing child. “He said nothing about the hour.” She waited until dusk.','„Regele mi-a poruncit să iau podul”, i-a spus Morga ultimului copil care fugea. „A uitat să spună la ce oră.” A așteptat până la amurg.'],
+ ['The Keeper of Names','Păstrătorul numelor','General Seneth counted every house his army burned. A mapmaker before the exile, he remembered the names of the families beneath each foundation.','Generalul Seneth număra fiecare casă arsă de oastea lui. Cartograf înainte de exil, încă știa numele familiilor îngropate sub fiecare temelie.'],
+ ['The First City','Primul oraș','He scraped the lime from the abbey wall. Beneath the portraits of human kings stood the first people of the Wilds, building our capital. The Forsaken.','A răzuit varul de pe zidul abației. Sub portretele regilor oamenilor, primii locuitori din The Wilds ridicau capitala noastră. Cei Uitați.'],
+ ['The Stolen Kingdom','Regatul furat','The human founders stole their kingdom. They sealed its people beneath the mountains and taught their children to call the prison a shield.','Întemeietorii regatelor oamenilor le-au furat țara. I-au închis sub munți și și-au învățat copiii să numească temnița scut.'],
+ ['The Hollow King','Regele Vidului','“I will give them our thousand years below,” vowed Varkhul. Morga broke ranks. “I came home so no child would grow up in the dark.”','„Le voi da mia noastră de ani în beznă”, a jurat Varkhul. Morga a rupt rândurile. „M-am întors ca niciun copil să nu mai crească în întuneric.”'],
+ ['The Broken Crown','Coroana frântă','Varkhul fell. At the open gate, Morga rang the bell three times. From deep in the mountain, a thousand little bells answered.','Varkhul a căzut. La poarta deschisă, Morga a tras de trei ori clopotul. Din inima muntelui i-au răspuns mii de clopoței.'],
+ ['The Second Seal','A doua pecete','Seneth unfolded his oldest chart. A second prison lay beneath the sea. That night, its seal opened like an eye.','Seneth și-a desfăcut cea mai veche hartă. Sub mare se afla o a doua temniță. În noaptea aceea, pecetea ei s-a deschis ca un ochi.'],
+ ]
+ const marks=[0,3,7,11,12],starts=[0,6,8,10,12,14]
+ const root=document.createElement('section')
+ root.id='awakening';root.hidden=true
+ root.innerHTML='<div class="folio"><div class="scene"><img alt=""><aside></aside></div><article><small></small><h2></h2><p></p><button class="advance"></button></article></div><button class="omit"></button>'
+ document.body.append(root)
+ const [folio,scene,img,mist,article,count,title,body,next,skip]=['.folio','.scene','img','aside','article','small','h2','p','.advance','.omit'].map(s=>root.querySelector(s))
+ const score=new Audio('assets/awakening/score.mp3'),paper=new Audio('assets/awakening/paper.mp3')
+ score.loop=true
+ const ro=()=>gameLocale.value==='ro'
+ const word=(en,r)=>ro()?r:en
+ const key=()=> 'wilds.tale.'+faction
+ let index,end,complete,text,timer,turn,short,chapter
+ function done(){
+  clearInterval(timer);body.textContent=text
+  if(index===end-1)next.textContent=chapter===0?word('BEGIN CAMPAIGN','ÎNCEPE CAMPANIA'):word('RETURN TO MAP','ÎNAPOI LA HARTĂ')
+ }
+ function render(){
+  const p=pages[index]
+  img.src='assets/awakening/'+index+'.webp'
+  scene.classList.toggle('fire',[2,4,10,11].includes(index))
+  count.textContent=word('THE AWAKENING','TREZIREA')+'   ·   '+(index+1)+' / '+end
+  title.textContent=p[+ro()]
+  text=p[2+Number(ro())]
+  body.textContent=''
+  next.textContent=word('Continue ›','Continuă ›')
+  if(short)done()
+  else timer=setInterval(()=>{body.textContent=text.slice(0,body.textContent.length+1);if(body.textContent===text)done()},27)
+ }
+ function close(){
+  if(root.hidden)return
+  clearInterval(timer);turn?.cancel();turn=null;folio.querySelector('.leaf')?.remove()
+  root.hidden=true;score.pause();score.currentTime=0
+  for(const el of [world,game,campaigns,home])el.inert=false
+  try{campaignStore.setItem(key(),Math.max(chapter,Number(campaignStore.getItem(key())??-1)))}catch{}
+  complete();resumeMusic()
+ }
+ function advance(){
+  if(turn)return
+  if(body.textContent!==text){done();return}
+  if(++index>=end){close();return}
+  paper.volume=effects.value/100;paper.currentTime=0;paper.play().catch(()=>{})
+  if(short){render();return}
+  const leaf=document.createElement('div')
+  leaf.className='leaf';leaf.append(article.cloneNode(true))
+  folio.append(leaf)
+  turn=leaf.animate([{transform:'rotateY(0)',filter:'brightness(1)'},{transform:'rotateY(-87deg) skewY(-4deg)',filter:'brightness(.67)',offset:.48},{transform:'rotateY(-180deg)',filter:'brightness(1)'}],{duration:680,easing:'ease-in-out'})
+  render()
+  turn.onfinish=()=>{leaf.remove();turn=null}
+ }
+ function open(n,after,replay=false){
+  if(faction>=4||session!=='Story'||!marks.includes(n))return after()
+  let seen=-1
+  try{seen=Number(campaignStore.getItem(key())??-1)}catch{}
+  if(!replay&&seen>=n)return after()
+  chapter=n;complete=after
+  const i=marks.indexOf(n)
+  index=replay?0:starts[i];end=starts[i+1]
+  short=menuMotion.value==='off'||(menuMotion.value==='system'&&matchMedia('(prefers-reduced-motion: reduce)').matches)
+  root.classList.toggle('still',short)
+  root.hidden=false
+  for(const el of [world,game,campaigns,home])el.inert=true
+  mist.replaceChildren()
+  if(!short)for(let j=0;j<14;j++){
+   const spark=document.createElement('i')
+   spark.style.cssText='left:'+j*7+'%;animation-delay:-'+j*.43+'s'
+   mist.append(spark)
+  }
+  skip.textContent=word('Skip','Sari peste')
+  player.pause();score.volume=volume.value/100;score.play().catch(()=>{})
+  render();next.focus()
+ }
+ root.onclick=e=>e.target===skip?close():advance()
+ document.addEventListener('keydown',e=>{
+  if(root.hidden)return
+  e.stopImmediatePropagation()
+  if(e.key==='Escape'){e.preventDefault();close()}
+  else if(['Enter',' ','ArrowRight'].includes(e.key)){e.preventDefault();if(!e.repeat)(document.activeElement===skip?close():advance())}
+ },true)
+ document.addEventListener('visibilitychange',()=>{if(!root.hidden)document.hidden?score.pause():score.play().catch(()=>{})})
+ return {open,replay:()=>open(marks.filter(n=>n<=progress[faction]).at(-1),()=>{},true)}
+})()

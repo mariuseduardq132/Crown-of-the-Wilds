@@ -1,4 +1,4 @@
-const factions=['Kingdom of Down','Frostveil Elves','Desert Scorpions','Violet Legion'],
+const factions=['Kingdom of Down','Frostveil Elves','Desert Scorpions','The Forsaken'],
 tones=['#69f38a','#71dbff','#ffad38','#db8aff'],shades=['#155536','#155987','#974111','#602785'],
 units=[['Swordsman','Longbow','Knight'],['Ice Lancer','Elf Archer','Frost Guard'],['Dune Blade','Sand Sniper','Scorpion'],['Goblin Rogue','Warlock','Orc Chief']],
 sites=[[[18,22],[35,33]],[[84,20],[65,33]],[[18,73],[36,64]],[[82,72],[65,63]]],
@@ -131,7 +131,8 @@ function selectRealm(){
  let b=document.createElement('button');b.className='flag'
  b.style.cssText='--tone:'+tones[i]+';--shade:'+shades[i]+';--offset:'+(i%4)*100/3+'%'
  b.innerHTML='<div class=portrait></div><span>0'+(i+1)+' · '+['HUMANS','ICE ELVES','SCORPIONS','MONSTERS','DWARVES','SIRENS','EAGLES','OWLS'][i]+'</span><b>'+f+'</b><p>'+['Northwest','Northeast','Southwest','Southeast'][i%4]+'　◆　'+progress[i]+' / 24 levels</p>'
- b.onclick=()=>{faction=i;showWorld()};flags.append(b)
+ if(i===3)b.classList.add('forsaken')
+ b.onclick=()=>{faction=i;wildChronicle.open(0,showWorld)};flags.append(b)
  })
 }
 function missionLabel(j){
@@ -512,6 +513,7 @@ function showWorld(){
  shopLink.id='openGuildBtn';shopLink.textContent='Unlock recruits · '+balance(faction)+' ★';shopLink.onclick=openGuild;chapters.append(shopLink)
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
  button(chapters,'Journal',campaignJournal).id='journalBtn'
+ if(faction<4)button(chapters,gameLocale.value==='ro'?'Poveste':'Story',wildChronicle.replay).id='storyBtn'
  // Each location exposes its next mission. Earlier victories remain playable in the journal.
  const nums=Array.from({length:12},(_,i)=>unlocked&&done>=12+i?13+i:1+i)
  const pins=campaignPins(faction,ch),locate=j=>pins[(j-1)%12]
@@ -525,7 +527,9 @@ function showWorld(){
  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+shades[faction]
  const label=j+' · '+missionLabel(j)
  const neighbours=landmark(j-1,faction).realms
- b.title=neighbours.length===2?label+' · '+neighbours.map(i=>factions[i]).join(' / '):label
+ const front=faction<4&&j<=12&&neighbours.length===2&&!neighbours.includes(faction)
+ const participants=front?[faction,...neighbours]:neighbours
+ b.title=neighbours.length===2?label+' · '+participants.map(i=>factions[i]).join(' / '):label
  b.setAttribute('aria-label',b.title+' · '+best+' of 3 stars')
  b.innerHTML='<em aria-hidden="true">'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em>'+campaignPennant(j,active,b.disabled,j<=done?[]:neighbours)+'<span>'+label+'</span>'
  b.onclick=()=>battle(j-1);atlas.append(b)
@@ -576,6 +580,9 @@ function battle(j,side=-1){
  score.style.color=tones[faction]
  screenOf(game);init()
  if(session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9)game.querySelector('strong').textContent=(level+1)+' · '+frontierOrders[(faction-2)*8+level-2][0]
+ if(session==='Story'&&faction<4&&level<12&&side<0&&localRivals(level,faction).length===2){
+  game.querySelector('strong').title=[faction,...localRivals(level,faction)].map(i=>factions[i]).join(' / ')
+ }else game.querySelector('strong').removeAttribute('title')
  if(side>=0)game.querySelector('strong').textContent=sideNames[side]+' · '+tr('Optional mission')
 }
 function finish(won){queueMicrotask(ambience);
@@ -605,7 +612,13 @@ function exitBattle(toMap){
 }
 back.onclick=()=>exitBattle(true)
 leaveBattle.onclick=()=>exitBattle(false)
-go.onclick=()=>end&&session!='Story'?(screenOf(home),showBook('Battle')):end?(victory?showWorld():init()):pause.click()
+go.onclick=()=>{
+ if(!end)return pause.click()
+ if(session!=='Story'){screenOf(home);return showBook('Battle')}
+ if(!victory)return init()
+ if(sideMission<0&&progress[faction]===level+1)return wildChronicle.open(level+1,showWorld)
+ showWorld()
+}
 const sheet=new Image()
 sheet.onload=()=>{dirty=true;if(!game.hidden)ui()}
 sheet.src='assets/models/units/species.webp'

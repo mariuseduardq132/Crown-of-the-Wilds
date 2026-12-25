@@ -54,8 +54,10 @@ function worldStart(){
  if(waveMode()){for(let a of nodes)if(a.o==2){a.o=0;a.n=6}}
  if(session=='Story'&&level%2==1){
  const fort=nodes.find(a=>a.castle&&a.o==2)
- const boss=spawn(fort,[0,2,8,3,9,10,11,12][enemy])
- Object.assign(boss,{boss:true,title:wardens[enemy],max:32+level*4,hp:32+level*4,atk:3+level*.38,speed:14,ability:7})
+ const royal=faction<4&&level===11&&(typeof sideMission==='undefined'||sideMission<0)
+ const boss=spawn(fort,royal?3:[0,2,8,3,9,10,11,12][enemy])
+ if(royal){boss.banner=3;fort.realm=3;boss.nation=3}
+ Object.assign(boss,{boss:true,title:royal?'Varkhul':enemy===3&&level<12?(level<6?'Morga':'Seneth'):wardens[enemy],max:32+level*4,hp:32+level*4,atk:3+level*.38,speed:14,ability:7})
  }
  nameSettlements();visited=nodes.map(a=>a.o===1);chapterQuest();sight()
 }

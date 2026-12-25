@@ -7,7 +7,7 @@ function playMusic(){
 function choose(i){song=i%urls.length;player.src=urls[song];playMusic()}
 player.onended=()=>choose(song+1)
 player.src=urls[0]
-function resumeMusic(){if(player.paused&&!document.hidden)playMusic()}
+function resumeMusic(){if(player.paused&&!document.hidden&&!document.querySelector('#awakening:not([hidden])'))playMusic()}
 document.addEventListener('click',resumeMusic)
 document.addEventListener('keydown',resumeMusic)
 document.addEventListener('visibilitychange',resumeMusic)

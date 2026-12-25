@@ -14,7 +14,7 @@ document.querySelector('[data-action="a19"]').onclick = () => { selectRealm() }
 
 options.addEventListener('beforetoggle',()=>{
  back.hidden=session!=='Story'
- if(!game.hidden)missionName.textContent=game.querySelector('strong').textContent+' · '+(session==='Story'?starGuide():session)
+ if(!game.hidden)missionName.textContent=[game.querySelector('strong').textContent,game.querySelector('strong').title].filter(Boolean).join(' · ')+' · '+(session==='Story'?starGuide():session)
 })
 for(const id of ['reset'])document.getElementById(id).addEventListener('click',()=>options.close(),true)
 

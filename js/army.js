@@ -49,6 +49,10 @@ function priceAt(i,realm=false,a=nodes[sel]){
 }
 function spawn(a,i,hp=0){
  const s=stats(i,a.o),id=++serial
+ if(a.o>1&&typeof faction!=='undefined'&&typeof session!=="undefined"&&session==="Story"&&faction<4&&level<12&&a.realm===3){
+  const power=1+.025*Math.floor(level/3)
+  s.hp=Math.round(s.hp*power);s.atk*=power
+ }
  const u={...s,id,initialSize:1,squad:++company,phase:id*2.399963,company:0,inside:-1,guard:!!hp,max:hp||s.hp,hp:hp||s.hp,i,o:a.o,home:a,x:a.x,y:a.y,cd:(id%13)*.036,path:[],slow:0,hit:0,face:a.x<320?1:-1}
  team.push(u);return u
 }

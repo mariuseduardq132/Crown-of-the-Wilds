@@ -14,6 +14,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  t.click('#start');t.locator('.flag').first.click()
+ if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.wait_for_function('atlasLayer?.surface.dataset.ready==="true"',timeout=120000)
  t.evaluate("""()=>{
   menuMotion.value='on'
@@ -51,6 +52,7 @@ with sync_playwright() as pw:
  }"""),flush=True)
  t.locator('#atlas').screenshot(path='/tmp/completed338.png')
  t.reload();t.click('#start');t.locator('.flag').first.click()
+ if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.wait_for_function('atlasLayer?.count===12',timeout=120000)
  assert not t.locator('.provinceReveal').count()
  assert not errors,errors

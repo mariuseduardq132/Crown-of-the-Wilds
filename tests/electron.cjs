@@ -26,7 +26,7 @@ const assert=require('node:assert')
  await w.keyboard.press('F11')
  await w.click('#options button:has-text("Done")')
  await w.click('#training');await w.waitForSelector('#lesson');await w.click('.lessonTop button[aria-label="Exit tutorial"]');await w.waitForSelector('#start')
- await w.click('#start');await w.locator('.flag').first().click();await w.click('.active')
+ await w.click('#start');await w.locator('.flag').first().click();if(await w.isVisible('#awakening'))await w.click('#awakening .omit');await w.click('.active')
  await w.waitForFunction(()=>ground&&keeps.naturalWidth&&crags.naturalWidth)
  assert(await w.evaluate(()=>{
   const pixels=ground.getContext('2d').getImageData(0,0,1920,996).data

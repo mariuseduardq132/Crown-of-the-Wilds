@@ -78,7 +78,7 @@ function ui(){
  if(waveMode())objective.textContent='Wave '+state.wave+' · Next raid in '+Math.ceil(state.nextWave-time)+'s'
  if(session==='Tutorial')coach()
  if(session=='Sandbox')objective.textContent='Sandbox · Training grounds'
- if(team.some(v=>v.boss))objective.textContent+=' · '+wardens[enemy]+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP'
+ if(team.some(v=>v.boss))objective.textContent+=' · '+team.find(v=>v.boss).title+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP'
 }
 for(let b of tabs.querySelectorAll('button'))b.onclick=()=>{
  if(b==musterBtn){closeMarket();muster();return}

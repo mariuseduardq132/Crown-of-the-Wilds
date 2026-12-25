@@ -20,20 +20,21 @@ with sync_playwright() as pw:
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  t.wait_for_function('expansion.owned()')
  t.click('#start');t.locator('.flag').first.click()
+ if t.is_visible('#awakening'):t.click('#awakening .omit')
  for f in [4,0,1,2,3,5,6,7]:
   t.evaluate("f=>{faction=f;progress[f]=11;showWorld()}",f)
-  assert t.locator('#chapters button').count()==3
+  assert t.locator('#chapters button').count()==(4 if f<4 else 3)
   t.click('.pin.active')
   assert t.evaluate("level===11")
-  t.evaluate("finish(true);go.click()")
+  t.evaluate("finish(true);go.click();document.querySelector('#awakening:not([hidden]) .omit')?.click()")
   assert t.evaluate("progress[faction]===12 && !atlas.querySelector('.campaignTrails .locked')")
   t.click('.pin.active')
   assert t.evaluate("level===12")
-  t.evaluate("finish(true);go.click()")
+  t.evaluate("finish(true);go.click();document.querySelector('#awakening:not([hidden]) .omit')?.click()")
   t.click('#journalBtn')
   t.locator('.record').first.click()
   assert t.evaluate("level===0 && !game.hidden")
-  t.evaluate("finish(true);go.click()")
+  t.evaluate("finish(true);go.click();document.querySelector('#awakening:not([hidden]) .omit')?.click()")
   assert t.evaluate("progress[faction]===13")
   for chapter in range(2):
    wild=f<4
