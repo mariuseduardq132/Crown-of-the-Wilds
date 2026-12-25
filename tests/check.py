@@ -25,10 +25,7 @@ with sync_playwright() as p:
    touch('#choices button')
    t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
    touch('#shop button')
-   touch('[data-action=a9]');touch('#manageBtn')
-   for page in ['Orders','City','Research','Forge','Army']:
-    touch('#pages button:has-text("'+page+'")')
-   touch('#book form button')
+   assert not t.locator("#manageBtn").count()
    touch('[data-action=a9]');touch('#back');touch('#start');touch('.flag');touch('.active')
    t.wait_for_timeout(450)
    t.screenshot(path='/tmp/alpha5'+str(mobile)+'.png')

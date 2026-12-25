@@ -15,7 +15,7 @@ function showBook(tab='City'){
  if(!book.open)book.showModal()
  pages.replaceChildren();choices.replaceChildren();notes.textContent=logline.textContent=''
  const active=!game.hidden
- const tabsHere=active?['City','Research','Forge','Army','Orders','Field Guide']:['Battle','Saves']
+ const tabsHere=active?['City','Army','Orders']:['Battle','Saves']
  for(let v of tabsHere)button(pages,v,()=>showBook(v)).classList.toggle('active',v==tab)
  heading.textContent=tab=='Battle'?'War Table':tab
  choices.style.display=tab=='Battle'?'block':'flex'
@@ -45,7 +45,6 @@ function showBook(tab='City'){
  }
  if(tab=='Saves'){saveTab(active);return}
  const a=nodes[sel],u=selected
- if(tab==='Field Guide'){fieldGuide();return}
  if(tab=='Orders'){
  const story=session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9?frontierOrders[(faction-2)*8+level-2]:missions[state.variant]||stories[level]
  notes.textContent='Capture every settlement. '+(session==='Story'?contract().text+' · '+(state.orderWon?'Fulfilled':contract().atVictory?'Checked at victory':'+10 morale and +4 XP')+' · '+starGuide():'')+' · '+seasonEffects[seasonIndex()]
@@ -57,16 +56,6 @@ function showBook(tab='City'){
  act('Improve settlement',[tierCost(a)],()=>improveSite(a),a.tier<3)
  const details=['20% cheaper recruits','magic damage','physical damage','coin production','+300 capacity','fires on enemies, +1 mana/s','faster garrison healing','+0.8 mana/s before bonuses','instant travel between portals']
  sitesList.forEach((v,i)=>act(v+' · '+details[i],[150,i==7||i==8?8:0],()=>(a.rebuilt=time+2,a.extra.push(i),cue(2)),!a.extra.includes(i)))
- }
- if(tab=='Research'){
- notes.textContent=(houseTech[blood()]||styles[faction])+' · '+state.tech+'/5 · Each step adds 4.5% damage. Level 3 grants a wider scouting radius. Research requires an academy after level 2.'
- act('Research '+(houseTech[blood()]||styles[faction]),[35+20*state.tech,12],()=>state.tech++,state.tech<5&&(state.tech<2||has(1)))
- }
- if(tab=='Research'){doctrine(act);doctrineTree(act)}
- 
- if(tab=='Forge'){
- notes.textContent='Craft and upgrade a realm set. Each level improves physical damage, armor, critical chance or magic damage. Complete all four for +12% damage. A forge is required.'
- ;['Blade','Armor','Ring','Relic'].forEach((v,i)=>{const k=state.gear[i];act(v+' · '+(rarities[k-1]||'Uncrafted'),[26+15*k,3+k],()=>state.gear[i]++,k<7&&has(2))})
  }
  if(tab=='Army'){
  notes.textContent=policies[faction]+' · '+seasonEffects[seasonIndex()]+' · Morale '+Math.floor(state.morale)+'%. Morale recovers over time. '+(u?(u.title||roster[u.i])+' · '+elements[u.i]+' · '+className(u)+' · Lv '+(1+(u.veterancy||0))+' · XP '+(u.drill||0)+' · '+counters[classOf(u)]:'Select a squad on the field.')

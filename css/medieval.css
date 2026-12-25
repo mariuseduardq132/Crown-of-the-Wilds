@@ -151,7 +151,6 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 
 #home nav #training{color:#ffebac;background:linear-gradient(#386356,#17352c);border-color:#e0bb6c}
 .training :is(#radarToggle,#clearUnit,#musterBtn,#magic,#objective,#hint){display:none!important}
-body:has(#game.training) #manageBtn{display:none}
 #lesson{position:absolute;z-index:5;right:1.6%;top:10%;width:30%;padding:1cqw 1.2cqw;background:linear-gradient(135deg,#402918f7,#19130ff7);border:3px double #cda059;box-shadow:0 4px 16px #12090088;border-radius:.8cqw;text-align:left}
 .lessonTop{display:flex;align-items:center;justify-content:space-between;font:bold .96cqw system-ui;letter-spacing:.09em;color:#e3ba74}
 #game #lesson button{font:bold 1.1cqw Georgia;padding:.35cqw .8cqw}

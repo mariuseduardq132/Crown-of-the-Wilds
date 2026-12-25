@@ -28,7 +28,7 @@ with sync_playwright() as pw:
  t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Goblin")')
  assert t.evaluate('team.length===16')
- t.click('[data-action=a9]');t.click('#manageBtn');t.click('#book form button')
+ assert not t.locator("#manageBtn").count()
  t.add_script_tag(path='tests/base-fixture.js')
  print(t.evaluate(Path('tests/siege.js').read_text()))
  assert not errors,errors

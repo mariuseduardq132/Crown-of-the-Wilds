@@ -11,7 +11,7 @@ const romanian={
  'Capture every settlement.':'Cucerește fiecare așezare.','Wait for reconstruction to finish.':'Așteaptă finalizarea reconstrucției.','Select an allied settlement first.':'Selectează întâi o așezare aliată.','Coins':'Monede','coins/s':'monede/s','squad':'trupă','Unlock':'Deblochează',
 
  'Start Game':'Începe jocul','Tutorial':'Tutorial','⚙　Settings':'⚙　Setări','Settings':'Setări','Saved games':'Salvări',
- 'Manage':'Administrare','Restart':'Reîncepe','Back to Map':'Înapoi la hartă','Back to Main Menu':'Meniul principal',
+ 'Restart':'Reîncepe','Back to Map':'Înapoi la hartă','Back to Main Menu':'Meniul principal',
  'Music volume':'Volum muzică','Sound effects':'Efecte sonore','Graphics quality':'Calitate grafică','High':'Ridicată','Medium':'Medie','Low':'Scăzută',
  'Menu animations':'Animații în meniu','System':'Sistem','On':'Pornite','Off':'Oprite','Frame limit':'Limită FPS','Unlimited':'Fără limită',
  'Difficulty':'Dificultate','Easy':'Ușor','Hard':'Greu','Nightmare':'Coșmar','Hide distant enemy troops':'Ascunde inamicii îndepărtați','Show FPS':'Afișează FPS','Done':'Gata',
@@ -44,7 +44,7 @@ const romanian={
  'March and siege':'Marș și asediu','Your soldiers follow the road and attack automatically. Watch the wall bar beneath Frostford. Use the speed button to march faster.':'Soldații urmează drumul și atacă automat. Urmărește bara zidurilor de sub Frostford. Poți mări viteza din buton.',
  'Secure the ruins':'Apără ruinele','The walls have fallen. Keep your squad nearby until the village changes hands.':'Zidurile au căzut. Ține trupa aproape până când satul devine al tău.',
  'Hold the village':'Apără satul','Your soldiers entered the ruins. Keep them inside to rebuild the walls. Garrisoned troops regain health once repairs finish.':'Soldații au intrat în ruine. Lasă-i înăuntru să refacă zidurile. După reparații, își recapătă viața.',
- 'Ready for battle':'Gata de luptă','Your squad secured Frostford. In a campaign, capture every site. Beat the clock and protect every village for extra stars. Open Esc → Manage → Field Guide for class counters.':'Ai cucerit Frostford. În campanie, ocupă toate așezările. Respectă timpul și apără satele pentru stele suplimentare. Vezi Esc → Administrare → Ghid.'
+ 'Ready for battle':'Gata de luptă','Your squad secured Frostford. In a campaign, capture every site. Beat the clock and protect every village for extra stars.':'Ai cucerit Frostford. În campanie, ocupă toate așezările. Respectă timpul și apără satele pentru stele suplimentare.'
 }
 const gameLocale=document.getElementById('gameLanguage')
 try{gameLocale.value=localStorage.getItem('wilds.lang')==='ro'?'ro':'en'}catch{}

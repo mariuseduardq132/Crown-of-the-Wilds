@@ -16,15 +16,9 @@ with sync_playwright() as pw:
  t.click('#start');t.locator('.flag').first.click()
  t.click('.pin.active')
  t.wait_for_function('()=>ground&&worksite.naturalWidth&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
- t.keyboard.press('Escape');t.click('#manageBtn')
- assert not t.locator('#pages button:has-text("Envoys")').count()
- t.click('#pages button:has-text("Field Guide")')
- assert t.locator('.fieldGuide canvas').count()==8
- t.locator('#book').screenshot(path='/tmp/guide23.png')
- t.click('#pages button:has-text("Research")')
- t.click('#choices button:has-text("Oak guard")')
- assert t.evaluate("state.training[0]===1")
- t.keyboard.press('Escape')
+ t.keyboard.press("Escape")
+ assert t.is_visible("#battleMenu") and not t.locator("#manageBtn").count()
+ t.keyboard.press("Escape")
  print(t.evaluate("""()=>{
  const check=(v,k)=>{if(!v)throw Error(k)}
  for(let n=0;n<8;n++){

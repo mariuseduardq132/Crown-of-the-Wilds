@@ -33,6 +33,10 @@ with sync_playwright() as pw:
   t.wait_for_function("view.z>1.5",timeout=5000)
   pinch('#map',90,25)
   t.wait_for_function("view.z===1 && visualViewport.scale===1",timeout=5000)
+  t.keyboard.press("Escape")
+  assert t.locator("#battleMenu button").count()==3 and t.is_visible("#battleMenu")
+  t.keyboard.press("Escape")
+  assert not t.locator("#cityBook,#manageBtn").count()
   print('PASS',width,height,flush=True)
   t.close()
  assert not errors,errors
