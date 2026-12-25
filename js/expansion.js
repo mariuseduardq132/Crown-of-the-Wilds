@@ -4,15 +4,19 @@ const expansion=(()=>{
  const dialog=document.querySelector('#expansionDialog')
  const status=dialog.querySelector('output')
  const field=dialog.querySelector('textarea')
+ const issuer={"kty": "EC", "crv": "P-256", "x": "zo-vsrJySkvRBIFIHVZy0Q4ye2GmhVQFQpp6OSiSllo", "y": "X-6aSckwGBqmluMx8CFEHgbZ26gDLRWXcFK0IMXGca4"}
  const {publicKey,checkout}=expansionConfig
  let active=false
  async function valid(receipt){
   if(!publicKey||!/^C2\.[a-f0-9]{32}\.[A-Za-z0-9+/]{86}==$/.test(receipt))return false
   const [product,id,encoded]=receipt.split('.')
   const algorithm={name:'ECDSA',namedCurve:'P-256'}
-  const verifier=await crypto.subtle.importKey('jwk',publicKey,algorithm,false,['verify'])
-  return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},verifier,
-   Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),new TextEncoder().encode(product+'.'+id))
+  for(const candidate of [issuer,publicKey]){
+   const verifier=await crypto.subtle.importKey('jwk',candidate,algorithm,false,['verify'])
+   if(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},verifier,
+   Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),new TextEncoder().encode(product+'.'+id)))return true
+  }
+  return false
  }
  function unlock(){
   active=true
@@ -32,7 +36,7 @@ const expansion=(()=>{
   address.value=checkout
   address.parentElement.hidden=false
   address.onclick=()=>address.select()
-  dialog.querySelector('small').textContent='Your license will be emailed manually after payment confirmation. Use an email you can access.'
+  dialog.querySelector('small').textContent='After payment, save your license from the confirmation page. Keep the link private.'
  }
  dialog.querySelector('form').onsubmit=async e=>{
   e.preventDefault()

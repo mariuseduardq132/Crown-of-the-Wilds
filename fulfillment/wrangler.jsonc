@@ -1,6 +1,7 @@
 {
  "name":"crown-of-the-wilds",
  "main":"worker.mjs",
+ "vars":{"LINK_ID":"plink_1UqZXAFmCvG2OsprZo2dzdUg","AMOUNT":"200","CURRENCY":"eur"},
  "compatibility_date":"2025-09-01",
  "compatibility_flags":["nodejs_compat"],
  "durable_objects":{"bindings":[{"name":"ORDERS","class_name":"Order"}]},
