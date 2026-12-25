@@ -380,7 +380,73 @@ function sideScores(f){
  const scores=readRecord('wilds.side.'+f,[])
  return sideNames.map((_,i)=>clamp(Math.trunc(scores?.[i])||0,0,3))
 }
-function dottedRoads(f,ch,done,testing){
+let stopDiscovery=()=>{}
+function followDiscovery(svg,pins,edges,won){
+ const pending=edges.filter(e=>e.unlock===won)
+ if(!pending.length)return
+ const flags=[...atlas.querySelectorAll('.pin')]
+ const effects=[]
+ const play=(el,frames,options)=>effects.push(el.animate(frames,{fill:'backwards',...options}))
+ const point=dot=>[100*dot.cx.baseVal.value/svg.viewBox.baseVal.width,100*dot.cy.baseVal.value/svg.viewBox.baseVal.height]
+ const camera=[{transform:'none',time:0,easing:'ease-in-out'}]
+ let time=600,at=won-1
+ function focus([x,y],ms){
+  time+=ms
+  // Bound translation to the frame even at the coast.
+  const shift=v=>clamp(50-1.6*v,-60,0)
+  camera.push({time,transform:'translate('+shift(x)+'%,'+shift(y)+'%) scale(1.6)'})
+ }
+ focus(pins[at],0)
+ // A branch can leave from an earlier crossroads. Retrace the revealed
+ // tree to the fork, using the existing circles in reverse where needed.
+ function trace(from,to,previous=-1){
+  if(from===to)return []
+  for(const e of edges){
+   if(e.from!==from&&e.to!==from)continue
+   const dest=e.from===from?e.to:e.from
+   if(dest===previous)continue
+   const rest=trace(dest,to,from)
+   if(rest)return [...(from===e.from?e.dots:[...e.dots].reverse()),...rest]
+  }
+  return null
+ }
+ for(const edge of pending){
+  const back=trace(at,edge.from)||[]
+  for(const dot of back)focus(point(dot),Math.min(32,1250/back.length))
+  if(back.length)focus(pins[edge.from],60)
+  for(const dot of edge.dots){
+   focus(point(dot),100)
+   play(dot,[{opacity:0,transform:'scale(0)'},{opacity:1,transform:'scale(1.65)',fill:'#fffbd1',offset:.55},{transform:'scale(1)'}],{duration:240,delay:time,easing:'ease-out'})
+  }
+  at=edge.to
+  focus(pins[at],100)
+  play(flags[at],[
+   {visibility:'hidden',opacity:0,scale:'.35'},
+   {visibility:'visible',opacity:1,scale:'1.22',filter:'drop-shadow(0 0 .65cqw #ffdb67)',offset:.42},
+   {scale:'.92',offset:.7},{scale:'1'}
+  ],{duration:520,delay:time,easing:'ease-out'})
+  focus(pins[at],560)
+ }
+ camera.at(-1).easing='ease-in-out'
+ time+=650
+ camera.push({time,transform:'none'})
+ const frame=atlas.parentElement
+ frame.classList.add('enlarged')
+ play(atlas,camera.map(({time:t,...key})=>({...key,offset:t/time})),{duration:time})
+ const flight=effects.at(-1)
+ function stop(){
+  flight.onfinish=null
+  effects.forEach(a=>a.cancel())
+  frame.classList.remove('enlarged')
+  frame.removeEventListener('pointerdown',stop,true)
+  stopDiscovery=()=>{}
+ }
+ stopDiscovery=stop
+ frame.addEventListener('pointerdown',stop,true)
+ flight.onfinish=stop
+}
+function dottedRoads(f,ch,done){
+ const edges=[]
  const wild=isWilds(f,ch),order=wildOrders[f%4]
  const pins=campaignPins(f,ch),won=clamp(done,0,12)
  const paths=wild?wildPaths:pins.slice(1).map((p,i)=>{
@@ -399,7 +465,7 @@ function dottedRoads(f,ch,done,testing){
  for(const [a,b,d] of paths){
   const optional=wild&&b>=12
   const unlock=optional?orderOf(a)+1:Math.max(orderOf(a),orderOf(b))
-  const lit=testing||(optional&&ch===1)||won>=unlock
+  if(won<unlock)continue
   const reverse=!optional&&orderOf(a)>orderOf(b)
   const path=document.createElementNS(svg.namespaceURI,'path')
   path.setAttribute('d',d)
@@ -407,19 +473,20 @@ function dottedRoads(f,ch,done,testing){
   const dots=[]
   for(let i=1;i<count;i++){
    const p=path.getPointAtLength(length*(reverse?1-i/count:i/count))
-   const style=lit&&reveal&&unlock===won?' style="animation:lightRoad .24s '+(.12+i/count*.95)+'s both"':''
-   dots.push('<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(wild?1.57:.23)+'"'+style+'/>')
+   dots.push('<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(wild?1.57:.23)+'"/>')
   }
-  svg.insertAdjacentHTML('beforeend','<g class="'+(lit?'lit':'locked')+'" stroke-width="'+(wild?.85:.12)+'">'+dots.join('')+'</g>')
+  svg.insertAdjacentHTML('beforeend','<g class="lit" stroke-width="'+(wild?.85:.12)+'">'+dots.join('')+'</g>')
+  if(reveal)edges.push({unlock,from:orderOf(reverse?b:a),to:optional?b:orderOf(reverse?a:b),dots:[...svg.lastElementChild.children]})
  }
  atlas.replaceChildren(svg)
+ return ()=>{if(reveal)followDiscovery(svg,pins,edges,won)}
 }
-function optionalFlags(f,ch,done,testing){
+function optionalFlags(f,ch,done){
  const scores=sideScores(f)
  sideNames.forEach((name,i)=>{
   const [x,y]=wildPoint(i+12),b=document.createElement('button')
-  const locked=!testing&&done<=wildOrders[f%4].indexOf(sideParents[i])
-  b.disabled=locked;b.className='pin sidePin'
+  const locked=done<=wildOrders[f%4].indexOf(sideParents[i])
+  b.disabled=b.hidden=locked;b.className='pin sidePin'
   b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+(scores[i]?shades[f]:'#1d6574')
   b.title=name+' · '+tr('Optional mission')
   b.setAttribute('aria-label',b.title+' · '+scores[i]+' / 3 ★')
@@ -448,13 +515,13 @@ function showWorld(){
  // Each location exposes its next mission. Earlier victories remain playable in the journal.
  const nums=Array.from({length:12},(_,i)=>unlocked&&done>=12+i?13+i:1+i)
  const pins=campaignPins(faction,ch),locate=j=>pins[(j-1)%12]
- dottedRoads(faction,ch,done,testing)
+ const discover=dottedRoads(faction,ch,done)
  paintConquests(faction,ch,done).catch(e=>console.warn("Atlas terrain unavailable",e))
  for(const j of nums){
  const b=document.createElement('button'),[x,y]=locate(j)
  const best=medals[faction].scores[j-1],active=j===done+1
  b.className='pin'+(active?' active':'')+(j%12===0?' finale':'')
- b.disabled=!testing&&j>done+1
+ b.disabled=b.hidden=j>done+1
  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+shades[faction]
  const label=j+' · '+missionLabel(j)
  const neighbours=landmark(j-1,faction).realms
@@ -463,7 +530,8 @@ function showWorld(){
  b.innerHTML='<em aria-hidden="true">'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em>'+campaignPennant(j,active,b.disabled,j<=done?[]:neighbours)+'<span>'+label+'</span>'
  b.onclick=()=>battle(j-1);atlas.append(b)
  }
- if(isWilds(faction,ch))optionalFlags(faction,ch,done,testing)
+ if(isWilds(faction,ch))optionalFlags(faction,ch,done)
+ discover()
 }
 function expedition(){
  const layout=level-6
@@ -547,6 +615,7 @@ const resetAtlasZoom=(()=>{
  const frame=document.getElementById('atlasFrame')
  let z=1,x=0,y=0,last=null
  function reset(){
+  stopDiscovery()
   z=1;x=y=0;last=null
   atlas.style.removeProperty('transform')
   frame.classList.remove('enlarged')

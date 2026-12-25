@@ -155,12 +155,13 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
  #game #lesson .lessonTop{gap:4px}
 }
 #atlas .campaignTrails{inset:0;pointer-events:none}
-.campaignTrails .locked{fill:#78654c;stroke:#342010;opacity:.72}
 .campaignTrails .lit{fill:#ffe181;stroke:#613906}
-@keyframes lightRoad{0%{fill:#78654c}60%{fill:#fffddb;stroke:#ffb827}100%{fill:#ffe181;stroke:#613906}}
 #atlas .pin.sidePin:not(:disabled) em{color:#fff3bc}
 #atlas .pin.sidePin:not(:disabled) .silk{animation:pennantWind 3s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){#atlas .pin.sidePin .silk{animation:none}}
 #atlasFrame{touch-action:none}
 #atlasFrame.enlarged{overflow:clip}
 #atlas{transform-origin:0 0}
+#atlas .pin[hidden]{display:none}
+#atlas .pin{transform-origin:20.833% 90.625%}
+.campaignTrails circle{transform-box:fill-box;transform-origin:center}
