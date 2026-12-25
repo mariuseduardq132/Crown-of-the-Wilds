@@ -55,9 +55,22 @@ function drawRanks(){
  drawn=0
  const right=view.x+640/view.z+14,bottom=view.y+332/view.z+21
  const list=team.filter(u=>u.x>=view.x-14&&u.x<=right&&u.y>=view.y-5&&u.y<=bottom&&!sheltered(u)&&u.hp>0&&seen(u)).sort((a,b)=>a.y-b.y)
+ // Interleave sprites by ground contact. Keep original indices for selections.
+ const sites=nodes.map((a,i)=>({a,i,foot:a.y+(a.ruin?0:a.castle?8:5)})).sort((a,b)=>a.foot-b.foot)
+ let cursor=0
+ function paintUntil(y){
+  if(cursor===sites.length||sites[cursor].foot>=y)return
+  c.imageSmoothingQuality=quality.value==='Ultra'?'high':quality.value.toLowerCase()
+  while(cursor<sites.length&&sites[cursor].foot<y){
+   const {a,i}=sites[cursor++]
+   drawSettlement(a,i)
+  }
+  c.imageSmoothingQuality='low'
+ }
  const shade=Math.sin(time*.035)*1.5
  c.imageSmoothingQuality='low'
  for(let u of list){
+ paintUntil(u.y)
  let k=colors[u.o]
  const z=u.engine?12:u.boss?19:u.veterancy===3?8.1:7.25
  const pace=u.frozen>time?0:u.pace||0
@@ -100,6 +113,8 @@ function drawRanks(){
  c.fillStyle=u.frozen>time?'#ceffff':k;c.fillRect(x-w*.5,y-z-.5,w*u.hp/u.max,.7)
  }
  }
+ paintUntil(Infinity)
+ eveningLights()
  drawBadges()
  c.imageSmoothingQuality=quality.value==="Ultra"?"high":quality.value.toLowerCase()
 }

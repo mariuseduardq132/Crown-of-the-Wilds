@@ -9,6 +9,7 @@ for(faction=0;faction<8;faction++){
 `+part('campaign',' const circle=[0,1,3,2]',' const done=progress')+`
 for(level=0;level<24;level++){
 enemy=route[level+1];plan()
+if(nodes.some(a=>a.o!==1&&a.o!==2))throw Error("Unassigned campaign site")
 if(links.filter(([i,j])=>nodes[i].o!==nodes[j].o).length>2)throw Error('Excessive frontier')
 for(const base of campaignBases()){
  const reached=new Set([base])

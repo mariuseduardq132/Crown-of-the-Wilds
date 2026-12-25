@@ -32,6 +32,7 @@ function order(u,b){
  u.reinforce=b.o==u.o;u.dest=b;u.home=null;run=true
 }
 function readyStrike(u,t){
+ if(u.o===t.o)return
  u.aimTime=time
  const d=dist(u,t)||1
  u.aimX=(t.x-u.x)/d;u.aimY=(t.y-u.y)/d

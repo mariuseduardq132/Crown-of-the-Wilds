@@ -12,4 +12,8 @@ villages.sort((i,j)=>bias(i)-bias(j)).forEach((i,k)=>{
  if(session!=='Story')nodes[i].o=k<Math.floor(villages.length/2)?1:2
  if(level==0)nodes[i].n=5
 })
-for(let a of nodes)if(a.tower)a.n=20;sel=base;time=0;ai=10-level;run=end=paused=false;veil.hidden=true;pause.textContent='Ⅱ';begin()}
+for(let a of nodes)if(a.tower){
+ a.n=20
+ if(session==='Tutorial')a.o=1
+}
+sel=base;time=0;ai=10-level;run=end=paused=false;veil.hidden=true;pause.textContent='Ⅱ';begin()}

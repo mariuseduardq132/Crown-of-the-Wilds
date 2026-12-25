@@ -53,7 +53,9 @@ function roadRoute(a,b){
  }
  return hits.filter(h=>h.gap<=best+5)
  }
- const ends=to<0?snaps(b).filter(h=>h.gap<=ROAD/2):[null]
+ // Use a short final walk from the nearest reachable road for open ground.
+ if(from<0&&to<0&&dist(a,b)<35&&straight(a,b))return [b]
+ const ends=to<0?snaps(b):[null]
  if(!ends.length)return null
  const starts=from<0?snaps(a):[null]
  const sections=(l,i,j)=>i<j?l.slice(i,j+1):l.slice(j,i+1).reverse()

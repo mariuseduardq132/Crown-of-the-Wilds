@@ -360,7 +360,7 @@ function draw(){
  for(let {x,y,w} of grove){
  c.save();c.translate(x,y+w*.36);c.rotate(quality.value=='Low'?0:Math.sin(time*1.6+x*.18)*.037)
  treeArt(c,{x,y,w},true);c.restore()}
- sunAndRiver();tactics();destinationArt();drawPlots();nodes.forEach(drawSettlement);eveningLights()
+ sunAndRiver();tactics();destinationArt();drawPlots()
  drawTeam();battlefieldEffects();sceneArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w){
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
@@ -442,5 +442,5 @@ function river(g){
  g.restore()
 }
 const realmPlots=new Image()
-realmPlots.onload=()=>{dirty=true;if(typeof loop==="function")loop.still=false}
+realmPlots.onload=()=>{ground=null;dirty=true;if(typeof loop==="function")loop.still=false}
 realmPlots.src='assets/models/buildings/realm-plots.webp'

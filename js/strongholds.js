@@ -62,8 +62,9 @@ function rebuild(dt){
  captureBonus(a,side)
  pulse(a,'Captured',colors[side]);dirty=true
  }else if(a.rebuilding){
- if(!defenders(a).length||a.pressure>0)continue
- const amount=dt*(a.o===1&&decree(1)?1.3:1)/(a.castle?12:8)
+ if(a.pressure>0)continue
+ const crew=defenders(a).length?1:.35
+ const amount=dt*crew*(a.o===1&&decree(1)?1.3:1)/(a.castle?12:8)
  a.n=Math.min(a.cap,a.n+(a.cap-1)*amount);a.repair=a.n/a.cap
  if(a.repair>=1){a.rebuilding=false;dirty=true;pulse(a,'Restored',colors[a.o])}
  }else if(a.o&&a.n<a.cap&&!a.pressure&&!(time-a.hitAt<1.5)&&team.some(u=>u.hp>0&&u.o===a.o&&nodes[u.inside]===a)){

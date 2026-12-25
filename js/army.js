@@ -115,7 +115,7 @@ function deploy(list,a,exit){
  if(exit?.length){
  const track=makeTrack(a,exit)
  const gate=[]
- for(let s=32;s>=1;s-=7.5)for(const offset of [0,-7.2,7.2])gate.push(trackPoint(track,s,offset))
+ for(let s=Math.min(62,32+7.5*Math.ceil(Math.max(0,list.length-12)/3));s>=1;s-=7.5)for(const offset of [0,-7.2,7.2])gate.push(trackPoint(track,s,offset))
  spots.unshift(...gate)
  }
  let index=0,expanded=false
@@ -166,7 +166,7 @@ function marchUnits(list,dest){
  const path=exit||astar(start,dest)
  let f={id,x:start.x,y:start.y,path:path.map(p=>({x:p.x,y:p.y})),target:nodes.indexOf(dest),goal:{x:dest.x,y:dest.y},angle:Math.atan2(dest.y-start.y,dest.x-start.x),progress:0}
  f.track=makeTrack(start,f.path)
- f.road=f.target>=0||onRoadAt(dest.x,dest.y)
+ f.road=f.target>=0||onRoadAt(dest.x,dest.y)||path.length>2
  if(source&&f.track.at(-1).s>55){
  const lead=trackPoint(f.track,17,0)
  f.x=lead.x;f.y=lead.y;f.progress=17
@@ -234,22 +234,28 @@ function updateRanks(dt){
  if(!choke&&stance===2)front-=Math.abs(side)*.8
  if(choke)front=clamp(front,-(Math.sqrt(n)*STEP),Math.sqrt(n)*STEP)
  let x=f.x+cx*front-cy*side,y=f.y+cy*front+cx*side
- if(f.path.length&&f.road){
+ if(f.road&&(f.path.length||f.target>=0&&dist(u,f.goal)>40)){
  const lane=u.lateral*7.1
  const s=f.progress+front
  let slot=trackPoint(f.track,s,lane)
  // A delayed soldier follows the intervening bend instead of cutting across it.
  if(dist(u,slot)>14){
- for(let back=8;back<=80&&back<s;back+=8){
- const q=trackPoint(f.track,s-back,lane)
- if(dist(u,q)>=dist(u,slot))break
- slot=q
- if(dist(u,slot)<12)break
- }
+  // Recover the soldier's own position along the route, including long delays.
+  let nearest=Infinity,along=0
+  for(let k=1;k<f.track.length;k++){
+   const a=f.track[k-1],b=f.track[k]
+   if(a.s>s+16)break
+   const dx=b.x-a.x,dy=b.y-a.y
+   const t=clamp(((u.x-a.x)*dx+(u.y-a.y)*dy)/(dx*dx+dy*dy),0,1)
+   const d=(u.x-a.x-t*dx)**2+(u.y-a.y-t*dy)**2
+   if(d<nearest){nearest=d;along=a.s+t*(b.s-a.s)}
+  }
+  slot=trackPoint(f.track,Math.min(s,along+7),0)
+  if(!straight(u,slot))slot=trackPoint(f.track,along,0)
  }
  x=slot.x;y=slot.y
  }
- if(!f.path.length&&f.target>=0){
+ if(!f.path.length&&f.target>=0&&dist(u,f.goal)<=40){
  const a=nodes[f.target]
  if(a.o==u.o){x=a.x;y=a.y}
  else{const t=j*2.39996,r=Math.min(u.range*.73,8+Math.sqrt(j)*3);x=a.x+Math.cos(t)*r;y=a.y+Math.sin(t)*r}
@@ -297,7 +303,7 @@ function separate(dt){
  let b=bins[cellOf(u.x,u.y)];b.splice(b.indexOf(u),1)
  let dx=u.wantX-u.x,dy=u.wantY-u.y
  const march=formations.get(u.company)
- const stay=u.closingAt!==time&&march?.road&&march.path.length&&onRoadAt(u.x,u.y)&&dist(u,march.goal)>56&&dist(u,march)<36
+ const stay=(!u.path.length||dist(u,u.path[0])<12||onRoadAt((u.x+u.path[0].x)*.5,(u.y+u.path[0].y)*.5))&&u.closingAt!==time&&march?.road&&onRoadAt(u.x,u.y)&&dist(u,march.goal)>40&&(march.target>=0||onRoadAt(march.goal.x,march.goal.y)||march.path.length>1)
  if((!stay||onRoadAt(u.wantX,u.wantY))&&freeSpot(u.wantX,u.wantY)){u.x=u.wantX;u.y=u.wantY}
  else{
  const sign=u.id%2?1:-1

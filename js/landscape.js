@@ -396,26 +396,33 @@ function abandonedHomes(g,trees){
     lots.some(q=>dist(p,q)<25)||trees.some(q=>dist(p,q)<q.w*.45+9)||
     lanes.some(l=>l.some(q=>dist(p,q)<ROAD*.5+14)))continue
    occupied.push(p);left--
-   const palette=geology[landAt(x,y)],tile=rand()>.5?'#88412a':'#5f5547'
-   softSpot(g,x,y,17,8,'#25160ee0')
+   const nation=landAt(x,y),palette=geology[nation]
+   softSpot(g,x,y,10,4,'#291f18b0')
    g.save();g.translate(x,y)
-   const size=.75+rand()*.36
+   const size=.49+rand()*.16
+   g.rotate((rand()-.5)*.24)
    g.scale(rand()<.5?size:-size,size)
-   function face(color,...v){
-    g.beginPath();g.fillStyle=color
-    for(let i=0;i<v.length;i+=2)g.lineTo(v[i],v[i+1])
-    g.closePath();g.fill()
-    g.strokeStyle='#281b1688';g.lineWidth=.55;g.stroke()
+   // Clip the local house texture along a broken roofline. Use stable
+   // variations so redrawing the terrain never flips an existing ruin.
+   const notch=rand()*8-4,depth=rand()*4
+   g.save()
+   g.beginPath();g.moveTo(-13,4);g.lineTo(-13,-12)
+   for(let j=-12;j<=12;j+=2){
+    const gap=Math.max(0,1-Math.abs(j-notch)/9)
+    g.lineTo(j,-16+gap*(8+depth)+rand()*3)
    }
-   face('#38231b',-9,0,1,3,10,-1,0,-5)
-   face(palette[1],1,3,1,-6,5,-12,10,-9,10,-1)
-   face(palette[2],-9,0,-9,-8,-6,-8,-5,-5,-3,-5,-3,-2,0,-3,1,-7,1,3)
-   face('#241914',4,1,4,-5,7,-6,7,0)
-   face(tile,-10,-8,-5,-14,6,-13,4,-10,0,-11,-1,-8,-4,-9,-6,-7)
-   face('#cd9260',-6,-14,6,-13,6,-12,-6,-13)
-   face('#69422a',-8,1,2,-9,3,-8,-6,2)
-   g.fillStyle='#452e22';g.fillRect(-8,-6,2,3)
-   for(let j=0;j<12;j++)rock(g,rand()*22-11,rand()*4+1,.5+rand()*1.25,palette)
+   g.lineTo(13,4);g.closePath();g.clip()
+   plotArt(g,{o:0,culture:nation},5,-12,-21,24)
+   const ash=g.createLinearGradient(0,-17,0,2)
+   ash.addColorStop(0,'#1c130cc9');ash.addColorStop(.63,'#30241d45');ash.addColorStop(1,palette[0]+'69')
+   g.fillStyle=ash;g.fillRect(-10,-16,20,17)
+   g.restore()
+   for(let j=0;j<3;j++){
+    const u=notch+j*2-3
+    g.strokeStyle=j===1?'#866342':'#39291d';g.lineWidth=1.1
+    g.beginPath();g.moveTo(u,-5);g.lineTo(u+rand()*6-3,-10-rand()*5);g.stroke()
+   }
+   for(let j=0;j<14;j++)rock(g,rand()*25-12,rand()*4-1,.55+rand()*1.5,palette)
    g.restore()
   }
  }

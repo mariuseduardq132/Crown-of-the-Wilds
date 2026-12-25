@@ -51,7 +51,7 @@ let pendingArt=[],artDeadline=0
 function stageTerrain(){
  const kinds=new Set(nodes.map(architecture))
  for(const r of kinds)loadLand(r)
- pendingArt=[...Array.from(kinds,r=>r<4?art[r]:terrainTwo),art[4],keeps,hamlets,woodland,stoneBridge,crags,scenery].filter(img=>!img.complete)
+ pendingArt=[...Array.from(kinds,r=>r<4?art[r]:terrainTwo),art[4],keeps,hamlets,woodland,stoneBridge,crags,scenery,realmPlots].filter(img=>!img.complete)
  artDeadline=performance.now()+3500
  game.classList.toggle('loadingLand',!!pendingArt.length)
 }
