@@ -243,7 +243,7 @@ function decorate(g){
  for(const a of nodes)courtyard(g,a)
  river(g)
  for(const p of spans)bridge(g,p.x,p.y,p.angle)
- let shade=g.createRadialGradient(320,160,130,320,160,370);shade.addColorStop(0,'#0000');shade.addColorStop(1,'#0c0a18a8');g.fillStyle=shade;g.fillRect(0,0,640,332)
+ let shade=g.createRadialGradient(320,160,130,320,160,370);shade.addColorStop(0,'#251e3000');shade.addColorStop(1,'#251e3099');g.fillStyle=shade;g.fillRect(0,0,640,332)
 }
 const spells=['Royal Blessing','Frost Prison','Sandstorm','Void Rift']
 const spellTips=['Restore 14 HP to nearby allies and settlements','Freeze enemy soldiers for 6 seconds','Poison nearby enemies and damage their walls','Strike enemy soldiers and drain garrisons']

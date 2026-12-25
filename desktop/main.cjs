@@ -16,7 +16,7 @@ else app.whenReady().then(async()=>{
  protocol.handle('wilds',req=>{
   const url=new URL(req.url)
   const p=url.pathname.slice(1)
-  if(url.host!=='game'||!(/^(index\.html|(?:assets|css|js)\/[a-zA-Z0-9_./-]+)$/.test(p))||p.includes('..'))return new Response(null,{status:403})
+  if(url.host!=='game'||!(/^(index\.html|game\.webmanifest|mobile\/(?:install\.js|apple-touch-icon\.png|crown192\.png)|build\/icon\.png|(?:assets|css|js)\/[a-zA-Z0-9_./-]+)$/.test(p))||p.includes('..'))return new Response(null,{status:403})
   return net.fetch(pathToFileURL(path.join(app.getAppPath(),p)).href)
  })
  session.defaultSession.setPermissionRequestHandler((wc,perm,cb)=>cb(perm==='fullscreen'))

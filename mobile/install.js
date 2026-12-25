@@ -1,4 +1,4 @@
-if(location.protocol!=="file:"&&'serviceWorker' in navigator){
+if(["https:","http:"].includes(location.protocol)&&'serviceWorker' in navigator){
  const note=document.createElement('small')
  note.style.cssText='position:absolute;bottom:5px;left:8px;color:#ffe9af;background:#211509de;border-radius:6px;padding:4px 8px;font:12px Georgia'
  note.textContent='Saving for offline play…'
