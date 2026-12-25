@@ -13,11 +13,12 @@ with sync_playwright() as pw:
  errors=[]
  t.on('pageerror',lambda e:print(e) or errors.append(str(e)))
  t.goto(url);t.click('#start');t.locator('.flag').first.click();t.click('.active')
+ t.add_script_tag(path='tests/base-fixture.js')
  t.wait_for_function('hamlets.naturalWidth&&keeps.naturalWidth&&ground')
  t.evaluate("session='Sandbox';fog.checked=false;custom={rich:1,land:0,count:1,house:0};battle(0);draw()")
  t.locator('#game').screenshot(path='/tmp/newmap.png')
  for i in range(8):
-  t.evaluate("""i=>{faction=i;showWorld();battle(2);baseKind.value='Mage Tower';chooseBase();draw()}""",i)
+  t.evaluate("""i=>{faction=i;showWorld();battle(2);fixtureBase('Mage Tower');draw()}""",i)
   assert t.evaluate('nodes.every(a=>a.place)&&architecture(nodes[sel])===faction')
  t.evaluate("faction=3;showWorld();battle(6);draw()")
  t.locator('#game').screenshot(path='/tmp/newlate.png')

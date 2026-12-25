@@ -12,7 +12,7 @@ body button:enabled:hover{filter:brightness(1.23)}
 body button:focus-visible{outline:2px solid #ffdc79;outline-offset:2px}
 #home nav #start,#game #tabs button.on,.realm #chapters button.current,.realm #continents button.current,#book button.active{background:linear-gradient(#af4529,#702017);border-color:#ffcd71}
 #options input{accent-color:#e4af53}
-body select,#game #baseKind{color:#ffe8b5;background:#2c1c15;border-color:#976a39}
+body select{color:#ffe8b5;background:#2c1c15;border-color:#976a39}
 #battleMenu{display:none}
 body:has(#game:not([hidden])) #battleMenu{display:block;border-block:1px solid #916b3c;padding:12px 0;margin:12px 0}
 #missionName{text-align:center;font:bold 18px Georgia;margin-bottom:10px}
@@ -118,7 +118,7 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 
 #game{width:min(99vw,190dvh,1920px)}
 #game #fieldTools{position:absolute;bottom:1%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.32cqw;white-space:nowrap;z-index:2}
-#game #fieldTools button,#game #fieldTools #baseKind{width:auto;padding:.45cqw .65cqw;font:bold 1.1cqw Georgia!important;min-height:2.55cqw;border-radius:.55cqw}
+#game #fieldTools button{width:auto;padding:.45cqw .65cqw;font:bold 1.1cqw Georgia!important;min-height:2.55cqw;border-radius:.55cqw}
 #game #radar{position:absolute;bottom:8%;left:27%;width:18cqw;z-index:4;background:#28180e;padding:.45cqw;border:2px ridge #dfae56;border-radius:.6cqw}
 #game #radar #mini{width:100%}
 #game #market #tabs{margin:0;display:flex;flex:0 1 auto}
@@ -128,7 +128,7 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 #game #market #shop button{animation:none}
 @media(max-width:750px) and (orientation:portrait){
  #game #fieldTools{bottom:auto;top:102%;width:100%;justify-content:center;flex-wrap:wrap}
- #game #fieldTools button,#game #fieldTools #baseKind,#game #market #tabs button{font-size:2.75vw!important;padding:1vw}
+ #game #fieldTools button,#game #market #tabs button{font-size:2.75vw!important;padding:1vw}
  #game #radar{top:120%;bottom:auto;width:48vw}
  #game #market{top:128%!important}
  #game:has(#market:not([hidden])){margin-bottom:62vw}
@@ -150,7 +150,7 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 }
 
 #home nav #training{color:#ffebac;background:linear-gradient(#386356,#17352c);border-color:#e0bb6c}
-.training :is(#baseSlot,#radarToggle,#clearUnit,#musterBtn,#magic,#objective,#hint){display:none!important}
+.training :is(#radarToggle,#clearUnit,#musterBtn,#magic,#objective,#hint){display:none!important}
 body:has(#game.training) #manageBtn{display:none}
 #lesson{position:absolute;z-index:5;right:1.6%;top:10%;width:30%;padding:1cqw 1.2cqw;background:linear-gradient(135deg,#402918f7,#19130ff7);border:3px double #cda059;box-shadow:0 4px 16px #12090088;border-radius:.8cqw;text-align:left}
 .lessonTop{display:flex;align-items:center;justify-content:space-between;font:bold .96cqw system-ui;letter-spacing:.09em;color:#e3ba74}
@@ -188,7 +188,7 @@ body:has(#game.training) #manageBtn{display:none}
 #map{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 @media(pointer:coarse) and (orientation:landscape){
  #game{width:min(97vw,183dvh)}
- #game #fieldTools button,#game #fieldTools #baseKind{min-height:26px;font-size:max(11px,1.15cqw)!important}
+ #game #fieldTools button{min-height:26px;font-size:max(11px,1.15cqw)!important}
  #game #market #tabs button{min-height:23px;font-size:12px}
  #game #market #shop button,#game #market #shop small,#game #market.building #shop small{font-size:11px}
  #game #market #shop{height:auto;min-height:75px}

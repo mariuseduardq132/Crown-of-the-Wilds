@@ -3,7 +3,7 @@ function part(n,start,end){let t=read(n);return t.slice(t.indexOf(start),end?t.i
 eval(`
 let nodes,session='Story',grove,woodPlan,districts,fadingGround,lastRadar,level,enemy,route,faction,oldLayout=false
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-`+read('plots')+read('army')+part('battle','function stats','function strike')+read('routes')+read('navigation')+part('terrain','const ROAD','function landscape')+part('strongholds','function expandMap','function chooseBase')+part('chronicle','const frontierOrders')+part('campaign','function expedition','function battle')+`
+`+read('plots')+read('army')+part('battle','function stats','function strike')+read('routes')+read('navigation')+part('terrain','const ROAD','function landscape')+part('strongholds','function expandMap','function ruin')+part('chronicle','const frontierOrders')+part('campaign','function expedition','function battle')+`
 let team,time,run,badges,arrived=0,tries=0,marchRate=.58;let outside=0,samples=0,reroutes=0;let bad=0,spans=0,under=0,missing=0,count=0,stuck=0
 for(faction=0;faction<8;faction++){
 `+part('campaign',' const circle=[0,1,3,2]',' const done=progress')+`

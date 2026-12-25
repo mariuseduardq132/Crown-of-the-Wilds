@@ -17,6 +17,7 @@ with sync_playwright() as p:
  t.evaluate('for(let i=0;i<8;i++)loadLand(i)');t.wait_for_function('art.every(a=>a.naturalWidth)&&terrainTwo.naturalWidth')
  print(t.evaluate(Path('tests/nations.js').read_text()))
  print(t.evaluate(Path('tests/defence.js').read_text()))
+ t.add_script_tag(path='tests/base-fixture.js')
  print(t.evaluate(Path('tests/siege.js').read_text()))
  print(t.evaluate(Path('tests/squads.js').read_text()))
  print(t.evaluate(Path('tests/legions.js').read_text()))

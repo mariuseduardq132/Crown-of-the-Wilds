@@ -30,7 +30,7 @@ const capacity=()=>1400+owned().length*55+owned().filter(n=>n.extra.includes(4))
 const waveMode=()=>session=='Survival'||session=='Endless'
 function worldStart(){
  combatUntil=-1;makeGrid();scene=session=='Story'?enemy:custom.land
- loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=session==='Story'&&level===0?32/mod():12;baseKind.value='Castle'
+ loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=session==='Story'&&level===0?32/mod():12
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:100,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
  // Unassigned campaign sites wear the defending realm's colors from turn one.
  if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}

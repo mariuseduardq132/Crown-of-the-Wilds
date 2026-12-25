@@ -61,7 +61,7 @@ function ui(){
  const a=nodes[sel],u=selected
  statsLine.textContent=u?(u.title||roster[u.i]||'Guard')+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+a.plots.filter(v=>v>=0).length+'/'+a.plots.length+' plots':'Select a site'
  hint.textContent=mode=='Build'?'Choose an empty plot. Build a House to field one more squad.':u?'Soldier selected. Tap terrain to move or a site to attack / reinforce.':a?'Recruit or select a garrison. Drag to pan.':'Select a friendly site or soldier. Capture every hostile site and claim all settlements.'
- baseKind.hidden=run||time>0;tabs.querySelectorAll('button').forEach(b=>{if(b.textContent=='Realm')b.disabled=!!a?.tower&&a.tier<2});if(a?.tower&&a.tier<2&&mode=='Realm'){mode='Recruit';dirty=true}
+ tabs.querySelectorAll('button').forEach(b=>{if(b.textContent=='Realm')b.disabled=!!a?.tower&&a.tier<2});if(a?.tower&&a.tier<2&&mode=='Realm'){mode='Recruit';dirty=true}
  if(marketSite&&(marketSite!==a||a.o!==1||end||casting))closeMarket()
  if(dirty)panel()
  if(marketSite)refreshMarket()
@@ -173,7 +173,7 @@ market.id='market'
 market.hidden=true
 market.innerHTML='<div class="crest"><canvas width="128" height="128"></canvas></div><div class="marketHead"><strong></strong><button aria-label="Close recruitment">×</button></div><div class="marketNote"></div>'
 map.parentElement.append(market,fieldTools,radar)
-fieldTools.append(baseSlot,magic,musterBtn,clearUnit)
+fieldTools.append(magic,musterBtn,clearUnit)
 radarToggle.onclick=()=>{
  radar.hidden=!radar.hidden
  radarToggle.setAttribute('aria-expanded',String(!radar.hidden))

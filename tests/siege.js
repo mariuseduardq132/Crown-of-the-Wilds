@@ -4,7 +4,7 @@
  const step=n=>{while(n--&&!end)tick(.05)}
  ok(nodes.length===5&&nodes[4].tower,'tower')
  for(const kind of ['Village','Mage Tower','Castle']){
- baseKind.value=kind;chooseBase()
+ fixtureBase(kind)
  ok(siteName(nodes[sel])===kind,'origin')
  const gold=stock[0]
  if(kind!=='Castle'){recruit(3);levy(2);ok(stock[0]===gold,'heavy restrictions')}

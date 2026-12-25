@@ -71,7 +71,7 @@ function restore(raw){
  f.goal=walkablePoint(f.goal);f.path=astar(f,nodes[f.target]||f.goal);f.slots=null;f.track=null;f.progress=0;f.road=f.target>=0||onRoadAt(f.goal.x,f.goal.y)
  }
  }
- state=d.state;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);baseKind.value=nodes[state.origin]?siteName(nodes[state.origin]):"Castle";stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;lastSight=-1;difficulty.selectedIndex=d.ratings
+ state=d.state;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;lastSight=-1;difficulty.selectedIndex=d.ratings
  progress=progress.map((p,i)=>Math.max(p,d.progress[i]));journal=d.journal
  const localHistory=readRecord('wilds.notes'+faction,{})
  medals[faction].scores.forEach((stars,j)=>{

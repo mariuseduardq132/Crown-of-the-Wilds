@@ -65,6 +65,7 @@ with sync_playwright() as pw:
  t.locator('#game').screenshot(path='/tmp/raid14.png')
  t.evaluate("session='Sandbox';battle(0);recruit(1);dispatchClick(nodes[1]);for(let i=0;i<1400&&nodes[1].n>nodes[1].cap*.61;i++)tick(.05);run=false;zoomBy(2,nodes[1].x,nodes[1].y);draw()")
  t.locator('#game').screenshot(path='/tmp/walls14.png')
+ t.add_script_tag(path='tests/base-fixture.js')
  print(t.evaluate(Path('tests/siege.js').read_text()))
  print(t.evaluate("""()=>{
  const counts=[]

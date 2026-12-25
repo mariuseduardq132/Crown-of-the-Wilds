@@ -1,7 +1,7 @@
 ()=>{
  session='Sandbox';faction=0;custom={rich:1,land:0,count:1,house:0};route=Array(15).fill(1);battle(0)
  for(const kind of ['Village','Mage Tower','Castle']){
-  init();baseKind.value=kind;chooseBase()
+  init();fixtureBase(kind)
   const a=nodes[sel],i=a.tower?5:1,n=i===5?5:9
   for(let j=0;j<2;j++)recruit(i)
   for(let j=0;j<80;j++)tick(.05)

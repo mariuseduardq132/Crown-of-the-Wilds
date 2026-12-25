@@ -13,14 +13,15 @@ with sync_playwright() as pw:
  errors=[]
  t.on('pageerror',lambda e:errors.append(str(e)))
  t.goto(url+'index.html')
+ t.add_script_tag(path='tests/base-fixture.js')
  t.click('#start');t.locator('.flag').first.click();t.click('.active')
  t.wait_for_timeout(650)
- t.select_option('#baseKind',label='Mage Tower')
+ t.evaluate("fixtureBase('Mage Tower')")
  assert t.locator('#shop button:has-text("Mage")').count()==1
  assert t.locator('#shop button:has-text("Goblin")').count()==0
- t.select_option('#baseKind',label='Village')
+ t.evaluate("fixtureBase('Village')")
  assert t.locator('#shop button:has-text("Mage")').count()==0
- t.select_option('#baseKind',label='Castle')
+ t.evaluate("fixtureBase('Castle')")
  t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")')
  t.click('#shop button:has-text("Goblin")');t.click('#shop button:has-text("Goblin")')
@@ -37,7 +38,7 @@ with sync_playwright() as pw:
  print('partial',t.evaluate('selection().length'))
  t.evaluate("session='Sandbox';battle(0);fog.checked=false;recruit(1);dispatchClick(nodes[1]);for(let i=0;i<410;i++)tick(.05);run=false;draw()")
  t.locator('#game').screenshot(path='/tmp/attack.png')
- t.evaluate("init();baseKind.value='Mage Tower';chooseBase();draw()")
+ t.evaluate("init();fixtureBase('Mage Tower');draw()")
  t.locator('#game').screenshot(path='/tmp/magic.png')
  print(errors);assert not errors
 

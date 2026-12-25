@@ -16,6 +16,6 @@
 @media(max-width:750px) and (orientation:portrait){
 #game{width:98vw}#orders{font-size:3vw;flex-wrap:wrap;justify-content:center;gap:1vw}
 #orders input{width:16vw;height:34px}#game #orders button{min-width:10vw}
-#orders #troopStatus{margin:0 auto;text-align:center}#orders:has(#baseKind:not([hidden])) #troopStatus{order:-1}#baseKind{min-height:32px}
+#orders #troopStatus{margin:0 auto;text-align:center}
 }
 @media(max-width:750px){.orderTip{display:none}}

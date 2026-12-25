@@ -56,5 +56,7 @@ with sync_playwright() as pw:
   t.locator('.flag').first.click()
   t.locator('.pin.active').click()
   assert t.evaluate('faction===4&&level===0&&!game.hidden')
+  assert t.locator('#baseKind,#baseSlot,#fieldTools select').count()==0
+  assert t.locator('#fieldTools #radarToggle,#fieldTools #magic,#fieldTools #musterBtn').count()==3
   assert not errors,errors
   print('DLC OK')

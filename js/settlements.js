@@ -1,4 +1,3 @@
-baseSlot.append(baseKind)
 const hamlets=new Image(),keeps=new Image()
 hamlets.src='assets/models/buildings/villages-towers.png';keeps.src='assets/models/buildings/castles.png'
 const architecture=a=>a.o===1?faction:a.o===2?(a.realm??enemy):a.culture??scene

@@ -17,7 +17,6 @@
 #inspector{border-right:1px solid #bba16855;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.33cqw;padding:0 .55cqw}
 #siteTitle{font:bold 1.65cqw Georgia;color:#f6d79a}
 #siteInfo,#statsLine{font:500 1.02cqw/1.26 system-ui;color:#c1d1d1}
-#game #baseKind{width:90%;font:600 1cqw system-ui!important;border:1px solid #917952;border-radius:5px}
 #stationed{display:flex;gap:.3cqw;overflow:auto}
 #stationed:empty,#statsLine:empty{display:none}
 #game #stationed button{flex:none;padding:0;border-radius:50%;border:1px solid #997847}
@@ -43,7 +42,7 @@
 #game #radar{flex-direction:column}#game #zoom button{font-size:3vw}
 #game #hint{font:500 2.6vw/1.2 system-ui;height:8vw}
 #game #clockBar{font-size:2.3vw}
-#inspector{border:none;gap:1vw}#siteTitle{font-size:4vw}#siteInfo,#statsLine,#game #baseKind{font-size:2.8vw!important}
+#inspector{border:none;gap:1vw}#siteTitle{font-size:4vw}#siteInfo,#statsLine{font-size:2.8vw!important}
 #stationed canvas{width:8vw}#actions{grid-column:1/-1}
 #game #tabs{display:flex;flex-wrap:wrap;gap:1vw;margin-bottom:1vw}
 #game #tabs button{font-size:2.9vw;padding:.65vw 1vw;min-height:33px}
