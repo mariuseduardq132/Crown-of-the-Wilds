@@ -16,6 +16,12 @@ const sides=new Set(nodes.map(a=>a.o)), [x,y]=atlasPoint(level,faction)
 const central=level%12===11,border=Math.abs(x-50)<=5||Math.abs(y-50)<=6
 if(sides.size!==(central?8:border?3:2))throw Error('Sides '+[faction,level,sides.size])
 if(state.realms&&new Set([faction,...Object.values(state.realms).map(b=>b.nation)]).size!==sides.size)throw Error('Duplicate nation')
+if(nodes.filter(a=>a.castle).length>(sides.size===3?3:2))throw Error('castle cap')
+for(const a of nodes){
+ const connected=lanes.filter(l=>l[0]===a||l.at(-1)===a)
+ const entries=new Set(connected.map(l=>l[0]===a?l[l.start]:l[l.end]))
+ if(entries.size!==1||dist(a,[...entries][0])<10)throw Error('driveway '+[level,faction,nodes.indexOf(a)])
+}
 if(smallFront()){
  if(!border||nodes.length!==5||[1,2,4].some((id,i)=>nodes.filter(a=>a.o===id).length!==(i?2:1)))throw Error('Distribution')
  if(!links.some(([i,j])=>nodes[i].o>1&&nodes[j].o>1&&nodes[i].o!==nodes[j].o))throw Error('Missing rival road')

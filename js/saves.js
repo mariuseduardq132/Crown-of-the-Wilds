@@ -2,7 +2,7 @@ const baseSites=j=>[4,6,8,9,9,11,7,8,9,9,10,11,12,13,8,8,9,9,10,10,11,12,12,13][
 const keyOf=s=>'wilds.v5.'+s
 function capture(){
  const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y}
- return {version:7,roads:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
+ return {version:7,roads:lanes.some(l=>l.start!=null)?6:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
  team:team.map(({path,dest,home,...u})=>({...u,path:path.map(ref),dest:ref(dest),home:ref(home)})),
  records:factions.map((_,i)=>['quest','skills','notes'].map(k=>campaignStore.getItem('wilds.'+k+i)))}
 }
@@ -15,7 +15,9 @@ function validateSave(d){
  const list=(a,n)=>Array.isArray(a)&&a.length==n
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)
  if(![5,6,7].includes(d?.version)||!int(d.faction,8)||!int(d.enemy,8)||!int(d.level,24)||!list(d.stock,d.version===7?2:6)||!d.stock.every(Number.isFinite)||(!list(d.route,15)&&!list(d.route,25))||!d.route.every(i=>int(i,8))||!list(d.progress,8)||!d.progress.every(i=>int(i,25))||!list(d.learn,7)||!d.learn.every(l=>int(l.rank,10)&&Number.isFinite(l.xp))||!d.state||!list(d.state.gear,4)||!point(d.view)||!Number.isFinite(d.time)||!Array.isArray(d.nodes)||d.nodes.length>16||d.nodes.length<4||!d.nodes.every(n=>point(n)&&Array.isArray(n.extra))||!Array.isArray(d.team)||d.team.length>1250||!d.team.every(u=>point(u)&&Array.isArray(u.path)&&u.path.length<3000&&int(u.i,13))||!['Story',...modes].includes(d.session))throw Error('Invalid save')
- if(d.nodes.length!==baseSites(d.level)+Number(!!d.nodes.at(-1).tower)||!int(d.ratings,5)||!int(d.custom?.land,8)||!int(d.custom?.house||0,6)||!Array.isArray(d.visited)||!d.journal||!Number.isFinite(d.view.z)||d.view.z<1||d.view.z>3||!Number.isFinite(d.ai)||!Number.isFinite(d.held)||d.team.some(u=>!Number.isFinite(u.hp+u.atk+u.max+u.speed+u.range))||d.nodes.some(a=>!int(a.o,3)||!Number.isFinite(a.n+a.cap+a.tier)))throw Error('Malformed state')
+ const compact=d.session==='Story'&&compactMissions.includes(d.level)&&d.nodes.length===5
+ const validSide=o=>int(o,3)||(d.session==='Story'&&[4,8,16,32,64,128].includes(o)&&int(d.state.realms?.[o]?.nation,8))
+ if((!compact&&d.nodes.length!==baseSites(d.level)+Number(!!d.nodes.at(-1).tower))||!int(d.ratings,5)||!int(d.custom?.land,8)||!int(d.custom?.house||0,6)||!Array.isArray(d.visited)||!d.journal||!Number.isFinite(d.view.z)||d.view.z<1||d.view.z>3||!Number.isFinite(d.ai)||!Number.isFinite(d.held)||d.team.some(u=>!Number.isFinite(u.hp+u.atk+u.max+u.speed+u.range))||d.nodes.some(a=>!validSide(a.o)||!Number.isFinite(a.n+a.cap+a.tier)))throw Error('Malformed state')
  if(!Array.isArray(d.records)||!list(d.records,8)||d.records.some(v=>!list(v,3))||d.route[d.level+1]!==d.enemy||!(d.sel==null||int(d.sel,d.nodes.length))||!Number.isFinite(d.state.morale)||!Number.isFinite(d.state.rep)||!Number.isFinite(d.state.foe)||!Number.isFinite(d.readyAt))throw Error('Invalid campaign')
  for(const record of d.records){
  if(record[1]){const data=JSON.parse(record[1]);if(!list(data,7)||!data.every(l=>int(l.rank,10)&&Number.isFinite(l.xp)))throw Error('Invalid evolution')}
@@ -41,7 +43,8 @@ function restore(raw){
  }
  importMedals(d)
  session=d.session;custom=d.custom;faction=d.faction;route=d.route;pageRealm=faction>>2
- oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level)}finally{oldLayout=false}
+ legacyFull=d.nodes.length>5&&compactMissions.includes(d.level)
+ legacyRoads=d.roads!==6;oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level)}finally{oldLayout=false;legacyFull=false;legacyRoads=false}
  d.nodes.forEach((v,i)=>Object.assign(nodes[i],Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__'))))
  for(const a of nodes){
  a.tier=clamp(a.tier,1,3)
@@ -61,7 +64,7 @@ function restore(raw){
  for(const u of team)u.assigned=true
  field=team.filter(v=>!sheltered(v))
  for(let u of team){u.dest=resolve(u.dest);u.home=resolve(u.home);u.path=u.path.map(resolve).filter(Boolean)}
- if(d.roads!==5){
+ if(![5,6].includes(d.roads)){
  for(const u of field){
  if(blocked[indexAt(u)])Object.assign(u,walkablePoint(u))
  if(!formations.has(u.company)&&u.dest)u.path=astar(u,u.dest)

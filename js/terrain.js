@@ -16,11 +16,13 @@ const patterns=[
 [[163,157],[65,83],[71,209],[254,117],[393,66],[412,203],[339,156],[166,63],[248,213]],
 [[53,139],[118,69],[113,211],[238,143],[363,67],[361,212],[423,140],[228,61],[242,215],[147,141],[333,140]]]
 // Two rival domains meet at the ford. The player can choose either approach.
+const compactMissions=[8,10,16,13]
+let legacyFull=false
 function smallFront(){
- return session==='Story'&&[8,10,16,13].includes(level)
+ return !legacyFull&&session==='Story'&&compactMissions.includes(level)
 }
 function fiveSites(){
- const kind=[8,10,16,13].indexOf(level)
+ const kind=compactMissions.indexOf(level)
  const points=[
   [[68,136],[417,71],[410,212],[224,63],[248,205]],
   [[243,63],[71,210],[412,210],[103,83],[356,97]],
@@ -34,6 +36,45 @@ function fiveSites(){
  }))
  links=[[0,3],[3,1],[1,2],[2,4],[4,0]]
 }
+// Retain the old junction as the road centre. The gate gets its own short spur.
+function placeGates(){
+ const roadPoints=lanes.flat()
+ const drives=nodes.map((a,i)=>{
+  const hub={x:a.x,y:a.y,junction:i}
+  const radius=a.castle?29:a.tower?22:25
+  const nearby=roadPoints.filter(p=>dist(p,a)<radius+36)
+  let best=-Infinity,gate=hub
+  for(const length of [radius,radius*.79,radius*.58]){
+   for(let j=-12;j<12;j++){
+    const angle=j*Math.PI/12
+    const x=hub.x+Math.sin(angle)*length,y=hub.y-Math.cos(angle)*length
+    if(x<33||x>607||y<54||y>296||Math.abs(y-waterY(x))<23)continue
+    if(nodes.some(b=>a!==b&&dist({x,y},b)<72))continue
+    let safe=true
+    for(let k=1;k<=6;k++){
+     const px=hub.x+(x-hub.x)*k/6,py=hub.y+(y-hub.y)*k/6
+     if(Math.abs(py-waterY(px))<18){safe=false;break}
+    }
+    if(!safe)continue
+    let gap=length
+    for(const p of nearby)gap=Math.min(gap,Math.hypot(p.x-x,p.y-y))
+    const score=gap+Math.cos(angle)*5+length*.1
+    if(score>best){best=score;gate={x,y}}
+   }
+  }
+  if(best<0)return [a]
+  Object.assign(a,gate)
+  return [a,...[.25,.5,.75].map(t=>({x:a.x+(hub.x-a.x)*t,y:a.y+(hub.y-a.y)*t})),hub]
+ })
+ for(const [k,l] of lanes.entries()){
+  const [i,j]=links[k]
+  const lane=[...drives[i],...l.slice(1,-1),...drives[j].slice().reverse()]
+  lane.start=drives[i].length-1;lane.end=lane.length-drives[j].length
+  lanes[k]=lane
+  paths[i][j].p=lane;paths[j][i].p=lane.slice().reverse()
+ }
+}
+
 function plan(){
  region=session==='Story'?regionAt(level,faction):{flow:1}
  pilotBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
@@ -65,6 +106,11 @@ function plan(){
  if(smallFront())fiveSites()
  else expandMap()
  for(const a of nodes){a.x*=4/3;a.y*=4/3}
+ const roadside=session==='Story'&&!legacyRoads
+ if(roadside&&!smallFront()){
+  const capitals=campaignBases()
+  nodes.forEach((a,i)=>{if(!capitals.includes(i))a.castle=false})
+ }
  surveyRiver();if(!smallFront())thinRoads()
  paths=nodes.map((a,i)=>nodes.map((b,j)=>({d:i==j?0:Infinity,p:[a]})))
  lanes=links.map(([i,j],index)=>{
@@ -80,6 +126,7 @@ function plan(){
  paths[i][j]={d,p:pts};paths[j][i]={d,p:pts.slice().reverse()}
  return pts
  })
+ if(roadside)placeGates()
  for(let k in nodes)for(let i in nodes)for(let j in nodes){
  let a=paths[i][k],b=paths[k][j]
  if(a.d+b.d<paths[i][j].d)paths[i][j]={d:a.d+b.d,p:a.p.concat(b.p.slice(1))}
@@ -98,16 +145,41 @@ function landscape(){
  roadPaint(g)
  return ground
 }
+// A world-space pigment mask keeps intersections continuous even where three
+// territories meet. Blur the colours only, never the wheel tracks or stones.
+const roadMetals=['#c8a576','#b4cbd7','#dda85e','#9a778e','#98877c','#c7ba8a','#a06147','#aba3c8']
+function roadSurface(g){
+ const swatch=document.createElement('canvas'),blend=document.createElement('canvas')
+ swatch.width=blend.width=160;swatch.height=blend.height=83
+ const s=swatch.getContext('2d'),b=blend.getContext('2d')
+ for(let y=0;y<83;y++)for(let x=0;x<160;x++){
+  s.fillStyle=roadMetals[landAt(4*x+2,4*y+2)]
+  s.fillRect(x,y,1,1)
+ }
+ b.filter='blur(3px)';b.drawImage(swatch,0,0)
+ const pattern=g.createPattern(blend,'repeat')
+ pattern.setTransform(new DOMMatrix().scale(4))
+ return pattern
+}
 function roadPaint(g){
  seed=413+97*level+faction
  g.lineJoin=g.lineCap='round'
+ const surface=roadSurface(g)
+ const roads=lanes.map(l=>l.start==null?l:l.slice(l.start,l.end+1))
  // Stroke every branch together so the shoulders stay outside the junctions.
  g.beginPath()
- for(const lane of lanes){
+ for(const lane of roads){
   g.moveTo(lane[0].x,lane[0].y)
   for(const q of lane)g.lineTo(q.x,q.y)
  }
  for(let [w,k] of [[ROAD+5,'#482b1633'],[ROAD+2,'#81614066'],[ROAD,'#b89770a6'],[ROAD-3,'#ceae84be'],[ROAD-7,'#ceac88bb'],[ROAD-11,'#dabb94ae']]){g.strokeStyle=k;g.lineWidth=w;g.stroke()}
+ g.save();g.strokeStyle=surface
+ for(const [w,alpha] of [[ROAD+1,.32],[ROAD-2,.67],[ROAD-5,.72]]){
+  g.lineWidth=w;g.globalAlpha=alpha;g.stroke()
+ }
+ g.restore()
+ // Draw each driveway only once, regardless of the number of outgoing roads.
+ const connected=new Set()
  // Paving fades into dirt at the edge of each settlement, once per terrain bake.
  for(const a of nodes){
  const reach=a.castle?52:a.tower?35:30
@@ -115,6 +187,17 @@ function roadPaint(g){
  for(const lane of lanes){
  if(lane[0]!==a&&lane.at(-1)!==a)continue
  const road=lane[0]===a?lane:lane.slice().reverse()
+ if(lane.start!=null){
+  if(connected.has(a))continue
+  connected.add(a)
+  const hub=road.find(p=>p.junction!=null)
+  if(hub){
+   g.beginPath();g.moveTo(a.x,a.y);g.lineTo(hub.x,hub.y)
+   for(const [width,colour] of [[15,'#54372847'],[12,surface],[8,'#fff0cc29']]){
+    g.strokeStyle=colour;g.lineWidth=width;g.stroke()
+   }
+  }
+ }
  let distance=0,next=7,row=0
  for(let j=1;j<road.length&&next<reach;j++){
  const p=road[j-1],q=road[j],d=dist(p,q)
@@ -122,7 +205,7 @@ function roadPaint(g){
  while(next<=distance+d&&next<reach){
  const t=(next-distance)/d
  g.save();g.translate(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t);g.rotate(Math.atan2(q.y-p.y,q.x-p.x))
- for(let i=-3;i<=3;i++){
+ for(let i=-2;i<=2;i++){
  const y=i*2.95+(row%2?1.4:0)
  const fade=(1-next/reach)*Math.min(1,(11-Math.abs(y))*.4)
  const noise=.5+.5*Math.sin(j*51+i*13+row*19)
@@ -140,8 +223,8 @@ function roadPaint(g){
  }
  }
  // Press local chips into the road margins, baked once per terrain change.
- const nearJoin=(p,lane)=>lanes.some(other=>other!==lane&&other.some(q=>Math.abs(p.x-q.x)<ROAD&&dist(p,q)<ROAD))
- for(const lane of lanes){
+ const nearJoin=(p,lane)=>roads.some(other=>other!==lane&&other.some(q=>Math.abs(p.x-q.x)<ROAD&&dist(p,q)<ROAD))
+ for(const lane of roads){
  // Wear along the curved road, painted once into the terrain cache.
  for(let j=1;j<lane.length;j++){
  const a=lane[j-1],b=lane[j],d=dist(a,b)
@@ -163,6 +246,13 @@ function roadPaint(g){
   g.beginPath();g.ellipse(0,edge,width,.62,.18*side,0,7);g.fill()
   g.fillStyle=verge[2]+'ae';g.fillRect(-width*.8,edge-.5,width*1.35,.46)
  }
+ // Road masonry and soil speckles reflect the local stone.
+ const material=landAt(a.x,a.y),stone=geology[material]
+ if(j%2===0){
+  g.fillStyle=stone[1]+'55'
+  g.fillRect(0,side*7,d*.85,.85)
+  g.fillStyle=stone[2]+'a8';g.fillRect(0,side*7-.33,d*.78,.38)
+ }
  const rut=side*4+.3*Math.sin(j*.5)
  g.fillStyle='#77432228';g.fillRect(0,rut,d+.2,1.1)
  g.fillStyle='#fff4c044';g.fillRect(0,rut+1,d,.4)
@@ -178,7 +268,7 @@ function roadPaint(g){
  }
  g.restore()
  }
- for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*65)];g.fillStyle=n%2?'#61462845':'#fff6d474';g.fillRect(q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6)}
+ for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*lane.length)];g.fillStyle=n%2?'#61462845':'#fff6d474';g.fillRect(q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6)}
  }
 }
 const goods=new Image()

@@ -70,16 +70,16 @@ function courtyard(g,a){
  const trails=[]
  const gateY=castle?5:tower?3:3.5
  const realm=architecture(a),snow=realm===1||realm===7
- const dust=snow?'#bdb7aa':realm===2?'#d4a063':'#bc9367'
+ const dust=roadMetals[realm]
  const onPath=(dx,dy)=>trails.some(q=>(q.x-dx)**2+(q.y-dy)**2<q.r*q.r)
  // Broken contours in the local soil, underneath roads and threshold stones.
  const saved=seed
  seed=13+Math.floor(x*19+y*103)
- softSpot(g,0,0,w*1.63,w*.86,p[0]+'c9')
+ softSpot(g,0,0,w*1.12,w*.48,p[0]+'94')
  for(let j=0;j<68;j++){
-  const t=j*2.4,r=.78+rand()*.57
+  const t=j*2.4,r=.64+rand()*.42
   const dx=Math.cos(t)*w*r,dy=Math.sin(t)*w*r*.47
-  softSpot(g,dx,dy,4+rand()*6,2+rand()*3,p[j%4?0:3]+'4f')
+  if(!onRoadAt(x+dx,y+dy))softSpot(g,dx,dy,2+rand()*4,1+rand()*2,p[j%4?0:3]+'36')
  }
  seed=saved
  function pathTo(dx,dy,side){
@@ -92,15 +92,27 @@ function courtyard(g,a){
    const t=j/26,u=1-t
    const xx=3*u*u*t*ax+3*u*t*t*bx+t*t*t*dx
    const yy=u*u*u*gateY+3*u*u*t*ay+3*u*t*t*by+t*t*t*dy
-   const r=side?3.2:4.7+5.9*t
+   const r=side?2.45:3.9+1.6*t
    trails.push({x:xx,y:yy,r:r+.8})
-   softSpot(g,xx,yy,r*1.35,r*1.05,dust+(side?'42':'6a'))
+   if(!j){g.beginPath();g.moveTo(xx,yy)}
+   else g.lineTo(xx,yy)
+   if(j===26){
+    g.strokeStyle=dust+(side?'61':'74');g.lineWidth=r*1.76;g.stroke()
+   }
   }
  }
  for(const l of lanes){
  const rev=l.at(-1)===a
  if(!rev&&l[0]!==a)continue
- const q=(rev?l.slice().reverse():l).find(q=>dist(a,q)>w+9)||l[rev?0:l.length-1]
+ const line=rev?l.slice().reverse():l
+ if(l.start!=null){
+  for(const q of line){
+   trails.push({x:q.x-x,y:q.y-y,r:5})
+   if(q.junction!=null)break
+  }
+  break
+ }
+ const q=line.find(q=>dist(a,q)>w+9)||line.at(-1)
  pathTo(q.x-x,q.y-y,false)
  }
  if(a.o)for(const lot of lots)if(lot.a===a){

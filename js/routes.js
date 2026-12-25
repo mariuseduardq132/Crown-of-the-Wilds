@@ -1,4 +1,5 @@
 // One channel and one set of bridges for both the painter and path finder.
+let legacyRoads=false
 let channel=null,crossings=[]
 const campaignStops=[
  [[16,21],[33,30],[50,17],[68,28],[84,19],[90,48],[81,76],[63,68],[46,82],[26,77],[14,51],[50,50]],
@@ -140,7 +141,7 @@ function thinRoads(){
  }
  for(const {i,j} of edges)if(group[i]!==group[j]&&room(i)&&room(j))add(i,j)
  // Close only loops that eliminate a real detour. Keep the two-gate limit.
- for(let round=0;round<(nodes.length>=10?2:1);round++){
+ for(let round=0;round<(story&&!legacyRoads?Number(nodes.length>=8):nodes.length>=10?2:1);round++){
  const travel=nodes.map((_,i)=>nodes.map((_,j)=>i===j?0:Infinity))
  for(const [i,j] of chosen)travel[i][j]=travel[j][i]=dist(nodes[i],nodes[j])
  for(let k=0;k<nodes.length;k++)for(let i=0;i<nodes.length;i++)for(let j=0;j<nodes.length;j++)
@@ -148,6 +149,7 @@ function thinRoads(){
  let best=null,benefit=0
  for(const {i,j,cost} of edges){
  if(story&&nodes[i].o!==nodes[j].o&&chosen.filter(([x,y])=>nodes[x].o!==nodes[y].o).length>=2)continue
+ if(story&&!legacyRoads&&(nodes[i].castle||nodes[j].castle))continue
  if(cost>335||!room(i)||!room(j))continue
  const direct=dist(nodes[i],nodes[j])
  const saving=travel[i][j]-direct*(round?2:1.55)

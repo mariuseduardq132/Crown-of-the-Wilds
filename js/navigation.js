@@ -81,7 +81,19 @@ function roadRoute(a,b){
  return result
 }
 function astar(a,b){
- const lane=roadRoute(a,b)
+ let lane=roadRoute(a,b)
+ // A through route must not walk up a driveway and immediately back out.
+ if(lane&&session==='Story'){
+  const route=[],junctions=new Map()
+  for(const p of lane){
+   if(p.junction!=null){
+    if(junctions.has(p)){route.length=junctions.get(p);continue}
+    junctions.set(p,route.length+1)
+   }
+   route.push(p)
+  }
+  lane=route
+ }
  if(lane?.length&&lane.every(p=>!blocked[indexAt(p)]))return lane.map(({x,y})=>({x,y}))
  if(blocked[indexAt(b)])b=walkablePoint(b)
  const start=indexAt(a),goal=indexAt(b),front=[start],score=new Float32Array(3360).fill(Infinity),prev=new Int16Array(3360).fill(-1)

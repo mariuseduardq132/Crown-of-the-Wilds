@@ -23,8 +23,12 @@ with sync_playwright() as pw:
   battle(n);paused=true
   const sides=[...new Set(nodes.map(a=>a.o))]
   if(sides.length!==(n===6?2:n===11?8:3))throw Error('nations '+sides)
-  for(let i=0;i<1650&&!end;i++)tick(.05)
-  const armies=new Set(team.filter(u=>!u.boss).map(u=>u.o))
+  // Eliminated courts can lose all soldiers before the last tick.
+  const armies=new Set()
+  for(let i=0;i<1650&&!end;i++){
+   tick(.05)
+   for(const u of team)if(!u.boss&&u.o>1)armies.add(u.o)
+  }
   results.push([n+1,sides.length,armies.size,nodes.map(a=>a.o),team.length])
   if(armies.size<sides.length-1)throw Error('AI inactive '+JSON.stringify(results))
  }
