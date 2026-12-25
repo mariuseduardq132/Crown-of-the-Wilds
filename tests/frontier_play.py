@@ -19,10 +19,10 @@ with sync_playwright() as pw:
  t.wait_for_function('()=>nationals.naturalWidth&&sheet.naturalWidth&&marchArt.every(i=>i.naturalWidth)')
  print(t.evaluate("""()=>{
  const results=[]
- for(const n of [6,8,10,11]){
+ for(const n of [5,6,8,10,11]){
   battle(n);paused=true
   const sides=[...new Set(nodes.map(a=>a.o))]
-  if(sides.length!==(n===6?2:n===11?8:3))throw Error('nations '+sides)
+  if(sides.length!==(n===6||n===10?2:n===11?8:3))throw Error('nations '+sides)
   // Eliminated courts can lose all soldiers before the last tick.
   const armies=new Set()
   for(let i=0;i<1650&&!end;i++){

@@ -192,7 +192,20 @@ function bridge(g,x,y,angle){
  g.save();g.translate(x,y)
  softSpot(g,1,1,21,23,'#17101abb')
  g.shadowColor='#201610b0';g.shadowBlur=7;g.shadowOffsetX=4;g.shadowOffsetY=6
+ g.imageSmoothingQuality='high'
  g.drawImage(stoneBridge,-31,-21,62,42)
+ g.shadowColor='transparent'
+ // Stone parapets cast short shadows across the paving. Leave the masonry visible.
+ for(const side of [-1,1]){
+  const shade=g.createLinearGradient(8*side,0,3*side,0)
+  shade.addColorStop(0,'#2d180c85');shade.addColorStop(1,'#2d180c00')
+  g.fillStyle=shade;g.fillRect(3*side,-16,5*side,32)
+  for(const end of [-1,1]){
+   const glow=g.createRadialGradient(side*10,end*14,0,side*10,end*14,4)
+   glow.addColorStop(0,'#ffe39288');glow.addColorStop(1,'#ffb02800')
+   g.fillStyle=glow;g.fillRect(side*10-4,end*14-4,8,8)
+  }
+ }
  g.restore();return
  }
  g.save();g.translate(x,y);g.rotate(angle)

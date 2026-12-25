@@ -33,9 +33,9 @@ function layoutPlots(){
  for(let j=0;j<24;j++){
  const t=Math.PI*j/12
  const p={a,slot,x:a.x+r*Math.cos(t),y:a.y+r*.86*Math.sin(t)}
- if(p.x<13||p.x>627||p.y<25||p.y>318)continue
+ if(p.x<13||p.x>627||p.y<25||p.y>318||blocked[indexAt(p)]||inStream(p.x,p.y))continue
  let cost=r*.25+Math.abs(p.y-a.y)*.15
- if(Math.abs(p.y-waterY(p.x))<21)cost+=500
+ if(Math.abs(p.y-waterY(p.x))<21+lakeWidth(p.x))cost+=500
  if(Math.abs(p.x-a.x)<27)cost+=220
  if(dist(p,bannerPoint(a))<24)cost+=250
  for(const b of nodes)if(b!==a){

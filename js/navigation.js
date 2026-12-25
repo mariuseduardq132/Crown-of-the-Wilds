@@ -3,7 +3,12 @@ const pavement=new Uint8Array(640*332)
 const onRoadAt=(x,y)=>pavement[Math.floor(y)*640+Math.floor(x)]
 const grid=new Map(),cell=32,clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 let blocked,forest,lights,lastSight,visited
+// The coarse navigation grid alone leaves passable slivers at river bends.
+function inStream(x,y){
+ return Math.abs(y-waterY(x))<6.4+lakeWidth(x)&&!crossings.some(p=>Math.abs(p.x-x)<=8&&Math.abs(p.y-y)<=20)
+}
 function makeGrid(){
+ surveyLake()
  routesByTile.clear()
  // Cost per 8px cell, shared by every squad. Branches join wherever roads meet.
  pavement.fill(0)
@@ -26,12 +31,29 @@ function makeGrid(){
  blocked=new Uint8Array(80*42);forest=new Uint8Array(blocked.length)
  for(let i=0;i<blocked.length;i++){
  const p=center(i)
- if(Math.abs(waterY(p.x)-p.y)<9&&!crossings.some(q=>Math.abs(q.x-p.x)<=11))blocked[i]=1
+ if(Math.abs(waterY(p.x)-p.y)<9+lakeWidth(p.x)&&!crossings.some(q=>Math.abs(q.x-p.x)<=11))blocked[i]=1
  }
  visited=[];lastSight=-1;lights=[]
 }
 function indexAt(p){return clamp(Math.floor(p.x/8),0,79)+80*clamp(Math.floor(p.y/8),0,41)}
 function center(i){return {x:i%80*8+4,y:Math.floor(i/80)*8+4}}
+// Only explicit road orders use a centreline anchor. Spells and combat keep their own targets.
+function movementTarget(p,site){
+ if(site&&nodes.includes(site))return site
+ if(p.x<0||p.y<0||p.x>=640||p.y>=332||!onRoadAt(p.x,p.y)||inStream(p.x,p.y))return null
+ let best=Infinity,point=null
+ for(const l of lanes)for(let k=0;k<l.length;k++){
+  const q=l[k],d=(p.x-q.x)**2+(p.y-q.y)**2
+  if(d>=best||d>((k<l.start||k>l.end)?7:ROAD/2)**2||blocked[indexAt(q)])continue
+  best=d;point=q
+ }
+ return point&&{x:point.x,y:point.y,roadStop:true}
+}
+function pavedLine(a,b){
+ const n=Math.ceil(dist(a,b)/2)
+ for(let i=1;i<n;i++)if(!onRoadAt(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false
+ return true
+}
 // A changed order enters the graph at a nearby road, not at a distant gate.
 function roadRoute(a,b){
  const from=nodes.indexOf(a),to=nodes.indexOf(b)
@@ -46,7 +68,7 @@ function roadRoute(a,b){
  const gap=(l[k].x-p.x)**2+(l[k].y-p.y)**2
  if(gap<d){at=k;d=gap}
  }
- if(!straight(p,l[at]))continue
+ if(!straight(p,l[at])||b.roadStop&&onRoadAt(p.x,p.y)&&!pavedLine(p,l[at]))continue
  const gap=Math.sqrt(d)
  best=Math.min(best,gap)
  hits.push({l,at,gap})
@@ -54,7 +76,7 @@ function roadRoute(a,b){
  return hits.filter(h=>h.gap<=best+5)
  }
  // Use a short final walk from the nearest reachable road for open ground.
- if(from<0&&to<0&&dist(a,b)<35&&straight(a,b))return [b]
+ if(from<0&&to<0&&dist(a,b)<35&&straight(a,b)&&(!b.roadStop||pavedLine(a,b)))return [b]
  const ends=to<0?snaps(b):[null]
  if(!ends.length)return null
  const starts=from<0?snaps(a):[null]
@@ -74,6 +96,12 @@ function roadRoute(a,b){
  low=total;result=route
  }
  for(const s of starts)for(const e of ends){
+ if(s&&e&&s.l!==e.l&&s.l.start!=null){
+  // Join neighbouring sections at their shared fork without paying for a trip to the gate.
+  for(const i of [s.l.start,s.l.end])for(const j of [e.l.start,e.l.end]){
+   if(s.l[i]===e.l[j])consider([...sections(s.l,s.at,i),...sections(e.l,j,e.at)])
+  }
+ }
  if(s&&e&&s.l===e.l)consider(sections(s.l,s.at,e.at))
  for(const x of legs(s,from))for(const y of legs(e,to))
  consider([...x.p,...paths[x.id][y.id].p,...y.p.slice().reverse()])
@@ -232,5 +260,5 @@ function trackPoint(track,s,side){
  const t=clamp((s-a.s)/d,0,1)
  const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t
  const p={x:x-(b.y-a.y)*side/d,y:y+(b.x-a.x)*side/d}
- return blocked[indexAt(p)]?{x,y}:p
+ return blocked[indexAt(p)]||inStream(p.x,p.y)?{x,y}:p
 }

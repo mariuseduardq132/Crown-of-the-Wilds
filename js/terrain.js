@@ -16,13 +16,13 @@ const patterns=[
 [[163,157],[65,83],[71,209],[254,117],[393,66],[412,203],[339,156],[166,63],[248,213]],
 [[53,139],[118,69],[113,211],[238,143],[363,67],[361,212],[423,140],[228,61],[242,215],[147,141],[333,140]]]
 // Two rival domains meet at the ford. The player can choose either approach.
-const compactMissions=[8,10,16,13]
+const compactMissions=[8,10,16,13,7,17]
 let legacyFull=false
 function smallFront(){
- return !legacyFull&&session==='Story'&&compactMissions.includes(level)
+ return !legacyFull&&session==='Story'&&compactMissions.includes(level)&&(legacyAtlas||localRivals(level,faction).length===2)
 }
 function fiveSites(){
- const kind=compactMissions.indexOf(level)
+ const kind=compactMissions.indexOf(level)%4
  const points=[
   [[68,136],[417,71],[410,212],[224,63],[248,205]],
   [[243,63],[71,210],[412,210],[103,83],[356,97]],
@@ -465,7 +465,8 @@ let previewPath
 function movePreview(source,p){
  const start=indexAt(source)
  if(previewPath?.map===lanes&&previewPath.start===start&&previewPath.p===p)return previewPath.line
- const line=astar(source,nodes.includes(p)?p:walkablePoint(p))
+ const target=movementTarget(p,nodes.includes(p)?p:siteAt(p))
+ const line=target?astar(source,target):[]
  previewPath={map:lanes,start,p,line}
  return line
 }
@@ -547,30 +548,34 @@ function river(g){
  g.save()
  // Broken alluvial shelves, tinted by the land on each side.
  for(let side of [-1,1])for(let x=2;x<640;x+=3){
- const y=waterY(x)+side*(7+1.6*Math.sin(x*.13)+.6*Math.sin(x*.49))
+ const y=waterY(x)+side*(lakeWidth(x)+7+1.6*Math.sin(x*.13)+.6*Math.sin(x*.49))
  const p=geology[landAt(x,y)]
  g.fillStyle=p[0]+'69'
  g.beginPath();g.ellipse(x,y,5,2.1,Math.atan2(waterY(x+2)-waterY(x-2),4),0,7);g.fill()
  }
  for(let [w,k] of [[17,'#50332544'],[14,'#754f32'],[12,'#ba9b69'],[10,'#b5ddd5'],[9,'#469da9'],[6,'#317c90'],[3,'#286779']]){
  g.beginPath()
- for(let x=0;x<=640;x++)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39)
+ for(let x=0;x<=640;x++)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39-lakeWidth(x))
+ if(region.pool){
+  for(let x=640;x>=0;x--)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39+lakeWidth(x))
+  g.fillStyle=k;g.fill()
+ }
  g.lineWidth=w;g.strokeStyle=k;g.stroke()
  }
  for(let j=0;j<20;j++){
  const off=(rand()-.5)*8
  g.beginPath()
- for(let x=0;x<=640;x+=2)g.lineTo(x,waterY(x)+off+Math.sin(x*.17+j)*.58)
+ for(let x=0;x<=640;x+=2)g.lineTo(x,waterY(x)+off*(1+lakeWidth(x)/5)+Math.sin(x*.17+j)*.58)
  g.lineWidth=rand()*.9;g.strokeStyle=j%3?'#64dbce44':'#082f514d';g.stroke()
  }
  for(let i=0;i<2000;i++){
  let x=rand()*640,y=waterY(x),r=rand()
  if(r<.76){
- let side=rand()<.5?1:-1,d=side*(5+rand()*3.2)
+ let side=rand()<.5?1:-1,d=side*(lakeWidth(x)+5+rand()*3.2)
  g.fillStyle=['#e1c49d','#75634a','#433934','#bdbdaf','#8a8268'][i%5]
  g.beginPath();g.ellipse(x,y+d,.28+rand()*1.1,.2+rand()*.65,0,0,7);g.fill()
  }else{
- let d=rand()*8-4,len=rand()*6+.6
+ let d=(rand()-.5)*(8+2*lakeWidth(x)),len=rand()*6+.6
  g.beginPath();g.moveTo(x,y+d);g.lineTo(x+len,waterY(x+len)+d)
  g.strokeStyle=i%3?'#aeebea66':'#e7ffffaa';g.lineWidth=.2+rand()*.38;g.stroke()
  }
@@ -579,14 +584,14 @@ function river(g){
  for(let x=4;x<637;x+=5+rand()*12){
  if(crossings.some(v=>Math.abs(v.x-x)<18))continue
  const side=rand()<.5?1:-1,y=waterY(x),p=geology[landAt(x,y+side*9)]
- const bank=y+side*(6+rand()*2)
+ const bank=y+side*(lakeWidth(x)+6+rand()*2)
  const size=1.1+rand()*1.8
  rock(g,x,bank,size,p)
  rock(g,x+size*1.3,bank+.35,size*.52,p)
  if(!onRoadAt(x,bank+side*3))rushes(g,x-1,bank+side*1.3,size*1.45,p)
  g.strokeStyle='#d5fff3bb';g.lineWidth=.42
- g.beginPath();g.moveTo(x-3,y+side*4)
- g.quadraticCurveTo(x,y+side*2.7,x+4,waterY(x+4)+side*4.2);g.stroke()
+ g.beginPath();g.moveTo(x-3,y+side*(4+lakeWidth(x-3)))
+ g.quadraticCurveTo(x,y+side*(2.7+lakeWidth(x)),x+4,waterY(x+4)+side*(4.2+lakeWidth(x+4)));g.stroke()
  }
  g.restore()
 }
@@ -732,7 +737,7 @@ function currentArt(){
  for(let i=0;i<n;i++){
   const x=(640+i*93+region.flow*time*(6+i%4)%640)%640
   if(crossings.some(v=>Math.abs(v.x-x)<19))continue
-  const offset=i%4?3*Math.sin(i*37):Math.sin(i)*5.3
+  const offset=i%4?(3+lakeWidth(x)*.68)*Math.sin(i*37):Math.sin(i)*5.3
   const len=2+i%6
   c.globalAlpha=.32+.27*Math.sin(i+time*2)
   c.beginPath();c.moveTo(x,waterY(x)+offset)
@@ -745,6 +750,21 @@ function currentArt(){
   c.globalAlpha=.75*Math.sin(t*Math.PI)
   c.beginPath();c.ellipse(x,waterY(x)+(i%2?1:-1)*(2+i%4*.8+Math.sin(i+t*5)),.55+t,.46,0,0,7);c.fill()
  }
+ // Narrow wakes pull away from the piers on the downstream side.
+ for(const p of crossings)for(const side of [-1,1]){
+  for(let i=0;i<(small?2:4);i++){
+   const t=(time*.65+i*.25)%1
+   const x=p.x+region.flow*(14+13*t),d=side*(2.3+1.6*t)
+   c.globalAlpha=.6*Math.sin(t*Math.PI)
+   c.beginPath();c.moveTo(x,waterY(x)+d)
+   for(let j=1;j<=5;j++){
+    const u=x+region.flow*j
+    c.lineTo(u,waterY(u)+d+side*Math.sin(j*.6+t)*.7)
+   }
+   c.stroke()
+  }
+ }
+ if(!pilot())return
  // Wind follows existing road samples, never the simulation random stream.
  for(let i=0;i<lanes.length;i+=small?3:2){
   const t=(time*.26+i*.37)%1,p=lanes[i][31]

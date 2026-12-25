@@ -163,13 +163,11 @@ function report(){
 
 // A bit per army lets occupation and first-capture rewards share the same IDs.
 function frontierCourts(){
- const [x,y]=atlasPoint(level,faction)
  const final=level%12===11
- if(!final&&Math.abs(x-50)>5&&Math.abs(y-50)>6)return
- const offset=(level>=12)!==(faction>=4)?4:0
- const distance=n=>Math.hypot(x-(n%2?82:18),y-(n%4>=2?75:22))+(n>>2===offset/4?0:150)
- const rivals=factions.map((_,n)=>n).filter(n=>n!==enemy&&n!==faction).sort((a,b)=>distance(a)-distance(b))
- const nations=[faction,enemy,...rivals.slice(0,final?6:1)]
+ const rivals=localRivals(level,faction)
+ if(!final&&rivals.length<2)return
+ const others=final?factions.map((_,n)=>n):rivals
+ const nations=[faction,enemy,...others.filter(n=>n!==enemy&&n!==faction)]
  const seats=smallFront()?[0,1,2]:campaignBases()
  while(seats.length<nations.length){
   const gap=i=>Math.min(...seats.map(j=>paths[i][j].d))

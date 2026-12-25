@@ -44,7 +44,7 @@ function scatterStone(g,trees,detail){
  for(let j=0;j<(region.ridge?390:225);j++){
  const x=rand()*640,y=rand()*332,v={x,y},p=geology[landAt(x,y)],r=1.5+rand()**3*6
  if(trees.some(t=>Math.abs(t.x-x)<26&&dist(t,v)<t.w*.4+r*1.35))continue
- if(Math.abs(y-waterY(x))<12+r||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r*1.75+15))||placed.some(q=>dist(q,v)<18))continue
+ if(Math.abs(y-waterY(x))<12+r+lakeWidth(x)||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r*1.75+15))||placed.some(q=>dist(q,v)<18))continue
  if(r>4&&landAt(x+r,y)!==landAt(x-r,y))continue
  placed.push(v)
  softSpot(g,x,y,r*2,r,p[0]+'bd')
@@ -318,8 +318,8 @@ function battlefieldEffects(){
  }
  }
  c.lineCap='round';c.lineWidth=.48
- if(!pilot())for(let j=0;j<53;j++){
- const x=(j*73+time*5)%640
+ if(!pilot()&&region.flow&&pilotMotion())for(let j=0;j<24;j++){
+ const x=(640+j*73+region.flow*time*5%640)%640
  if(crossings.some(v=>Math.abs(v.x-x)<14))continue
  const y=waterY(x)+Math.sin(j*72+time*.6)*3
  const t=Math.max(0,Math.sin(time*2.4+j*72))
@@ -371,20 +371,37 @@ function soilRelief(g){
 }
 
 // Place the canopy as well as the trunk outside the travel corridor.
+// Full sprite bounds, including the painted ridge and corner outcrops in the base textures.
+function clearCanopy(x,y,w,biome){
+ const edge=Math.min(x,640-x)-w*.5
+ const bank=Math.min(y-w*.62,332-y-w*.38)
+ if(edge<24||bank<20||edge+bank*1.35<136)return false
+ for(const dx of [-.5,0,.5])for(const dy of [-.62,-.12,.38]){
+  if(landAt(x+w*dx,y+w*dy)!==biome)return false
+ }
+ return true
+}
 function roadsideWoods(){
  // Ownership changes recolour existing vegetation without moving distant trees.
- if(woodPlan)return woodPlan.map(p=>({...p,biome:landAt(p.x,p.y+p.w*.33)}))
+ if(woodPlan){
+  const visible=[]
+  for(const p of woodPlan){
+   const biome=landAt(p.x,p.y+p.w*.33)
+   if(clearCanopy(p.x,p.y,p.w,biome)&&!visible.some(q=>q.biome!==biome&&dist(q,p)<(q.w+p.w)*.58))visible.push({...p,biome})
+  }
+  return visible
+ }
  const trees=[],centres=[]
  function plant(x,y,w,cluster){
  const p={x,y,w,cluster},root=y+w*.33
  if(x<w*.35||x>640-w*.35||y<5||root>331)return false
- if(Math.abs(y-waterY(x))<w*.52+10||lots.some(q=>dist(q,p)<w*.5+13)||
+ if(Math.abs(y-waterY(x))<w*.52+10+lakeWidth(x)||lots.some(q=>dist(q,p)<w*.5+13)||
  nodes.some(q=>dist(q,p)<w*.5+(q.castle?37:30)))return false
  if(trees.some(q=>dist(q,p)<(w+q.w)*(cluster&&q.cluster===cluster ? .21 : .35)))return false
  const clearance=ROAD/2+3+w*.48
  if(lanes.some(l=>l.some(v=>Math.abs(v.x-x)<clearance&&dist(v,p)<clearance)))return false
  const biome=landAt(x,root)
- if([landAt(x-w*.32,root),landAt(x+w*.32,root),landAt(x,y-w*.5)].some(b=>b!==biome))return false
+ if(!clearCanopy(x,y,w,biome)||trees.some(q=>q.biome!==biome&&dist(q,p)<(q.w+w)*.58))return false
  if(cluster&&cluster.biome!==biome)return false
  if(!cluster&&[2,4,6].includes(biome)&&rand()<.65)return false
  trees.push({...p,biome})

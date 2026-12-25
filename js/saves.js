@@ -1,8 +1,8 @@
 const baseSites=j=>[4,6,8,9,9,11,7,8,9,9,10,11,12,13,8,8,9,9,10,10,11,12,12,13][j]
 const keyOf=s=>'wilds.v5.'+s
 function capture(){
- const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y}
- return {version:7,roads:lanes.some(l=>l.start!=null)?6:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
+ const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y,roadStop:v.roadStop}
+ return {version:7,atlas:region.legacy?1:2,roads:lanes.some(l=>l.start!=null)?6:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
  team:team.map(({path,dest,home,...u})=>({...u,path:path.map(ref),dest:ref(dest),home:ref(home)})),
  records:factions.map((_,i)=>['quest','skills','notes'].map(k=>campaignStore.getItem('wilds.'+k+i)))}
 }
@@ -44,7 +44,8 @@ function restore(raw){
  importMedals(d)
  session=d.session;custom=d.custom;faction=d.faction;route=d.route;pageRealm=faction>>2
  legacyFull=d.nodes.length>5&&compactMissions.includes(d.level)
- legacyRoads=d.roads!==6;oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level)}finally{oldLayout=false;legacyFull=false;legacyRoads=false}
+ legacyAtlas=d.atlas!==2
+ legacyRoads=d.roads!==6;oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level)}finally{legacyAtlas=false;oldLayout=false;legacyFull=false;legacyRoads=false}
  d.nodes.forEach((v,i)=>Object.assign(nodes[i],Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__'))))
  for(const a of nodes){
  a.tier=clamp(a.tier,1,3)

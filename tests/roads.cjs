@@ -6,7 +6,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 `+read('plots')+read('army')+part('battle','function stats','function strike')+read('routes')+read('navigation')+part('terrain','const ROAD','function landscape')+part('strongholds','function expandMap','function ruin')+part('chronicle','const frontierOrders')+part('campaign','function expedition','function battle')+`
 let team,time,run,badges,arrived=0,tries=0,marchRate=.58;let outside=0,samples=0,reroutes=0;let bad=0,spans=0,under=0,missing=0,count=0,stuck=0
 for(faction=0;faction<8;faction++){
-`+part('campaign',' const circle=[0,1,3,2]',' const done=progress')+`
+`+part('campaign',' const homeBase=faction<4?0:4',' const done=progress')+`
 for(level=0;level<24;level++){
 enemy=route[level+1];plan()
 if(nodes.some(a=>a.o!==1&&a.o!==2))throw Error("Unassigned campaign site")
@@ -27,22 +27,26 @@ if(level===(faction*3)%24||process.env.ALL){
  if(turn.some(p=>!line.some(q=>dist(p,q)<ROAD/2)))reroutes++
  team=[];resetArmy();a.o=b.o=1;time=0
  for(let j=0;j<16;j++)enter(spawn(a,1),a)
- send(a,b);tries+=team.length
+ const outbound=team.slice()
+ const inbound=Array.from({length:16},()=>spawn(b,1))
+ organise(outbound);organise(inbound)
+ for(const u of inbound)enter(u,b)
+ send(a,b);send(b,a);tries+=team.length
  for(let j=0;j<1550;j++){
  field=team.filter(u=>!sheltered(u));if(!field.length)break
  for(const u of field){u.safeX=u.x;u.safeY=u.y}
  time+=.05;updateRanks(.05)
- for(const u of field)if(dist(u,b)<21)enter(u,b);else soldierStep(u,.05)
+ for(const u of field)if(dist(u,u.dest)<21)enter(u,u.dest);else soldierStep(u,.05)
  separate(.05)
  if(j%8===0)for(const u of field){
  if(dist(u,a)<40||dist(u,b)<35)continue
  samples++
  if(!line.some(q=>Math.abs(u.x-q.x)<ROAD/2&&dist(u,q)<=ROAD/2))outside++
  }
- for(const u of field)if(blocked[indexAt(u)])throw Error('Water '+[faction,level,u.x,u.y])
+ for(const u of field)if(blocked[indexAt(u)]||inStream(u.x,u.y))throw Error('Water '+[faction,level,u.x,u.y])
  }
- if(defenders(b).length!==16)console.log('stranded',faction,level,field.length,field[0].x,field[0].y)
- arrived+=defenders(b).length
+ if(field.length)console.log('stranded',faction,level,field.length,field[0].x,field[0].y)
+ arrived+=outbound.filter(u=>nodes[u.inside]===b).length+inbound.filter(u=>nodes[u.inside]===a).length
 }
 spans+=crossings.length
 if(Boolean(region.flow)!==Boolean(crossings.length))missing++

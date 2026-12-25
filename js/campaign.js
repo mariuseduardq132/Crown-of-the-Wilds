@@ -148,15 +148,31 @@ function needsShores(f,j){
 function secondChapter(f){
  return expansion.testing() || progress[f]>=12 && expansion.owned()
 }
+function campaignPennant(j,active,locked,neighbours){
+ const ribbons=neighbours.length===2?neighbours.map((n,k)=>
+  `<path transform="translate(${24+12*k} 39)" d="M0 0H11V15L5.5 11L0 15Z" fill="${tones[n]}" stroke="#3b200e" stroke-width="2"/>`).join(''):''
+ const cloth='M17 13 Q29 7 42 13 Q53 18 67 11 L58 26 L67 40 Q54 46 41 41 Q28 35 17 42Z'
+ const crest=j%12===0?'M25 21L31 26L35 18L40 26L46 21L43 34H28Z':locked?
+  'M30 25V22A5 5 0 0 1 40 22V25H37V22A2 2 0 0 0 33 22V25ZM28 25H42V35H28Z':active?
+  'M35 16L38 23L45 26L38 29L35 37L32 29L25 26L32 23Z':
+  'M25 25L32 30L43 18L46 21L32 36L23 28Z'
+ return `<svg viewBox="0 0 72 64" aria-hidden="true">
+ <defs><linearGradient id="fold${j}"><stop stop-color="#1b0e05" stop-opacity=".55"/><stop offset=".31" stop-color="#fff5c3" stop-opacity=".24"/><stop offset=".61" stop-color="#22090a" stop-opacity=".35"/><stop offset="1" stop-color="#ffe9be" stop-opacity=".3"/></linearGradient></defs>
+ <ellipse cx="15" cy="58" rx="13" ry="4" fill="#321b0d" stroke="#f3bf61" stroke-width="2"/>
+ <path d="M15 57V8" stroke="#361909" stroke-width="7"/><path d="M15 57V8" stroke="#dfa347" stroke-width="3"/>
+ <path d="M15 1L20 8L15 14L10 8Z" fill="#ffe395" stroke="#532b11" stroke-width="2"/>
+ ${ribbons}<g class="silk"><path d="${cloth}" fill="var(--tone)" stroke="#391e0f" stroke-width="5"/>
+ <path d="${cloth}" fill="url(#fold${j})" stroke="#ffe085" stroke-width="1.7"/>
+ <path d="${crest}" fill="#fff5c2" stroke="#4b2614" stroke-linejoin="round" stroke-width="2.5" paint-order="stroke"/></g></svg>`
+}
 function showWorld(ch){
  if(needsShores(faction,0))return expansion.open()
  const unlocked=secondChapter(faction)
  if(typeof ch!='number')ch=unlocked&&progress[faction]>=12?1:0
  if(!unlocked)ch=0
  screenOf(world);chapter=ch
- const circle=[0,1,3,2],startIdx=circle.indexOf(faction%4),homeBase=faction<4?0:4
- const rivals=[1,2,3,4,5,6,7].map(d=>circle[(startIdx+d)%4]+(d<4?homeBase:4-homeBase))
- route=[faction,...[0,0,0,0,0,1,1,1,2,2,2,2,3,3,3,4,4,5,5,5,6,6,6,6].map(i=>rivals[i])]
+ const homeBase=faction<4?0:4
+ route=[faction,...Array.from({length:24},(_,n)=>localRivals(n,faction)[0]??(faction^1))]
  const done=progress[faction],testing=expansion.testing()
  realmTitle.textContent=factions[faction]+' · '+(testing?'Test mode':done==24?'Complete':done+' / 24 levels')
  march.textContent=done==24?'Replay':done>=12&&!unlocked?'Chapter II · DLC':'Continue ›'
@@ -174,12 +190,12 @@ function showWorld(ch){
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
  button(chapters,'Journal',campaignJournal).id='journalBtn'
  const nums=Array.from({length:12},(_,i)=>ch*12+i+1)
- const locate=j=>atlasPoint(j-1,faction)
+ const pins=campaignPins(faction,ch),locate=j=>pins[(j-1)%12]
  const ribbons=[]
  function trail(a,b,lit){
  const [x,y]=a,[xx,yy]=b,dx=xx-x,dy=yy-y
  const d='M'+x+' '+y+' c'+[dx*.35-dy*.18,dy*.35+dx*.22,dx*.68+dy*.11,dy*.68-dx*.18,dx,dy].join(' ')
- ribbons.push('<g fill="none" stroke-linecap="round"><path d="'+d+'" stroke="#422712" stroke-width="1.25"/><path d="'+d+'" stroke="#ba854d" stroke-width=".92"/><path d="'+d+'" stroke="'+(lit?'#fff5b1':'#efd4a1')+'" stroke-width=".53" stroke-dasharray=".22 1.08"/></g>')
+ ribbons.push(`<g fill="none" stroke-linecap="round" opacity="${lit?1:.8}"><path d="${d}" stroke="#42200eb0" stroke-width="1.05" stroke-dasharray=".1 1.24"/><path d="${d}" stroke="${lit?'#fff1a7':'#ead5aa'}" stroke-width=".58" stroke-dasharray=".1 1.24"/></g>`)
  }
  for(let i=1;i<nums.length;i++)trail(locate(nums[i-1]),locate(nums[i]),testing||nums[i]<=done+1)
  atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
@@ -189,9 +205,11 @@ function showWorld(ch){
  b.className='pin'+(active?' active':'')+(j%12===0?' finale':'')
  b.disabled=!testing&&j>done+1
  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+shades[faction]
- b.title=missionLabel(j)
+ const label=missionLabel(j)
+ const neighbours=landmark(j-1,faction).realms
+ b.title=neighbours.length===2?label+' · '+neighbours.map(i=>factions[i]).join(' / '):label
  b.setAttribute('aria-label',b.title+' · '+best+' of 3 stars')
- b.innerHTML='<em aria-hidden="true">'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em><i aria-hidden="true">'+(j%12===0?'♛':active?'✦':b.disabled?'◆':'⚔')+'</i><span>'+b.title+'</span>'
+ b.innerHTML='<em aria-hidden="true">'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em>'+campaignPennant(j,active,b.disabled,neighbours)+'<span>'+label+'</span>'
  b.onclick=()=>battle(j-1);atlas.append(b)
  }
 }

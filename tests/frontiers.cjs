@@ -6,14 +6,15 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 `+read('plots')+read('army')+part('battle','function stats','function strike')+read('routes')+read('navigation')+part('terrain','const ROAD','function landscape')+part('strongholds','function expandMap','function ruin')+part('chronicle','const frontierOrders')+part('campaign','function expedition','function battle')+`
 let team,time,run,badges,arrived=0,tries=0,marchRate=.58;let outside=0,samples=0,reroutes=0;let bad=0,spans=0,under=0,missing=0,count=0,stuck=0
 for(faction=0;faction<8;faction++){
-`+part('campaign',' const circle=[0,1,3,2]',' const done=progress')+`
+`+part('campaign',' const homeBase=faction<4?0:4',' const done=progress')+`
 for(level=0;level<24;level++){
 enemy=route[level+1];plan()
 const state={nextRaid:60},factions=Array(8).fill(''),tones=factions.map((_,n)=>n),colors=[]
 `+part('systems','function frontierCourts')+`
 frontierCourts()
-const sides=new Set(nodes.map(a=>a.o)), [x,y]=atlasPoint(level,faction)
-const central=level%12===11,border=Math.abs(x-50)<=5||Math.abs(y-50)<=6
+const sides=new Set(nodes.map(a=>a.o)), {point:[x,y],realms}=landmark(level,faction)
+const central=level%12===11,border=realms.length===2&&!realms.includes(faction)
+if(!central&&realms.some(id=>![faction,enemy,...Object.values(state.realms||{}).map(r=>r.nation)].includes(id)))throw Error("Wrong neighbours")
 if(sides.size!==(central?8:border?3:2))throw Error('Sides '+[faction,level,sides.size])
 if(state.realms&&new Set([faction,...Object.values(state.realms).map(b=>b.nation)]).size!==sides.size)throw Error('Duplicate nation')
 if(nodes.filter(a=>a.castle).length>(sides.size===3?3:2))throw Error('castle cap')

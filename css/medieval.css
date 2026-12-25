@@ -233,3 +233,21 @@ body:has(#game.training) #manageBtn{display:none}
 #market #stationed button[data-grade]::after{content:attr(data-grade);position:absolute;bottom:-1px;right:-2px;min-width:1.35em;padding:.06em .16em;border-radius:4px;background:#1f1510;color:#ffbc83;border:1px solid currentColor;font:bold clamp(9px,.73cqw,14px) Georgia;pointer-events:none}
 #market #stationed button[data-grade="II"]::after{color:#d7efff}
 #market #stationed button[data-grade="III"]::after{color:#ffdc59}
+
+/* The foot of the standard, at (15,58) in its viewBox, sits on the trail. */
+#atlas .pin{width:5.4cqw;height:4.8cqw;transform:translate(-20.833%,-90.625%);border-radius:0}
+#atlas .pin:before,#atlas .pin.active:after{display:none}
+#atlas .pin.active{--tone:#d73d1a!important}
+#atlas .pin:disabled{--tone:#645749!important}
+#atlas .pin em{top:-1.55cqw;left:48%;font-size:1.35cqw;background:transparent;border:0;padding:0;color:#ffdf57;text-shadow:0 .12em .08em #26120a,-1px -1px #461e02,1px -1px #461e02,-1px 1px #461e02,1px 1px #461e02}
+#atlas .pin span{top:103%;left:30%;font-size:max(10px,1.14cqw);pointer-events:none}
+#atlas .pin:not(.active):not(.finale):not(:hover):not(:focus-visible) span{display:none}
+#atlas .pin .silk{transform-origin:17px 26px}
+@media(prefers-reduced-motion:no-preference){
+ #atlas .pin.active .silk,#atlas .pin:enabled:hover .silk{animation:pennantWind 2.8s ease-in-out infinite alternate}
+}
+@keyframes pennantWind{from{transform:skewY(-4deg) scaleX(.95)}to{transform:skewY(4deg)}}
+@media(pointer:coarse){
+ #atlas .pin{width:7.2cqw;height:6.4cqw}
+ #atlas .pin em{font-size:1.9cqw;top:-2.2cqw}
+}

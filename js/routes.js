@@ -5,10 +5,30 @@ const campaignStops=[
  [[16,21],[33,30],[50,17],[68,28],[84,19],[90,48],[81,76],[63,68],[46,82],[26,77],[14,51],[50,50]],
  [[15,21],[23,45],[12,70],[31,81],[48,68],[66,81],[85,70],[90,41],[79,19],[61,29],[41,17],[50,50]]
 ]
-function atlasPoint(n,f){
+function legacyAtlasPoint(n,f){
  const [x,y]=campaignStops[Math.floor(n/12)][n%12]
  return [f%2?100-x:x,f%4>1?100-y:y]
 }
+// Painted road landmarks, clockwise from the north-west keep. The last point is the pass.
+// Each border landmark has two adjacent realms, regardless of the travel direction.
+const atlasRoads=[
+ [[21,26],[36,30],[50,32],[81,27],[72,39],[65,51],[78,76],[67,85],[53,81],[22,80],[32,64],[23,54],[50,52]],
+ [[27,29],[37,32],[51,29],[79,24],[78,40],[63,53],[81,75],[63,78],[49,78],[26,77],[36,61],[25,46],[45,52]]
+]
+function landmark(n,f){
+ const map=Number((n>=12)!==(f>=4))
+ const start=[0,3,9,6][f%4],step=(f%4===0||f%4===3?1:-1)*(n>=12?-1:1)
+ const index=n%12===11?12:(start+step*(n%12)+12)%12
+ const local=[[0],[0],[0,1],[1],[1],[1,3],[3],[3],[3,2],[2],[2],[2,0],[0,1,2,3]][index]
+ return {point:atlasRoads[map][index],realms:local.map(i=>i+4*map)}
+}
+function campaignPins(f,ch){
+ return Array.from({length:12},(_,i)=>landmark(ch*12+i,f).point)
+}
+function localRivals(n,f){
+ return landmark(n,f).realms.filter(id=>id!==f)
+}
+let legacyAtlas=false
 // Waterways traced on each illustration, in percent of the atlas.
 const waterways=[
  [[[6,33],[20,35],[35,43],[49,51],[52,68],[40,78],[24,87],[8,90]],
@@ -18,7 +38,7 @@ const waterways=[
  [[74,98],[77,78],[69,69],[63,56]]]
 ]
 function regionAt(n,f){
- const map=Number((n>=12)!==(f>=4)),[x,y]=atlasPoint(n,f)
+ const map=Number((n>=12)!==(f>=4)),[x,y]=legacyAtlas?legacyAtlasPoint(n,f):landmark(n,f).point
  const town=[[18,20],[83,20],[19,73],[82,73]].some(([u,v])=>Math.hypot(x-u,y-v)<14)
  const woods=map?x<47&&y>46||x>56&&y>55:x<43&&y<50
  const ridge=Math.abs(x-50)<12||!map&&Math.abs(y-50)<9
@@ -29,9 +49,35 @@ function regionAt(n,f){
   const d=Math.hypot(x-a-dx*t,y-b-dy*t)
   if(d<near){near=d;flow=Math.sign(dx*dy)||1}
  }
- return {town,woods,ridge,flow}
+ const lakes=map?[[59,23],[79,38],[37,77]]:[[36,26],[77,39],[31,60]]
+ const lake=!legacyAtlas&&lakes.some(([u,v])=>Math.hypot(x-u,y-v)<7)
+ if(lake&&!flow)flow=x<50?1:-1
+ return {town,woods,ridge,flow,lake,legacy:legacyAtlas}
 }
 let region={flow:1}
+// Grow the channel into a pool only where the bank has room on both sides.
+function surveyLake(){
+ region.pool=null
+ if(!region.lake)return
+ let best=0
+ const points=lanes.flat()
+ for(let x=48;x<=592;x+=12){
+  let clearance=60
+  for(const p of points){
+   if(Math.abs(p.x-x)>80)continue
+   clearance=Math.min(clearance,Math.hypot((p.x-x)*.64,p.y-waterY(p.x))-18)
+  }
+  for(const p of nodes)clearance=Math.min(clearance,Math.hypot((p.x-x)*.64,p.y-waterY(p.x))-38)
+  const h=Math.min(21,clearance),score=h-Math.abs(x-320)*.007
+  if(score>best){best=score;region.pool={x,h,w:h*1.55}}
+ }
+}
+function lakeWidth(x){
+ const p=region.pool
+ if(!p||Math.abs(x-p.x)>=p.w)return 0
+ const t=(x-p.x)/p.w
+ return p.h*(1-t*t)**1.35*(.94+.06*Math.sin(8*t))
+}
 function riverBed(x){
  if(!region.flow)return -512
  if(session!=='Story')return (125+17*Math.sin(x/72+level)+6*Math.sin(x*3/76))*4/3

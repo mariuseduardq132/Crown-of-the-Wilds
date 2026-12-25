@@ -183,11 +183,11 @@ function drawBadges(){
  }
  const occupied=new Map()
  const square=(x,y)=>Math.floor(x/20)+84*Math.floor(y/20)
- function overlaps(x,y){
+ function overlaps(x,y,site){
  const cell=square(x,y)
  for(const d of neighborOffsets){
  const list=occupied.get(cell+d)
- if(list)for(const other of list)if((x-other.x)**2+(y-other.y)**2<400)return true
+ if(list)for(const other of list)if((x-other.x)**2+(y-other.y)**2<(site?400:144))return true
  }
  return false
  }
@@ -201,13 +201,13 @@ function drawBadges(){
  b.x=clamp(base.x,left,right);b.y=clamp(base.y,top,bottom)
  let fallback=null,best=Infinity
  const prev=previous.get(key)
- for(let n=0;n<40;n++){
- const x=clamp(base.x+(n%5===0?0:(n%5%2?1:-1)*Math.ceil(n%5/2)*21),left,right)
+ for(let n=0;n<(site?40:6);n++){
+ const x=clamp(base.x+(n%5===0?0:(n%5%2?1:-1)*(site?Math.ceil(n%5/2)*21:Math.ceil(n%5/2)*7)),left,right)
  const row=Math.floor(n/5)
  const offset=site?(base.y<view.y+166/view.z?row:-row):(row%2?-1:1)*Math.ceil(row/2)
- const y=clamp(base.y+(site?offset:-row)*20,top,bottom)
+ const y=clamp(base.y+(site?offset*20:-row*12),top,bottom)
  const k=Math.round(x/10)+Math.round(y/10)*84
- if(overlaps(x,y))continue
+ if(overlaps(x,y,site))continue
  if(site){fallback={x,y};break}
  // Prefer a small vertical shift over jumping across another column.
  const blocked=neighborOffsets.some(d=>bodies.has(k+d))

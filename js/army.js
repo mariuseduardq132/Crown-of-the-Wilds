@@ -115,7 +115,10 @@ function deploy(list,a,exit){
  if(exit?.length){
  const track=makeTrack(a,exit)
  const gate=[]
- for(let s=Math.min(62,32+7.5*Math.ceil(Math.max(0,list.length-12)/3));s>=1;s-=7.5)for(const offset of [0,-7.2,7.2])gate.push(trackPoint(track,s,offset))
+ const lead=Math.min(track.at(-1).s,32)
+ for(let row=0;row<Math.max(6,Math.ceil(list.length/3));row++){
+  for(const offset of [0,-5,5])gate.push(trackPoint(track,Math.max(0,lead-row*5.5),offset))
+ }
  spots.unshift(...gate)
  }
  let index=0,expanded=false
@@ -124,10 +127,10 @@ function deploy(list,a,exit){
  do{
  if(!expanded&&index===spots.length){spots.length=index=0;reserve();expanded=true}
  p=spots[index++]
- }while(p&&(blocked[indexAt(p)]||nodes.some(n=>!(exit&&n===a)&&dist(n,p)<(n.castle?28:21))||others.some(v=>!(exit&&v.o===u.o&&v.squad!==u.squad&&v.dest)&&dist(v,p)<(exit?6.6:STEP-.1))))
+ }while(p&&(inStream(p.x,p.y)||blocked[indexAt(p)]||nodes.some(n=>!(exit&&n===a)&&dist(n,p)<(n.castle?28:21))||others.some(v=>!(exit&&v.o===u.o)&&dist(v,p)<(exit?6.6:STEP-.1))))
  if(!p){
  outer:for(let y=10;y<328;y+=8)for(let x=6;x<635;x+=8){
- const q={x,y};if(!blocked[indexAt(q)]&&others.every(v=>dist(q,v)>7.55)){p=q;break outer}
+ const q={x,y};if(!blocked[indexAt(q)]&&!inStream(x,y)&&others.every(v=>dist(q,v)>7.55)){p=q;break outer}
  }
  }
  if(!p)p={x:a.x,y:a.y}
@@ -165,6 +168,7 @@ function marchUnits(list,dest){
  const start=source||walkablePoint(center)
  const path=exit||astar(start,dest)
  let f={id,x:start.x,y:start.y,path:path.map(p=>({x:p.x,y:p.y})),target:nodes.indexOf(dest),goal:{x:dest.x,y:dest.y},angle:Math.atan2(dest.y-start.y,dest.x-start.x),progress:0}
+ f.roadStop=dest.roadStop
  f.track=makeTrack(start,f.path)
  f.road=f.target>=0||onRoadAt(dest.x,dest.y)||path.length>2
  if(source&&f.track.at(-1).s>55){
@@ -177,7 +181,11 @@ function marchUnits(list,dest){
  run=true
 }
 function sendFormation(dest,site){
- orderMark={x:dest.x,y:dest.y,at:time,attack:site&&site.o!==1};marchUnits(selection(),site||walkablePoint(dest));selectUnits([]);dirty=true;ui()
+ const target=movementTarget(dest,site)
+ if(!target)return false
+ orderMark={x:target.x,y:target.y,at:time,attack:site&&site.o!==1}
+ marchUnits(selection(),target);selectUnits([]);dirty=true;ui()
+ return true
 }
 function updateRanks(dt){
  rowsById.clear()
@@ -192,7 +200,7 @@ function updateRanks(dt){
  const stance=unitsHere[0].stance||0
  let n=unitsHere.length,cols=Math.ceil(Math.sqrt(n*[1.35,2.1,1.3,3][stance]))
  const river=Math.abs(f.y-waterY(f.x)),choke=river<42||forest[indexAt(f)]
- if(f.path.length&&f.road)cols=Math.min(cols,stance===2?2:3)
+ if((f.path.length||f.roadStop)&&f.road)cols=Math.min(cols,stance===2?2:3)
  else if(choke)cols=Math.min(cols,2)
  let speed=Infinity
  for(const u of unitsHere)speed=Math.min(speed,u.speed*(u.stance===1?.8:1)*(u.haste>time?1.5:1))
@@ -225,7 +233,7 @@ function updateRanks(dt){
  const cx=Math.cos(f.angle),cy=Math.sin(f.angle),depth=ranksFor(unitsHere,cols),stride=choke?8.2:STEP
  const mixedLine=unitsHere[0].range<28&&unitsHere[n-1].range>=28
  const rally=!f.path.length&&f.target<0
- if(rally)rallyRanks(f,unitsHere,cols,cx,cy)
+ if(rally&&!f.roadStop)rallyRanks(f,unitsHere,cols,cx,cy)
  let finished=true
  for(let j=0;j<n;j++){
  const u=unitsHere[j],side=u.lateral*stride*(choke?1:stance===3?1.32:1)
@@ -234,9 +242,13 @@ function updateRanks(dt){
  if(!choke&&stance===2)front-=Math.abs(side)*.8
  if(choke)front=clamp(front,-(Math.sqrt(n)*STEP),Math.sqrt(n)*STEP)
  let x=f.x+cx*front-cy*side,y=f.y+cy*front+cx*side
- if(f.road&&(f.path.length||f.target>=0&&dist(u,f.goal)>40)){
- const lane=u.lateral*7.1
- const s=f.progress+front
+ if(f.road&&(f.path.length||f.roadStop||f.target>=0&&dist(u,f.goal)>40)){
+ const lane=u.lateral*5.2
+ // Compress ranks along the curve, including the last bend before a road stop.
+ const length=f.track.at(-1).s
+ const spacing=Math.min(5.5,Math.max(1,length/Math.max(1,depth)))
+ const offset=((depth-1)/2-u.row)*spacing
+ const s=f.roadStop?Math.min(f.progress+offset,length-u.row*spacing):f.progress+offset
  let slot=trackPoint(f.track,s,lane)
  // A delayed soldier follows the intervening bend instead of cutting across it.
  if(dist(u,slot)>14){
@@ -261,7 +273,7 @@ function updateRanks(dt){
  else{const t=j*2.39996,r=Math.min(u.range*.73,8+Math.sqrt(j)*3);x=a.x+Math.cos(t)*r;y=a.y+Math.sin(t)*r}
  }
  let p={x:clamp(x,6,634),y:clamp(y,9,326)}
- if(rally)p=u.slot||f.goal
+ if(rally&&!f.roadStop)p=u.slot||f.goal
  if(blocked[indexAt(p)])p={x:f.x,y:f.y}
  if(rally&&dist(u,p)>1)finished=false
  const error=dist(u,p)
@@ -277,12 +289,12 @@ const bins=Array.from({length:84*45},()=>[])
 const neighborOffsets=[0,-1,1,-84,84,83,-83,85,-85]
 const cellOf=(x,y)=>(x>>3)+1+84*((y>>3)+1)
 function freeSpot(u,x,y){
- if(x<5||x>635||y<9||y>327||blocked[indexAt({x,y})])return false
+ if(x<5||x>635||y<9||y>327||inStream(x,y)||blocked[indexAt({x,y})])return false
  let k=cellOf(x,y),gap=42
  for(let off of neighborOffsets)for(let v of bins[k+off]){
  const d=(v.x-x)**2+(v.y-y)**2
- if(v.o===u.o&&v.squad!==u.squad&&(v.company||u.company||u.path.length||v.path.length)){
-  if(d<100)u.passing=time
+ if(v.o===u.o&&(onRoadAt(x,y)||v.squad!==u.squad&&(v.company||u.company||u.path.length||v.path.length))){
+  if(v.squad!==u.squad&&d<100)u.passing=time
   continue
  }
  if(d<gap)return false
@@ -306,10 +318,11 @@ function separate(dt){
  if(sheltered(u)){u.x=u.wantX;u.y=u.wantY;continue}
  if(u.hp<=0)continue
  let b=bins[cellOf(u.x,u.y)];b.splice(b.indexOf(u),1)
- u.laneShift=(u.laneShift||0)+((time-u.passing<.14?2.8:0)-(u.laneShift||0))*Math.min(1,dt*11)
+ u.laneShift=(u.laneShift||0)+((time-u.passing<.14?1.5:0)-(u.laneShift||0))*Math.min(1,dt*11)
  let dx=u.wantX-u.x,dy=u.wantY-u.y
  const march=formations.get(u.company)
- const stay=(!u.path.length||dist(u,u.path[0])<12||onRoadAt((u.x+u.path[0].x)*.5,(u.y+u.path[0].y)*.5))&&u.closingAt!==time&&march?.road&&onRoadAt(u.x,u.y)&&dist(u,march.goal)>40&&(march.target>=0||onRoadAt(march.goal.x,march.goal.y)||march.path.length>1)
+ const stay=u.closingAt!==time&&onRoadAt(u.x,u.y)&&(march?.roadStop||u.dest?.roadStop||
+  march?.road&&(march.target>=0||onRoadAt(march.goal.x,march.goal.y))&&dist(u,march.goal)>24)
  if((!stay||onRoadAt(u.wantX,u.wantY))&&freeSpot(u,u.wantX,u.wantY)){u.x=u.wantX;u.y=u.wantY}
  else{
  const sign=u.id%2?1:-1
@@ -317,7 +330,7 @@ function separate(dt){
  const c=Math.cos(a),s=Math.sin(a)*sign,x=u.x+dx*c-dy*s,y=u.y+dx*s+dy*c
  if((!stay||onRoadAt(x,y))&&freeSpot(u,x,y)){u.x=x;u.y=y;break}
  }
- if(!freeSpot(u,u.x,u.y)){
+ if(!stay&&!freeSpot(u,u.x,u.y)){
  outer:for(let r=1;r<640;r+=2)for(let j=0;j<20;j++){
  let x=u.x+r*Math.cos(j*2.4),y=u.y+r*Math.sin(j*2.4)
  if(freeSpot(u,x,y)){u.x=x;u.y=y;break outer}
