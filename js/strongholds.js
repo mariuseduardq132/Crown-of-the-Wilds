@@ -49,8 +49,10 @@ function rebuild(dt){
  for(const a of nodes){
  if(a.attacker===a.o)a.pressure=0
  if(a.pressure>0){
- if(!field.some(u=>u.o===a.attacker&&dist(a,u)<60))a.pressure=0
- const loss=Math.min(a.pressure,dt*a.cap/(a.attacker===1&&decree(4)?4.5:6))
+ if(!field.some(u=>u.o===a.attacker&&u.hp>0&&dist(a,u)<=Math.max(60,u.range||0)))a.pressure=0
+ // Full pressure breaks an outpost sooner than a defended keep.
+ const duration=a.castle?7:a.tower?5.5:4.5
+ const loss=Math.min(a.pressure,dt*a.cap/(duration*(a.attacker===1&&decree(4)?.75:1)))
  a.pressure-=loss;a.n-=loss
  if(a.n<=0)ruin(a,{o:a.attacker})
  }

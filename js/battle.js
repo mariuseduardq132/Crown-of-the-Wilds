@@ -83,7 +83,7 @@ function tick(dt){
  if(u.hp<=0||u.frozen>time||state.peace>time)continue
  fieldMedicine(u)
  if(u.post!=null&&defendPost(u,dt))continue
- if(u.o==2&&!u.boss&&!u.retreat&&u.hp<u.max*.23){const fort=nodes.find(a=>a.o==2);if(fort){order(u,fort);u.retreat=true}}
+ if(u.o==2&&!u.boss&&!u.retreat&&u.hp<u.max*.23){const fort=nodes.filter(a=>a.o===2&&operational(a)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(fort){order(u,fort);u.retreat=true}}
  if(u.retreat&&u.dest?.o==2&&u.path.length&&dist(u,u.dest)>26){soldierStep(u,dt);continue}
  if(u.dest?.castle!=null&&u.dest.o==u.o&&dist(u,u.dest)<(u.dest.castle?27:21)){enter(u,u.dest);continue}
  let t=nearest(u,u.range)

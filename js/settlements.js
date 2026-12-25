@@ -13,6 +13,25 @@ function nameSettlements(){
  used.add(a.place)
  }
 }
+// Ground-level objective ring. The gap points toward the gate.
+function objectiveRing(a,w){
+ const taking=a.ruin,building=a.rebuilding,blocked=taking&&a.contested
+ const ratio=clamp(taking?a.occupation/2.5:building?a.repair:a.n/a.cap,0,1)
+ const ink=blocked?'#ffbf43':taking?colors[a.claim]:building?'#86ffb6':'#ff7749'
+ const first=Math.PI*.64,last=Math.PI*2.36
+ c.save();c.translate(a.x,a.y+1);c.scale(1,.48);c.lineCap='round'
+ function arc(stop,width,color){
+ c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.arc(0,0,w*.61,first,stop);c.stroke()
+ }
+ arc(last,3.8,'#25160ee0')
+ arc(last,2.4,'#9b7955')
+ if(ratio>0)arc(first+(last-first)*ratio,2.4,ink)
+ for(let j=0;j<=4;j++){
+ const angle=first+(last-first)*j/4
+ c.fillStyle='#ffedb9';c.beginPath();c.arc(w*.61*Math.cos(angle),w*.61*Math.sin(angle),.8,0,7);c.fill()
+ }
+ c.restore()
+}
 function drawSettlement(a,i){
  const {x,y,o,castle,tower}=a,nation=architecture(a)
  const w=(castle?54:tower?43:36)*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
@@ -42,6 +61,8 @@ function drawSettlement(a,i){
  }
  }
  c.restore()
+ const siege=a.pressure>0||time-a.hitAt<1.2
+ if(siege||a.ruin||a.rebuilding)objectiveRing(a,w)
  const damage=a.ruin||a.rebuilding?0:1-a.n/a.cap
  c.save()
  if(damage>.08||a.rebuilding){
@@ -91,12 +112,13 @@ function drawSettlement(a,i){
  }
  c.restore()
  }
- const label=a.ruin?'⚑ '+Math.floor(a.occupation*40)+'%':a.rebuilding?'⚒ '+Math.floor(a.repair*100)+'%':a.place
+ const label=a.ruin&&a.contested?'Contested':a.ruin?'⚑ '+Math.floor(a.occupation*40)+'%':a.rebuilding?'⚒ '+Math.floor(a.repair*100)+'%':a.place
  const size=clamp(7.7/view.z**.45,5,7.7)
  c.save();c.font='bold '+size+'px Georgia';c.textAlign='center'
  const width=c.measureText(label).width+8,ty=y+16
  const plaque=c.createLinearGradient(0,ty-size,0,ty+3)
- plaque.addColorStop(0,active?'#ffe6a2':'#875531')
+ plaque.addColorStop(0,active?'#fff0b7':siege?'#ad4925':'#966639')
+ plaque.addColorStop(.24,active?'#ffda82':siege?'#7c301c':'#704326')
  plaque.addColorStop(1,active?'#dca95e':'#402311')
  c.fillStyle=plaque;c.strokeStyle='#321d0c';c.lineWidth=.85
  c.beginPath()
@@ -107,8 +129,10 @@ function drawSettlement(a,i){
   c.lineTo(edge,ty+(sign<0?-size:2))
  }
  c.closePath();c.fill();c.stroke()
+ c.strokeStyle=active?'#fff3c2':'#e5b572';c.lineWidth=.42
+ c.beginPath();c.moveTo(x-width/2+1,ty-size+.57);c.lineTo(x+width/2-1,ty-size+.57);c.stroke()
  c.fillStyle=active?'#321b09':'#fff1c8';c.fillText(label,x,ty)
- bar(x,ty+3,a.n/a.cap,damage>.6?'#ff764d':k)
+ if(!a.ruin)bar(x,ty+3,a.n/a.cap,damage>.6?'#ff764d':k)
  if(!a.ruin&&(active||a.pressure>0||a.rebuilding)){
  c.font='bold 6px Georgia';c.lineWidth=1.6;c.strokeStyle='#14191d';c.fillStyle='#fff3cf'
  const hp=Math.ceil(a.n)+' / '+a.cap

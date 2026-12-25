@@ -31,6 +31,7 @@ function combatFactor(u,t){
  if(season===0&&u.range>25)k*=.94
  if(season===1&&role===4)k*=1.08
  if(season===2&&t.hp!=null&&forest[indexAt(t)])k*=.92
+ if(u.o===2)k*=.7+(state.enemyMorale??80)*.004
  if(t.hp==null)return k*(role===6?1.45:role===7?.65:1)
  const other=classOf(t)
  if(opposing[role]===other)k*=1.23
@@ -41,7 +42,6 @@ function combatFactor(u,t){
  if(role===4&&forest[indexAt(u)])k*=.82
  if(role===1&&forest[indexAt(u)])k*=1.12
  if(role===2&&Math.abs(t.y-waterY(t.x))<18)k*=1.12
- if(u.o===2)k*=.7+(state.enemyMorale??80)*.004
  return k
 }
 function experience(u,n){

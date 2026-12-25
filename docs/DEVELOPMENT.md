@@ -364,3 +364,9 @@ Verification: ALL=1 node tests/roads.cjs checks the graph and a 16-soldier cross
 ## 0.27.1 — Campaign fronts
 
 Each chapter uses eleven consecutive trail segments for twelve flags, ending at the centre. Story battles partition sites by their position relative to the two starting keeps before generating roads. Each side has connected internal roads and one or two routes across the front. Saved owners remain unchanged on import. The roads test checks connected territories and the campaign test checks flag sequence and trail count.
+
+## 0.28.0 — Frontline and siege balance
+
+Raid targets use the first hostile site along each road. Retreats prefer the closest operational refuge. Difficulty now scales damage half as sharply, with a 30-second minimum between scheduled campaign raids. Emergency defence uses a separate response. Unit prices and production are unchanged.
+
+At sustained pressure, villages fall in 4.5 seconds, towers in 5.5 and keeps in 7 before bonuses. Occupation still takes 2.5 uncontested seconds. The objective ring shows remaining walls, occupation or repair. Approach paving is baked into the terrain. Use python3 tests/fronts.py to check full-range attacks, breach timing and raid routes.

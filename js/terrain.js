@@ -73,12 +73,44 @@ function landscape(){
   for(const q of lane)g.lineTo(q.x,q.y)
  }
  for(let [w,k] of [[ROAD+5,'#482b1633'],[ROAD+2,'#81614066'],[ROAD,'#b89770a6'],[ROAD-3,'#ceae84be'],[ROAD-7,'#ceac88bb'],[ROAD-11,'#dabb94ae']]){g.strokeStyle=k;g.lineWidth=w;g.stroke()}
+ // Paving fades into dirt at the edge of each settlement, once per terrain bake.
+ for(const a of nodes){
+ const reach=a.castle?52:a.tower?35:30
+ const cold=[1,7].includes(architecture(a))
+ for(const lane of lanes){
+ if(lane[0]!==a&&lane.at(-1)!==a)continue
+ const road=lane[0]===a?lane:lane.slice().reverse()
+ let distance=0,next=7,row=0
+ for(let j=1;j<road.length&&next<reach;j++){
+ const p=road[j-1],q=road[j],d=dist(p,q)
+ if(!d)continue
+ while(next<=distance+d&&next<reach){
+ const t=(next-distance)/d
+ g.save();g.translate(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t);g.rotate(Math.atan2(q.y-p.y,q.x-p.x))
+ for(let i=-3;i<=3;i++){
+ const y=i*2.95+(row%2?1.4:0)
+ const fade=(1-next/reach)*Math.min(1,(11-Math.abs(y))*.4)
+ const noise=.5+.5*Math.sin(j*51+i*13+row*19)
+ if(noise>fade+.32)continue
+ g.globalAlpha=fade*.86
+ g.fillStyle='#58402c';g.fillRect(0,y-1.4,2.2,2.81)
+ g.fillStyle=cold?(noise>.4?'#b9bbc2':'#969ca7'):(noise>.4?'#cead88':'#b49371')
+ g.fillRect(0,y-1.4,1.92,2.6)
+ g.fillStyle='#fff0c994';g.fillRect(0,y-1.4,1.85,.38)
+ }
+ g.restore();row++;next+=2.24
+ }
+ distance+=d
+ }
+ }
+ }
  const nearJoin=(p,lane)=>lanes.some(other=>other!==lane&&other.some(q=>Math.abs(p.x-q.x)<ROAD&&dist(p,q)<ROAD))
  for(const lane of lanes){
  // Wear along the curved road, painted once into the terrain cache.
  for(let j=1;j<lane.length;j++){
  const a=lane[j-1],b=lane[j],d=dist(a,b)
  if(!d)continue
+ const join=nearJoin(a,lane)
  g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x))
  for(let side of [-1,1]){
  for(let l=0;l<d*4;l++){
@@ -86,7 +118,7 @@ function landscape(){
  g.fillStyle=l%3?'#69382026':'#ffedc845'
  g.beginPath();g.ellipse(xx,yy,.3+rand()*1.7,.2+rand()*.63,rand()*.5,0,7);g.fill()
  }
- if(nearJoin(a,lane))continue
+ if(join)continue
  const rut=side*4+.3*Math.sin(j*.5)
  g.fillStyle='#77432228';g.fillRect(0,rut,d+.2,1.1)
  g.fillStyle='#fff4c044';g.fillRect(0,rut+1,d,.4)
@@ -170,6 +202,9 @@ function strikeArt(f){
  c.save()
  c.translate(f.x+dx*r,f.y-4+dy*r-30*r*(1-r))
  c.rotate(Math.atan2(dy-30+60*r,dx))
+ if(quality.value!=='Low'){
+ c.strokeStyle='#ffedb670';c.lineWidth=.65;c.beginPath();c.moveTo(-6,0);c.lineTo(-11,0);c.stroke()
+ }
  c.strokeStyle='#4e2d17';c.lineWidth=.85
  c.beginPath();c.moveTo(-6,0);c.lineTo(0,0);c.stroke()
  c.fillStyle='#fff4c8';c.beginPath();c.moveTo(1,0);c.lineTo(-1,-.8);c.lineTo(-1,.8);c.fill()
@@ -187,6 +222,11 @@ function strikeArt(f){
  c.rotate(-angle-t*1.6+.8);c.translate(-f.tx,6-f.ty)
  }
  let r=f.ranged?(t-.6)*2.5:t
+ if(r>0&&quality.value!=='Low'){
+ c.globalAlpha=(1-r)*.58;c.fillStyle=f.k
+ c.beginPath();c.arc(f.tx,f.ty-7,1+3*r,0,7);c.fill()
+ c.fillStyle='#fff9dc';c.beginPath();c.arc(f.tx,f.ty-7,1.75*(1-r),0,7);c.fill()
+ }
  if(r>0){c.globalAlpha=1-r;c.strokeStyle='#ffe593';c.lineWidth=.68
  for(let i=0;i<5;i++){let x=Math.cos(i*2.7+f.tx),y=Math.sin(i*2.7+f.tx);c.beginPath();c.moveTo(f.tx+x*r*8,f.ty-7+y*r*8);c.lineTo(f.tx+x*(r*8+3),f.ty-7+y*(r*8+3));c.stroke()}}
  c.restore()

@@ -124,7 +124,7 @@ function damageOf(u,t){
  d*=1+state.gear[magic?3:0]*.05+(has(magic?1:2)?.16:0)+state.tech*.045
  if(state.gear.every(v=>v))d*=1.12
 
- }else{d*=mod();def+=state.gear[1]*.03}
+ }else{d*=1+(mod()-1)*.5;def+=state.gear[1]*.03}
  if(Math.random()<.08+(u.o==1?state.gear[2]*.02:0)){d*=1.65;pulse(u,'Critical','#ffcf59')}
  return Math.max(.4,d*(1-Math.min(.72,def)))
 }
