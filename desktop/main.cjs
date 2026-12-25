@@ -48,6 +48,6 @@ else app.whenReady().then(async()=>{
  })
  app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.focus()})
  await win.loadURL('wilds://game/index.html')
- if(updater&&repo){if(updater.get().status!=='failed')setTimeout(updater.check,6500);setInterval(updater.check,6*3600000).unref()}
+ if(updater&&repo){if(updater.get().status!=='failed')updater.check();setInterval(updater.check,6*3600000).unref()}
 })
 app.on('window-all-closed',()=>app.quit())

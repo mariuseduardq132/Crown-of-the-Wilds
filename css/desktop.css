@@ -5,3 +5,7 @@
 #updater input{font-size:15px;width:55%;padding:6px}
 #updater progress{accent-color:#ffc660;width:100%}
 #updater [hidden]{display:none}
+#updater.startup{max-height:85dvh;overflow:auto;background:linear-gradient(#402919,#20140f);text-align:center}
+#updater.startup :is(section,p,[data-id=folder],[data-id=restore],[data-id=check]:disabled){display:none}
+#updater.startup pre{text-align:left}
+#updater.startup form{display:inline}

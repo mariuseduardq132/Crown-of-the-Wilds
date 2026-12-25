@@ -11,7 +11,24 @@ if(window.crownDesktop){
  const btn=k=>document.querySelector('[data-id="'+k+'"]')
  const mb=n=>(n/1048576).toFixed(1)+' MB'
  const profile=()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('wilds.')).map(k=>[k,localStorage.getItem(k)]))
- let config={}
+ let config={},offered=''
+ function offerUpdate(){
+  const {installed,next,status}=config
+  if(!installed||!next||next===offered||!['downloading','ready'].includes(status))return
+  if(dlg.open){offered=next;return}
+  if(home.hidden||document.hidden||document.querySelector('dialog[open]'))return
+  offered=next
+  dlg.classList.add('startup')
+  dlg.querySelector('form button').textContent='Later'
+  dlg.showModal()
+ }
+ dlg.onclose=()=>{
+  dlg.classList.remove('startup')
+  dlg.querySelector('form button').textContent='Close'
+ }
+ new MutationObserver(offerUpdate).observe(home,{attributes:true,attributeFilter:['hidden']})
+ document.addEventListener('visibilitychange',offerUpdate)
+ document.addEventListener('close',offerUpdate,true)
  function render(s){
   config={...config,...s}
   const {version,repo,status,next,total,transferTotal,speed,percent,bytes,error,notes,locked,installed,backup}=config
@@ -24,9 +41,11 @@ if(window.crownDesktop){
   bar.hidden=status!=='downloading';bar.value=percent||0
   dlg.querySelector('output').textContent=!installed?'Updates require the Windows installation.':!repo?'Offline mode. Add your own trusted repository to enable updates.':({checking:'Checking GitHub Releases…',current:'You have the latest version.',ready:'Verified and ready to install.',failed:'Update failed. '+error,downloading:Math.floor(percent)+'% · '+mb(bytes)+' / '+mb(transferTotal||total)+' · '+mb(speed)+'/s',installing:'Restarting…'})[status]||'Automatic checks enabled.'
   dlg.querySelector('pre').textContent=next?'Version '+next+' · '+mb(total)+'\n'+notes:''
+  dlg.querySelector('h2').textContent=next&&['downloading','ready'].includes(status)?'Update available · '+next:'Game updates'
+  offerUpdate()
   btn('updates').textContent=status==='ready'?'Update ready':status==='downloading'?'Updating '+Math.floor(percent)+'%':'Updates'
  }
- btn('updates').onclick=async()=>{render(await api.call('status'));dlg.showModal()}
+ btn('updates').onclick=async()=>{render(await api.call('status'));if(!dlg.open)dlg.showModal()}
  btn('fullscreen').onclick=()=>api.call('fullscreen')
  btn('folder').onclick=()=>api.call('folder')
  btn('source').onclick=()=>{

@@ -20,3 +20,6 @@ self.addEventListener('fetch',e=>{
  return new Response(data.slice(start,end+1),{status:206,headers:{'Content-Type':data.type,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Content-Range':'bytes '+start+'-'+end+'/'+data.size}})
  })())
 })
+self.addEventListener('message',event=>{
+ if(event.data==='activate-update')event.waitUntil(self.skipWaiting())
+})
