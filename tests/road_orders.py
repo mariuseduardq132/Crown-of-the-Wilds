@@ -33,7 +33,7 @@ with sync_playwright() as pw:
   tick(.05)
   for(const u of g)if(!onRoadAt(u.x,u.y)||inStream(u.x,u.y))throw Error('outside '+[i,u.x,u.y])
  }
- if(formations.size||g.some(u=>dist(u,goal)>65))throw Error('stuck '+[formations.size,...g.map(u=>Math.round(dist(u,goal)))])
+ if(formations.size||g.some(u=>dist(u,goal)>24))throw Error('stuck '+[formations.size,...g.map(u=>Math.round(dist(u,goal)))])
  drawBadges()
  for(const b of badges)if(b.base&&dist(b,b.base)>15)throw Error('badge drift')
  return ['road stop',g.length,badges.length]

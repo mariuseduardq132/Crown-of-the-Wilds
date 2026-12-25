@@ -90,6 +90,9 @@ function house(a,id){
 function enter(u,a){
  u.pace=0;u.rest=0;u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
 }
+// Road formations overlap in depth instead of increasing their footprint indefinitely.
+const rankGap=(rows,length)=>Math.min(3.4,20/Math.max(1,rows-1),length/rows)
+const roadColumn=3.8
 function deploy(list,a,exit){
  if(!list.length)return
  if(list.every(u=>!u.assigned))organise(list)
@@ -116,8 +119,9 @@ function deploy(list,a,exit){
  const track=makeTrack(a,exit)
  const gate=[]
  const lead=Math.min(track.at(-1).s,32)
- for(let row=0;row<Math.max(6,Math.ceil(list.length/3));row++){
-  for(const offset of [0,-5,5])gate.push(trackPoint(track,Math.max(0,lead-row*5.5),offset))
+ const rows=Math.ceil(list.length/3),gap=rankGap(rows,lead)
+ for(let row=0;row<Math.max(6,rows);row++){
+  for(const offset of [0,-roadColumn,roadColumn])gate.push(trackPoint(track,Math.max(0,lead-row*gap),offset))
  }
  spots.unshift(...gate)
  }
@@ -243,10 +247,10 @@ function updateRanks(dt){
  if(choke)front=clamp(front,-(Math.sqrt(n)*STEP),Math.sqrt(n)*STEP)
  let x=f.x+cx*front-cy*side,y=f.y+cy*front+cx*side
  if(f.road&&(f.path.length||f.roadStop||f.target>=0&&dist(u,f.goal)>40)){
- const lane=u.lateral*5.2
+ const lane=u.lateral*roadColumn+(u.row%2?.42:-.42)
  // Compress ranks along the curve, including the last bend before a road stop.
  const length=f.track.at(-1).s
- const spacing=Math.min(5.5,Math.max(1,length/Math.max(1,depth)))
+ const spacing=rankGap(depth,length)
  const offset=((depth-1)/2-u.row)*spacing
  const s=f.roadStop?Math.min(f.progress+offset,length-u.row*spacing):f.progress+offset
  let slot=trackPoint(f.track,s,lane)
@@ -318,7 +322,7 @@ function separate(dt){
  if(sheltered(u)){u.x=u.wantX;u.y=u.wantY;continue}
  if(u.hp<=0)continue
  let b=bins[cellOf(u.x,u.y)];b.splice(b.indexOf(u),1)
- u.laneShift=(u.laneShift||0)+((time-u.passing<.14?1.5:0)-(u.laneShift||0))*Math.min(1,dt*11)
+ u.laneShift=(u.laneShift||0)+((time-u.passing<.14?.75:0)-(u.laneShift||0))*Math.min(1,dt*11)
  let dx=u.wantX-u.x,dy=u.wantY-u.y
  const march=formations.get(u.company)
  const stay=u.closingAt!==time&&onRoadAt(u.x,u.y)&&(march?.roadStop||u.dest?.roadStop||

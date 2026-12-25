@@ -166,32 +166,90 @@ function campaignPennant(j,active,locked,neighbours){
  <path d="${cloth}" fill="url(#fold${j})" stroke="#ffe085" stroke-width="1.7"/>
  <path d="${crest}" fill="#fff5c2" stroke="#4b2614" stroke-linejoin="round" stroke-width="2.5" paint-order="stroke"/></g></svg>`
 }
-// Rebuild the conquest layer from existing victories. It never changes mission ownership.
-function conqueredLand(f,ch,done){
- const won=clamp(done-12*ch,0,12)
- if(!won)return ''
- const source=f<4?'wilds':'shores'
- // Sample unoccupied areas of the illustrated homelands, keeping original linework visible.
- const [sx,sy]=[[32,31],[64,17],[34,73],[71,74],[16,23],[66,28],[35,70],[61,64]][f]
- const pigment=['#87ac32','#c2efff','#ffc354','#9047ac','#ef5126','#26cdbe','#ed872d','#7368ec'][f]
- const shapes=[]
- for(let i=0;i<won;i++){
-  const n=12*ch+i,{point:[x,y],realms}=landmark(n,f)
-  if(realms.length===1&&realms[0]===f)continue
-  const path=[]
-  for(let k=0;k<88;k++){
-   const a=k*Math.PI/44
-   const r=1+.09*Math.sin(5*a+n)+.065*Math.cos(9*a-n)+.04*Math.sin(22*a+f)
-   path.push((x+9*r*Math.cos(a)).toFixed(2)+','+(y+13*r*Math.sin(a)).toFixed(2))
+// One complete partition of the island, shared by borders and conquest.
+// Each point has exactly one owner even at the coast or between three flags.
+function conquestPlan(f,ch){
+ const pins=campaignPins(f,ch)
+ // Keep each painted capital inside its own province, even where the flag
+ // sits on the approach road instead of in the middle of the city.
+ const seats=(f>=4)!==!!ch?[[19,22],[80,21],[18,68],[82,67]]:[[19,21],[83,20],[18,68],[82,68]]
+ const capitals=seats.map(([x,y])=>[x,y,pins.reduce((best,p,i)=>{
+  const d=q=>(q[0]-x)**2+.36*(q[1]-y)**2
+  return d(p)<d(pins[best])?i:best
+ },0)+1])
+ return (x,y)=>{
+  const u=x+.75*Math.sin(y*.52)+.34*Math.sin(y*1.6+x*.6)
+  const v=y+1.15*Math.sin(x*.31)+.42*Math.cos(x*1.2-y*.33)
+  let best=Infinity,turn=0
+  for(let i=0;i<pins.length;i++){
+   const dx=u-pins[i][0],dy=v-pins[i][1]
+   const d=(dx*dx+.36*dy*dy)*(i===11?2.45:1)
+   if(d<best){best=d;turn=i+1}
   }
-  shapes.push(`<polygon points="${path.join(' ')}" fill="white"/>`)
+  // Coast beyond each capital drains to the same province as its flag.
+  for(let i=0;i<capitals.length;i++){
+   const [a,b,id]=capitals[i]
+   const dx=i%2?Math.min(u-a+4,0):Math.max(u-a-4,0)
+   const dy=i>=2?Math.min(v-b,0):Math.max(v-b,0)
+   const d=(dx*dx+.36*dy*dy)*.73
+   if(d<best){best=d;turn=id}
+  }
+  return turn
  }
- if(!shapes.length)return ''
- return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="mix-blend-mode:color"><defs>
- <filter id="inkEdge" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".95 1.65"/></filter>
- <mask id="conquered" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><g filter="url(#inkEdge)">${shapes.join('')}</g></mask>
- <pattern id="soil" patternUnits="userSpaceOnUse" width="18" height="26"><image href="assets/textures/maps/${source}.webp" x="${9-sx}" y="${13-sy}" width="100" height="100" preserveAspectRatio="none"/></pattern>
- </defs><g mask="url(#conquered)"><rect width="100" height="100" fill="${pigment}" opacity=".92"/></g></svg><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" mask="url(#conquered)" fill="url(#soil)" opacity=".26"/></svg>`
+}
+async function paintConquests(f,ch,done){
+ const won=clamp(done-12*ch,0,12)
+ const surface=document.createElement('canvas')
+ surface.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
+ atlas.prepend(surface)
+ const map=new Image(),soil=new Image()
+ map.src='assets/textures/maps/'+((f>=4)!==!!ch?'shores':'wilds')+'.webp'
+ soil.src=f<4?sources[f]:'assets/textures/terrain/shores.webp'
+ await Promise.all([map.decode(),soil.decode(),woodland.decode(),crags.decode()])
+ if(!surface.isConnected)return
+ const w=surface.width=map.naturalWidth,h=surface.height=map.naturalHeight
+ const g=surface.getContext('2d',{willReadFrequently:true})
+ g.drawImage(map,0,0)
+ const original=g.getImageData(0,0,w,h),pixels=original.data
+ const sw=soil.width/(f<4?1:2),sh=soil.height/(f<4?1:2)
+ g.drawImage(soil,sw*((f>=4?f%2:0)+.13),sh*((f>=6?1:0)+.15),sw*.74,sh*.7,0,0,w,h)
+ const land=g.getImageData(0,0,w,h).data
+ const plan=conquestPlan(f,ch),cols=Math.ceil(w/2),rows=Math.ceil(h/2)
+ const owner=new Uint8Array(cols*rows)
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)owner[y*cols+x]=plan(200*x/w,200*y/h)
+ const changed=new Uint8Array(w*h)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const t=(y>>1)*cols+(x>>1),turn=owner[t]
+  const k=y*w+x,i=k*4,r=pixels[i],green=pixels[i+1],b=pixels[i+2]
+  // Keep the gilded frame and turquoise water; never exclude dark ground or cliffs.
+  if((x<6||y<6||x>=w-6||y>=h-6)&&r>b*1.45&&r>=green)continue
+  if(green>r*1.36&&b>r*1.3&&green>=b*.95&&b>green*.82)continue
+  if(turn<=won){
+   changed[k]=1
+   const relief=((r+green*2+b)/4-116)*.28
+   for(let j=0;j<3;j++)pixels[i+j]=land[i+j]+relief
+  }
+  // Draw only the remaining frontiers. Neighbouring victories merge seamlessly.
+  const west=x>=2?owner[t-1]:turn,north=y>=2?owner[t-cols]:turn
+  if((west!==turn&&Math.max(west,turn)>won)||(north!==turn&&Math.max(north,turn)>won)){
+   for(let j=0;j<3;j++)pixels[i+j]=pixels[i+j]*.34+[67,39,19][j]
+  }
+ }
+ g.putImageData(original,0,0)
+ const pins=campaignPins(f,ch).map(([x,y])=>[x*w/100,y*h/100])
+ let seed=873+f
+ const random=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(let y=40;y<h-24;y+=20)for(let x=26;x<w-30;x+=24){
+  const px=x+Math.floor(random()*20),py=y+Math.floor(random()*14)
+  const size=29+random()*30,roll=random()
+  const density=.46+.32*Math.sin(px*.036+py*.044)+.19*Math.sin(px*.07-py*.013)
+  const pos=py*w+px
+  if(!changed[pos]||!changed[pos-32*w]||!changed[pos+20*w]||!changed[pos-19]||!changed[pos+19])continue
+  if(pins.some(([a,b])=>Math.hypot(a-px,b-py)<77))continue
+  if(roll>.94&&density<.56){basalt(g,px,py,size*.83,f);continue}
+  if(roll>density*(f===2?.32:1))continue
+  treeArt(g,{x:px,y:py,w:size,biome:f})
+ }
 }
 function showWorld(ch){
  if(needsShores(faction,0))return expansion.open()
@@ -226,7 +284,8 @@ function showWorld(ch){
  ribbons.push(`<g fill="none" stroke-linecap="round" opacity="${lit?1:.8}"><path d="${d}" stroke="#42200eb0" stroke-width="1.05" stroke-dasharray=".1 1.24"/><path d="${d}" stroke="${lit?'#fff1a7':'#ead5aa'}" stroke-width=".58" stroke-dasharray=".1 1.24"/></g>`)
  }
  for(let i=1;i<nums.length;i++)trail(locate(nums[i-1]),locate(nums[i]),testing||nums[i]<=done+1)
- atlas.innerHTML=conqueredLand(faction,ch,done)+'<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
+ atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
+ paintConquests(faction,ch,done).catch(e=>console.warn("Atlas terrain unavailable",e))
  for(const j of nums){
  const b=document.createElement('button'),[x,y]=locate(j)
  const best=medals[faction].scores[j-1],active=j===done+1
