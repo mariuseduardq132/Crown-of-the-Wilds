@@ -3,7 +3,7 @@
 #court{width:min(920px,95vw);padding:0;max-height:94dvh;color:#f7e3bc;background:#101920;border:2px solid #b5965a;border-radius:12px;box-shadow:0 12px 60px #000b;font:15px Georgia;text-align:center}
 #court::backdrop{background:#040b15d6}
 #court[open]{animation:appear .24s ease-out}
-#court .hall{background:linear-gradient(transparent 27%,#0d141a55 52%,#101920 100%),url(../assets/textures/ui/council.png) center 52%/cover;display:flex;flex-direction:column;justify-content:end;height:clamp(155px,29vh,268px);text-shadow:0 2px 6px black,0 1px 3px black}
+#court .hall{background:linear-gradient(transparent 27%,#0d141a55 52%,#101920 100%),url(../assets/textures/ui/council.webp) center 52%/cover;display:flex;flex-direction:column;justify-content:end;height:clamp(155px,29vh,268px);text-shadow:0 2px 6px black,0 1px 3px black}
 #court h2{color:#fff3cb;font:600 clamp(25px,4vw,39px) Georgia;letter-spacing:.04em;margin:4px}
 #courtTitle{letter-spacing:.24em;text-transform:uppercase;font:bold 13px Georgia;color:#ffe29e}
 #court .ledger{margin:10px auto 15px;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;font:14px system-ui;color:#b9cdcd}
@@ -13,7 +13,7 @@
 #courtCards button:enabled:hover{border-color:#ffe8a6;transform:translateY(-2px);filter:brightness(1.25)}
 #courtCards small{color:#d5dcdb;line-height:1.4;font:13px system-ui;max-width:245px;margin-bottom:4px}
 #courtCards span{color:#ffdc88;margin-top:auto;padding:3px 18px;font:bold 15px Georgia;border-block:1px solid #c0965066}
-#courtCards i{border-radius:50%;outline:2px solid #bf9f60;width:clamp(54px,9vh,89px);aspect-ratio:1;background:url(../assets/textures/ui/decrees.png) 0 0/300% 200%;filter:drop-shadow(0 3px 4px #071114)}
+#courtCards i{border-radius:50%;outline:2px solid #bf9f60;width:clamp(54px,9vh,89px);aspect-ratio:1;background:url(../assets/textures/ui/decrees.webp) 0 0/300% 200%;filter:drop-shadow(0 3px 4px #071114)}
 #courtCards button:disabled{opacity:1;filter:none}
 #courtCards button:disabled:not(.enacted) span{color:#c4b8aa}
 #courtCards .enacted{border-color:#5e9d8c;background:linear-gradient(#224742,#102925)}

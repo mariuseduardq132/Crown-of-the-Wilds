@@ -90,3 +90,4 @@
 @media(prefers-reduced-motion:reduce){
  #home *,#campaigns *,#world *,dialog[open],dialog[open]::backdrop{animation:none!important;transition:none!important}
 }
+#game.loadingLand:after{content:"Preparing battlefield…";position:absolute;inset:0;display:grid;place-items:center;z-index:10;background:linear-gradient(#101921bb,#0e1219ed),url(../assets/textures/ui/title.webp) center/cover;color:#ffdf95;font: bold max(15px,2.4cqw) Georgia}

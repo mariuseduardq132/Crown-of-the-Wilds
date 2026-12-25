@@ -11,7 +11,7 @@ const recruitsByRealm=[
  ['Star Slime','Sky Goblin','Moon Wolf','Halo Orc','Dawn Scale','Astral Sage','Sun Drake']
 ]
 function readRecord(key,otherwise){
- try{return JSON.parse(localStorage.getItem(key))||otherwise}catch{return otherwise}
+ try{return JSON.parse(campaignStore.getItem(key))||otherwise}catch{return otherwise}
 }
 const medals=factions.map((_,f)=>{
  const history=readRecord('wilds.notes'+f,{})
@@ -21,14 +21,14 @@ const medals=factions.map((_,f)=>{
  return {scores,gifts,paid:saved?.paid||[],edicts:saved?.edicts||[]}
 })
 function remember(f){
- try{localStorage.setItem('wilds.medals'+f,JSON.stringify(medals[f]))}catch{}
+ try{campaignStore.setItem('wilds.medals'+f,JSON.stringify(medals[f]))}catch{}
 }
 medals.forEach((v,f)=>remember(f))
 function balance(f){
  const m=medals[f]
  return m.scores.reduce((a,b)=>a+b,0)-courtCost(m)-m.paid.reduce((a,id)=>a+starPrices[id],0)
 }
-function licensed(f,i){const m=medals[f];return !starPrices[i]||m.gifts[i]||m.paid.includes(i)}
+function licensed(f,i){const m=medals[f];return expansion.testing()||!starPrices[i]||m.gifts[i]||m.paid.includes(i)}
 function spendStar(i){
  const f=faction
  if(!starPrices[i]||licensed(f,i)||balance(f)<starPrices[i])return

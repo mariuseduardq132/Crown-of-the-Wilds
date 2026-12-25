@@ -11,8 +11,8 @@ if(action==='init'){
  if(checkout.protocol!=='https:')throw Error('HTTPS required')
  const publicKey=crypto.createPublicKey(fs.readFileSync(file)).export({format:'jwk'})
  fs.writeFileSync(path.join(root,'js/expansion-config.js'),'const expansionConfig = '+JSON.stringify({publicKey,checkout:checkout.href})+'\n')
-}else if(action==='issue'){
- const body='C2.'+crypto.randomBytes(16).toString('hex')
+}else if(action==='issue'||action==='tester'){
+ const body=(action==='tester'?'QA.':'C2.')+crypto.randomBytes(16).toString('hex')
  const signature=crypto.sign('sha256',Buffer.from(body),{key:fs.readFileSync(file),dsaEncoding:'ieee-p1363'})
  console.log(body+'.'+signature.toString('base64'))
 }else throw Error('Expected init, configure or issue')

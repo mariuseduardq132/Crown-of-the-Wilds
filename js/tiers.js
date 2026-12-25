@@ -2,8 +2,9 @@
 const siegeNames=['Oakheart','Frostglass','Sunclaw','Voidfang','Ironforge','Tidecall','Embermaw','Starfall']
 const siegeStats=[[42,12,76,19],[32,11,86,18],[35,12,73,23],[36,14,70,19],[49,12,71,16],[34,11,79,22],[38,14,74,16],[39,11,81,20]]
 const siegeAtlas=new Image()
-siegeAtlas.onload=()=>{atlasCache.clear();stationed.dataset.key='';dirty=true;loop.still=false}
-siegeAtlas.src='assets/models/units/catapults.png'
+siegeAtlas.onload=()=>{atlasCache.clear();stationed.dataset.key='';dirty=true;if(typeof loop==="function")loop.still=false}
+siegeAtlas.fetchPriority="low"
+siegeAtlas.src='assets/models/units/catapults.webp'
 function siegeSprite(g,n,x,y,w){
  if(!siegeAtlas.naturalWidth)return
  const dx=siegeAtlas.naturalWidth/4,dy=siegeAtlas.naturalHeight/2

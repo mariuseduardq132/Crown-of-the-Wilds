@@ -126,7 +126,7 @@ function panCamera(dt){
  if(Math.abs(view.z-v.z)+Math.abs(view.x-v.x)+Math.abs(view.y-v.y)<.012){
  view.z=v.z;aim(v.x,v.y);cameraTarget=null
  }
- loop.still=false
+ if(typeof loop==="function")loop.still=false
 }
 function destinationArt(){
  if(!orderMark)return

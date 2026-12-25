@@ -89,7 +89,7 @@ function campaignJournal(){
   const name=missionLabel(i+1)
   const title=document.createElement('b'),result=document.createElement('span')
   title.textContent=(i+1)+' · '+name+(history[i]?.order?' ✓':'')
-  result.textContent=i>progress[faction]?'Locked':!stars?'Available':(Number.isFinite(best)?clockText(best)+'  ':'')+'★'.repeat(stars)+'☆'.repeat(3-stars)
+  result.textContent=!expansion.testing()&&i>progress[faction]?'Locked':!stars?'Available':(Number.isFinite(best)?clockText(best)+'  ':'')+'★'.repeat(stars)+'☆'.repeat(3-stars)
   row.append(title,result);choices.append(row)
  }
  book.showModal()

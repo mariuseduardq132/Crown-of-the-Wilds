@@ -35,7 +35,7 @@ function worldStart(){
  // Unassigned campaign sites wear the defending realm's colors from turn one.
  if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}
  for(let a of nodes){a.extra=[];a.heat=0}
- try{journal=JSON.parse(localStorage.getItem('wilds.notes'+faction))||{}}catch{}
+ try{journal=JSON.parse(campaignStore.getItem('wilds.notes'+faction))||{}}catch{}
  if(session!='Story'){
  stock=stock.map(n=>n*custom.rich)
  }
@@ -154,6 +154,6 @@ function report(){
  const k=missionScore(),gain=addMedals(faction,level,k)
  const sideOrder=state.orderWon||contract().done
  journal[level]={order:!!(sideOrder||journal[level]?.order),stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
- try{localStorage.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
+ try{campaignStore.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
  return (sideOrder?' · Order fulfilled':'')+' · '+clockText(time)+' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★'
 }

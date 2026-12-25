@@ -1,8 +1,9 @@
 const atlasCache=new Map()
 const marchArt=['wilds','shores','hosts'].map(name=>{
  const img=new Image()
- img.onload=()=>{atlasCache.clear();dirty=true;loop.still=false}
- img.src='assets/models/units/march-'+name+'.png'
+ img.fetchPriority="low"
+ img.onload=()=>{atlasCache.clear();dirty=true;if(typeof loop==="function")loop.still=false}
+ img.src='assets/models/units/march-'+name+'.webp'
  return img
 })
 function uniform(g,u,axis,nation){

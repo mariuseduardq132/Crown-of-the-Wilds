@@ -5,6 +5,7 @@ const files=['index.html','game.webmanifest','build/icon.png','mobile/install.js
 for(const dir of ['js','css','assets']){
  for(const file of fs.readdirSync(dir,{recursive:true})){
   const rel=dir+'/'+file.replaceAll('\\','/')
+  if(rel.endsWith('.png')&&fs.existsSync(rel.slice(0,-4)+'.webp'))continue
   if(fs.statSync(rel).isFile())files.push(rel)
  }
 }

@@ -1,6 +1,6 @@
 const nationals=new Image()
 nationals.onload=()=>{atlasCache.clear();dirty=true;if(!game.hidden)ui()}
-nationals.src='assets/models/units/nations.png'
+nationals.src='assets/models/units/nations.webp'
 // HP, attack, range, speed. All realm soldiers use their own combat profile.
 const profiles=[
  [[12,2,16,36],[9,4,49,30],[28,6,17,26]],

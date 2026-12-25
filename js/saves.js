@@ -4,10 +4,10 @@ function capture(){
  const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y}
  return {version:7,roads:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
  team:team.map(({path,dest,home,...u})=>({...u,path:path.map(ref),dest:ref(dest),home:ref(home)})),
- records:factions.map((_,i)=>['quest','skills','notes'].map(k=>localStorage.getItem('wilds.'+k+i)))}
+ records:factions.map((_,i)=>['quest','skills','notes'].map(k=>campaignStore.getItem('wilds.'+k+i)))}
 }
 function saveGame(slot,silent=false){
- try{localStorage.setItem(keyOf(slot),JSON.stringify(capture()));if(!silent){showBook('Saves');logline.textContent='Saved.'}}
+ try{campaignStore.setItem(keyOf(slot),JSON.stringify(capture()));if(!silent){showBook('Saves');logline.textContent='Saved.'}}
  catch{if(!silent)logline.textContent='Storage unavailable. Use Export.'}
 }
 function validateSave(d){
@@ -36,7 +36,7 @@ function restore(raw){
  d.worldWidth=640
  }
  if(d.session==='Story'&&d.level>=12){
- if(Math.max(progress[d.faction],d.progress[d.faction])<12)throw Error('Chapter I incomplete')
+ if(!expansion.testing()&&Math.max(progress[d.faction],d.progress[d.faction])<12)throw Error('Chapter I incomplete')
  progress[d.faction]=Math.max(progress[d.faction],d.progress[d.faction])
  }
  importMedals(d)
@@ -78,10 +78,10 @@ function restore(raw){
  if(stars)journal[j]={...(journal[j]||localHistory[j]),stars}
  })
  try{
- progress.forEach((v,i)=>{localStorage.setItem('wilds.quest'+i,v)
- if(i!=faction&&d.records?.[i])for(let [n,k] of [[1,'skills'],[2,'notes']])if(d.records[i][n]&&!localStorage.getItem('wilds.'+k+i))localStorage.setItem('wilds.'+k+i,d.records[i][n])
+ progress.forEach((v,i)=>{campaignStore.setItem('wilds.quest'+i,v)
+ if(i!=faction&&d.records?.[i])for(let [n,k] of [[1,'skills'],[2,'notes']])if(d.records[i][n]&&!campaignStore.getItem('wilds.'+k+i))campaignStore.setItem('wilds.'+k+i,d.records[i][n])
  })
- if(session=='Story'){localStorage.setItem('wilds.notes'+faction,JSON.stringify(journal))}
+ if(session=='Story'){campaignStore.setItem('wilds.notes'+faction,JSON.stringify(journal))}
  }catch{}
  dirty=true;sight();ui();book.close();if(!started)playMusic()
 }
@@ -89,7 +89,7 @@ function saveTab(active){
  notes.textContent='Only campaign progress is saved. These old battle snapshots can still be opened.'
  for(let id of ['auto','I','II','III']){
  let d
- try{d=validateSave(JSON.parse(localStorage.getItem(keyOf(id))))}catch{}
+ try{d=validateSave(JSON.parse(campaignStore.getItem(keyOf(id))))}catch{}
  if(active&&!end&&id!='auto')button(choices,'Save '+id,()=>saveGame(id))
  button(choices,'Load '+id+(d?' · '+factions[d.faction]+' · '+d.date:' · Empty'),()=>restore(d),!!d)
  }

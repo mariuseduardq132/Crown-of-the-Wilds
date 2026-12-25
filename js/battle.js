@@ -16,6 +16,7 @@ function begin(){
  learn=roster.map(()=>({rank:0,xp:0,branch:0}))
  for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();layoutPlots();for(const a of nodes)a.n=a.cap
  if(session==='Tutorial')resetLesson()
+ stageTerrain()
  ui()
 }
 function stats(i,o=1){

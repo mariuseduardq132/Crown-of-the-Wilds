@@ -6,7 +6,7 @@ const decrees=[
  [4,'Siege engines','Break walls in 4.5s instead of 6s at full pressure.'],
  [5,'Blades of the crown','All allied troops deal 12% more damage.']
 ]
-const decree=i=>session==='Story'&&medals[faction].edicts.includes(i)
+const decree=i=>session==='Story'&&(expansion.testing()||medals[faction].edicts.includes(i))
 const courtCost=m=>(m.edicts||[]).reduce((n,i)=>n+decrees[i][0],0)
 const validCourt=m=>m.edicts===undefined||Array.isArray(m.edicts)&&new Set(m.edicts).size===m.edicts.length&&m.edicts.every(i=>Number.isInteger(i)&&i>=0&&i<decrees.length)
 function openCourt(){
@@ -16,7 +16,7 @@ function openCourt(){
  courtLedger.textContent=m.scores.reduce((a,b)=>a+b,0)+' / 72 stars earned    ·    '+courtCost(m)+' / 21 spent on decrees'
  courtCards.replaceChildren()
  decrees.forEach(([cost,title,detail],i)=>{
- const owned=m.edicts.includes(i)
+ const owned=expansion.testing()||m.edicts.includes(i)
  const b=button(courtCards,'',()=>{
  if(f!==faction||m.edicts.includes(i)||balance(f)<cost)return
  m.edicts.push(i);remember(f);showWorld(chapter);openCourt()

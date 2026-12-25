@@ -188,8 +188,9 @@ function settlementLights(a,w){
 const keepFrames=new Map()
 const highSites=['townships','spires','citadels'].map(name=>{
  const img=new Image()
- img.onload=()=>{dirty=true;loop.still=false}
- img.src='assets/models/buildings/'+name+'.png'
+ img.fetchPriority="low"
+ img.onload=()=>{dirty=true;if(typeof loop==="function")loop.still=false}
+ img.src='assets/models/buildings/'+name+'.webp'
  return img
 })
 function keepFrame(sheet,nation,castle,tower,tier=1){
@@ -242,7 +243,7 @@ function keepFrame(sheet,nation,castle,tower,tier=1){
 }
 const crags=new Image()
 crags.onload=()=>ground=null
-crags.src='assets/models/scenery/rocks.png'
+crags.src='assets/models/scenery/rocks.webp'
 function basalt(g,x,y,w,realm){
  const sx=crags.width/4,sy=crags.height/2
  g.save();g.translate(x,y)

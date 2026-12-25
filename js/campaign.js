@@ -105,9 +105,16 @@ function atmosphere(){
  c.restore()
 }
 
-let progress=factions.map((_,i)=>{try{return Number(localStorage.getItem('wilds.quest'+i))||0}catch{return 0}})
+// Test saves and campaign records never replace the player's profile.
+const campaignStore=(()=>{
+ let prefix=''
+ try{if(localStorage.getItem('wilds.test.enabled')==='yes')prefix='wilds.test.'}catch{}
+ return {getItem:k=>localStorage.getItem(prefix+k),setItem:(k,v)=>localStorage.setItem(prefix+k,v)}
+})()
+let progress=factions.map((_,i)=>{try{return Number(campaignStore.getItem('wilds.quest'+i))||0}catch{return 0}})
 function screenOf(el){queueMicrotask(ambience);for(let e of [home,campaigns,world,game])e.hidden=e!==el}
 function selectRealm(){
+ warmRealm(pageRealm)
  if(!expansion.owned())pageRealm=0
  continents.children[1].textContent='The Far Shores'+(expansion.owned()?'':' · DLC')
  screenOf(campaigns); flags.replaceChildren()
@@ -136,27 +143,27 @@ function needsShores(f,j){
  return (f>=4||j>=12)&&!expansion.owned()
 }
 function secondChapter(f){
- return progress[f]>=12 && expansion.owned()
+ return expansion.testing() || progress[f]>=12 && expansion.owned()
 }
 function showWorld(ch){
  if(needsShores(faction,0))return expansion.open()
  const unlocked=secondChapter(faction)
- if(typeof ch!='number')ch=unlocked?1:0
+ if(typeof ch!='number')ch=unlocked&&progress[faction]>=12?1:0
  if(!unlocked)ch=0
  screenOf(world);chapter=ch
  const circle=[0,1,3,2],startIdx=circle.indexOf(faction%4),homeBase=faction<4?0:4
  const rivals=[1,2,3,4,5,6,7].map(d=>circle[(startIdx+d)%4]+(d<4?homeBase:4-homeBase))
  route=[faction,...[0,0,0,0,0,1,1,1,2,2,2,2,3,3,3,4,4,5,5,5,6,6,6,6].map(i=>rivals[i])]
- const done=progress[faction]
- realmTitle.textContent=factions[faction]+' · '+(done==24?'Complete':done+' / 24 levels')
+ const done=progress[faction],testing=expansion.testing()
+ realmTitle.textContent=factions[faction]+' · '+(testing?'Test mode':done==24?'Complete':done+' / 24 levels')
  march.textContent=done==24?'Replay':done>=12&&!unlocked?'Chapter II · DLC':'Continue ›'
  march.onclick=()=>battle(done%24)
  atlas.classList.toggle('distant',!!homeBase!==!!ch)
  chapters.replaceChildren()
  for(let i=0;i<2;i++){
  let b=document.createElement('button')
- b.textContent=(i?'II · ':'I · ')+((!!homeBase!==!!i)?'The Far Shores':'The Wilds')+(i&&!expansion.owned()?' · DLC':i&&done<12?' · Win 12':'')
- b.disabled=i==1&&done<12&&expansion.owned();b.classList.toggle('current',ch==i)
+ b.textContent=(i?'II · ':'I · ')+((!!homeBase!==!!i)?'The Far Shores':'The Wilds')+(i&&!expansion.owned()?' · DLC':i&&!unlocked&&done<12?' · Win 12':'')
+ b.disabled=i==1&&!unlocked&&done<12&&expansion.owned();b.classList.toggle('current',ch==i)
  b.onclick=()=>i&&!unlocked?expansion.open():showWorld(i);chapters.append(b)
  }
  const shopLink=document.createElement('button')
@@ -174,13 +181,13 @@ function showWorld(ch){
  const d='M'+x+' '+y+' c'+[dx*.35-dy*.18,dy*.35+dx*.22,dx*.68+dy*.11,dy*.68-dx*.18,dx,dy].join(' ')
  ribbons.push('<g fill="none" stroke-linecap="round"><path d="'+d+'" stroke="#422712" stroke-width="1.25"/><path d="'+d+'" stroke="#ba854d" stroke-width=".92"/><path d="'+d+'" stroke="'+(lit?'#fff5b1':'#efd4a1')+'" stroke-width=".53" stroke-dasharray=".22 1.08"/></g>')
  }
- for(let i=1;i<nums.length;i++)trail(locate(nums[i-1]),locate(nums[i]),nums[i]<=done+1)
+ for(let i=1;i<nums.length;i++)trail(locate(nums[i-1]),locate(nums[i]),testing||nums[i]<=done+1)
  atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
  for(const j of nums){
  const b=document.createElement('button'),[x,y]=locate(j)
  const best=medals[faction].scores[j-1],active=j===done+1
  b.className='pin'+(active?' active':'')+(j%12===0?' finale':'')
- b.disabled=j>done+1
+ b.disabled=!testing&&j>done+1
  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+shades[faction]
  b.title=missionLabel(j)
  b.setAttribute('aria-label',b.title+' · '+best+' of 3 stars')
@@ -224,7 +231,7 @@ function expedition(){
 }
 function battle(j){
  if(session==='Story'&&needsShores(faction,j))return expansion.open()
- if(session==='Story'&&j>=12&&progress[faction]<12)return showWorld(0)
+ if(session==='Story'&&j>=12&&!secondChapter(faction))return showWorld(0)
  level=j;enemy=route[j+1];colors[1]=tones[faction];colors[2]=tones[enemy]
  game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]
@@ -234,7 +241,7 @@ function battle(j){
 function finish(won){queueMicrotask(ambience);
  victory=won;end=true
  if(session!='Story'){overlay(won?'Victory!':'Defeat','War Table');return}
- if(won){progress[faction]=Math.max(progress[faction],level+1);try{localStorage.setItem('wilds.quest'+faction,progress[faction])}catch{}}
+ if(won){progress[faction]=Math.max(progress[faction],level+1);try{campaignStore.setItem('wilds.quest'+faction,progress[faction])}catch{}}
  overlay(won?(level==23?'Campaign complete!':level%2?factions[enemy]+' conquered!':'Victory!')+report():'Defeat',won?'Campaign Map':'Try Again')
 }
 start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}

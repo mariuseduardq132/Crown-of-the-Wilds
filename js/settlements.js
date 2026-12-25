@@ -1,5 +1,5 @@
 const hamlets=new Image(),keeps=new Image()
-hamlets.src='assets/models/buildings/villages-towers.png';keeps.src='assets/models/buildings/castles.png'
+hamlets.src='assets/models/buildings/villages-towers.webp';keeps.src='assets/models/buildings/castles.webp'
 const architecture=a=>a.o===1?faction:a.o===2?(a.realm??enemy):a.culture??scene
 function nameSettlements(){
  const stems=['Ash Bram Oak Wren Hart Elm','Frost Eir Snow Isen Rime Skadi','Azar Dune Qas Khar Saff Mir','Gloom Thorn Vex Murk Night Dus','Iron Stone Flint Grim Forge Kor','Tide Pearl Salt Wave Mist Reef','Coal Ash Pyre Cinder Ember Scorch','Star Sun Aster Sky Lune Dawn']
@@ -172,7 +172,7 @@ function updateInspector(a){
 }
 const woodland=new Image()
 woodland.onload=()=>ground=null
-woodland.src='assets/models/scenery/woodland.png'
+woodland.src='assets/models/scenery/woodland.webp'
 const flora=[[0,1,2,3],[4,5,6,7],[8,9],[13,13,14],[14],[10,11],[15,14],[1,3]]
 function treeArt(g,p,animated=false){
  const {x,y,w}=p
@@ -186,7 +186,7 @@ function treeArt(g,p,animated=false){
 }
 const stoneBridge=new Image()
 stoneBridge.onload=()=>ground=null
-stoneBridge.src='assets/models/buildings/bridge.png'
+stoneBridge.src='assets/models/buildings/bridge.webp'
 function bridge(g,x,y,angle){
  if(stoneBridge.naturalWidth){
  g.save();g.translate(x,y)

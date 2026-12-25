@@ -144,7 +144,7 @@ goods.onload=()=>{dirty=true;if(!game.hidden)ui()}
 const worksite=new Image()
 worksite.src='assets/models/buildings/worksite.webp'
 const cottage=new Image()
-cottage.onload=()=>{dirty=true;loop.still=false}
+cottage.onload=()=>{dirty=true;if(typeof loop==="function")loop.still=false}
 cottage.src='assets/models/buildings/cottage.webp'
 const quieterMotion=matchMedia('(prefers-reduced-motion: reduce)')
 goods.src='assets/textures/ui/resources.webp'
@@ -440,5 +440,5 @@ function river(g){
  g.restore()
 }
 const realmPlots=new Image()
-realmPlots.onload=()=>{dirty=true;loop.still=false}
-realmPlots.src='assets/models/buildings/realm-plots.png'
+realmPlots.onload=()=>{dirty=true;if(typeof loop==="function")loop.still=false}
+realmPlots.src='assets/models/buildings/realm-plots.webp'
