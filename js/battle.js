@@ -22,7 +22,7 @@ function stats(i,o=1){
  const scale=o===2?1+Math.floor(level/2)*.07:1
  return {hp:Math.round([11,9,14,24,19,12,38,13,16,24,16,18,14][i]*scale),
  atk:[2,3,4,5,5,7,10,3,4,5,4,5,6][i]*scale,
- speed:[28,38,56,24,34,29,39,32,31,24,32,49,26][i],range:[16,19,18,17,28,48,39,17,18,18,36,21,45][i]}
+ speed:[28,38,56,24,34,29,39,32,31,24,32,49,26][i],range:[16,19,18,17,33,54,45,17,18,18,42,21,51][i]}
 }
 function order(u,b){
  u.detour=u.routeAfter=0;u.assaultSince=0;u.company=0;u.retreat=false
@@ -79,7 +79,7 @@ function tick(dt){
  if(u.retreat&&u.dest?.o==2&&u.path.length&&dist(u,u.dest)>26){soldierStep(u,dt);continue}
  if(u.dest?.castle!=null&&u.dest.o==u.o&&dist(u,u.dest)<(u.dest.castle?27:21)){enter(u,u.dest);continue}
  let t=nearest(u,u.range)
- if(!t&&u.dest?.castle!=null&&u.dest.o!==u.o&&dist(u,u.dest)<54&&straight(u,u.dest)){
+ if(!t&&u.dest?.castle!=null&&u.dest.o!==u.o&&dist(u,u.dest)<Math.max(54,u.range+1)&&straight(u,u.dest)){
  besiege(u,u.dest,dt);continue
  }
  if(!t&&!u.path.length&&!u.dest?.castle)t=nodes.find(n=>!n.ruin&&n.o!=u.o&&dist(u,n)<=u.range)
@@ -87,7 +87,7 @@ function tick(dt){
  const rival=nearest(u,50)
  if(rival)u.path=astar(u,rival)
  }
- if(t){if(u.cd<=0)strike(u,t);continue}
+ if(t){fight(u,t,dt);continue}
  soldierStep(u,dt)
  }
  separate()

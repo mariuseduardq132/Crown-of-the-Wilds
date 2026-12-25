@@ -44,6 +44,7 @@ function ruin(a,u){
  if(nodes[sel]===a)sel=null
  dirty=true
 }
+const occupies=(u,a)=>dist(a,u)<(a.castle?44:37)
 function rebuild(dt){
  for(const a of nodes){
  if(a.attacker===a.o)a.pressure=0
@@ -55,8 +56,9 @@ function rebuild(dt){
  }
  if(a.ruin){
  let side=0,claimant=null
- for(const u of field)if(u.hp>0&&dist(a,u)<(a.castle?44:37)){side|=u.o;claimant=u}
- if(!side||side===3)continue
+ for(const u of field)if(u.hp>0&&occupies(u,a)){side|=u.o;claimant=u}
+ a.contested=side===3
+ if(!side||a.contested)continue
  if(a.claim!==side){a.claim=side;a.occupation=0}
  a.occupation+=dt
  if(a.occupation<2.5)continue
@@ -85,12 +87,28 @@ function siegePosition(u,a){
 }
 function besiege(u,a,dt){
  if(a.o===u.o)return
- const d=dist(u,a),p=siegePosition(u,a)
- const reach=(a.castle?31:24)+(u.range>=28?12:5)
+ // Leave the siege ring to fight the other occupiers without losing the order.
+ if(a.ruin&&a.contested){
+ const rival=nearest(u,100,a)
+ if(rival){
+ u.detour=0
+ u.path=[straight(u,rival)?rival:passage(u,rival)]
+ soldierStep(u,dt)
+ return
+ }
+ }
+ const d=dist(u,a)
+ // Fire from the approach road. Move onto the site only after the breach.
+ if(!a.ruin&&u.range>=28&&d<=u.range){
+ if(u.cd<=0)strike(u,a)
+ return
+ }
+ const p=siegePosition(u,a)
+ const reach=u.range>=28?u.range:(a.castle?36:29)
  if(!u.assaultSince)u.assaultSince=time
  // Strike on contact, then spread around the walls between swings.
  if(!a.ruin&&d<=reach&&u.cd<=0)strike(u,a)
- if(d>reach||dist(u,p)>5&&time-u.assaultSince<4){
+ if(d>reach||a.ruin&&!occupies(u,a)||dist(u,p)>5&&time-u.assaultSince<4){
  u.path=[straight(u,p)?p:passage(u,p)]
  soldierStep(u,dt)
  }

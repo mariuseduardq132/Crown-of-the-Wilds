@@ -186,12 +186,14 @@ function updateRanks(dt){
  f.x=p.x;f.y=p.y;dz-=d;f.path.shift()
  }
  const cx=Math.cos(f.angle),cy=Math.sin(f.angle),depth=ranksFor(unitsHere,cols),stride=choke?7:STEP
+ const mixedLine=unitsHere[0].range<28&&unitsHere[n-1].range>=28
  const rally=!f.path.length&&f.target<0
  if(rally)rallyRanks(f,unitsHere,cols,cx,cy)
  let finished=true
  for(let j=0;j<n;j++){
  const u=unitsHere[j],side=u.lateral*stride*(choke?1:stance===3?1.32:1)
  let front=((depth-1)/2-u.row)*stride
+ if(mixedLine&&u.range>=28&&!choke)front-=STEP*1.5
  if(!choke&&stance===2)front-=Math.abs(side)*.8
  if(choke)front=clamp(front,-(Math.sqrt(n)*STEP),Math.sqrt(n)*STEP)
  let x=f.x+cx*front-cy*side,y=f.y+cy*front+cx*side

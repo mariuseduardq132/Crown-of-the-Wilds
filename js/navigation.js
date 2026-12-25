@@ -62,7 +62,7 @@ function regroup(){
  grid.get(k).push(u)
  }
 }
-function nearest(u,r){
+function nearest(u,r,area=null){
  if(activeSides!==3)return null
  let target=null,best=r*r
  const x0=Math.floor((u.x-r)/cell),x1=Math.floor((u.x+r)/cell)
@@ -73,7 +73,7 @@ function nearest(u,r){
  for(let v of list){
  if(v.o==u.o||v.hp<=0)continue
  const d=(v.x-u.x)**2+(v.y-u.y)**2
- if(d<=best&&!sheltered(v)){target=v;best=d}
+ if(d<=best&&!sheltered(v)&&(!area||occupies(v,area))){target=v;best=d}
  }
  }
  return target

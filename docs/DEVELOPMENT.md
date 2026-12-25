@@ -320,3 +320,8 @@ Verification scripts: tests/hosts.py (rendering, live attack and stress), tests/
 Choose Tutorial under Start Game. The English lesson uses the live battle simulation with a passive opponent. Follow the gold prompts to build a House, recruit nine Swordsmen, select the squad, change formation and take Frostford. Wait for the garrison to restore the village. Exit returns home and Esc → Restart resets the exercise. Campaign stars and unlocks are independent of training.
 
 Run npm test and python3 tests/training.py (Python Playwright and /usr/bin/chromium). Set WIDTH=390 HEIGHT=844 to check portrait layout. The browser test accelerates the siege through simulation ticks.
+
+## 0.24.1 — Breach combat and ranged support
+Units contesting ruins close on enemy occupiers and retain their siege orders. Ranged squads use a deeper marching rank on open ground, fire from the approach and step back when screened by friendly melee fighters. They advance to occupy breached sites. A great helm distinguishes Kingdom Knights from Swordsmen without changing combat classes.
+
+Run python3 tests/breach.py to check both sides attacking at three kinds of ruins, capture, badge separation, firing distance, screened movement and mixed marching ranks. The scenarios use the tutorial map in Chromium.

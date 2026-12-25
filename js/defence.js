@@ -30,7 +30,7 @@ function defendPost(u,dt){
  let goal=a
  if(t&&dist(t,a)<72){
  u.returnAfter=time+1
- if(dist(u,t)<=u.range){if(u.cd<=0)strike(u,t);return true}
+ if(dist(u,t)<=u.range){fight(u,t,dt);return true}
  goal=t
  }else if(dist(u,a)<(a.castle?27:21)){
  if(time>=u.returnAfter)enter(u,a)
@@ -39,4 +39,29 @@ function defendPost(u,dt){
  u.path=[straight(u,goal)?goal:passage(u,goal)]
  soldierStep(u,dt)
  return true
+}
+
+// Keep firing while stepping behind a nearby melee screen. Never kite alone.
+function fight(u,t,dt){
+ if(u.cd<=0)strike(u,t)
+ if(u.range<28||t.hp==null||t.hp<=0)return
+ const d=dist(u,t)
+ if(!d||d>=u.range*.73)return
+ const dx=(u.x-t.x)/d,dy=(u.y-t.y)/d
+ const k=bucket(u)
+ for(let row=-1;row<=1;row++)for(let col=-1;col<=1;col++){
+ const group=grid.get(k+row*32+col)
+ if(!group)continue
+ for(const v of group){
+ if(v.o!==u.o||v.range>=28||v.hp<=0||sheltered(v))continue
+ const x=v.x-u.x,y=v.y-u.y,lead=x*dx+y*dy
+ if(lead < -18||lead>10||Math.abs(x*dy-y*dx)>19)continue
+ const step=u.speed*dt*marchRate*.65
+ const p={x:u.x+dx*step,y:u.y+dy*step}
+ if(p.x>6&&p.x<634&&p.y>10&&p.y<326&&!blocked[indexAt(p)]){
+ u.x=p.x;u.y=p.y
+ }
+ return
+ }
+ }
 }

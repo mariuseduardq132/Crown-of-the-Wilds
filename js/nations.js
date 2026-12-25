@@ -3,14 +3,14 @@ nationals.onload=()=>{atlasCache.clear();dirty=true;if(!game.hidden)ui()}
 nationals.src='assets/models/units/nations.png'
 // HP, attack, range, speed. All realm soldiers use their own combat profile.
 const profiles=[
- [[12,2,16,36],[9,4,43,30],[28,6,17,26]],
- [[9,3,20,43],[10,4,54,34],[21,6,21,30]],
- [[9,3,16,47],[11,5,39,29],[26,6,19,25]],
- [[8,3,15,45],[11,5,38,27],[24,7,17,27]],
- [[14,2,16,29],[12,6,43,23],[32,6,16,21]],
- [[11,3,16,39],[13,4,40,33],[33,5,19,21]],
- [[10,3,17,42],[10,5,41,29],[27,7,18,22]],
- [[10,3,19,41],[12,4,44,31],[26,6,19,25]]
+ [[12,2,16,36],[9,4,49,30],[28,6,17,26]],
+ [[9,3,20,43],[10,4,60,34],[21,6,21,30]],
+ [[9,3,16,47],[11,5,45,29],[26,6,19,25]],
+ [[8,3,15,45],[11,5,44,27],[24,7,17,27]],
+ [[14,2,16,29],[12,6,49,23],[32,6,16,21]],
+ [[11,3,16,39],[13,4,46,33],[33,5,19,21]],
+ [[10,3,17,42],[10,5,47,29],[27,7,18,22]],
+ [[10,3,19,41],[12,4,50,31],[26,6,19,25]]
 ]
 const nationTraits=[
  'Shield wall · reduces incoming damage by 18%',
@@ -25,7 +25,7 @@ const nationTraits=[
 const nationalSkin=(nation,role)=>18+nation*3+role
 function enlist(a,nation,role){
  const special=a.o===1&&blood()
- const [hp,atk,range,speed]=special?[[8,2,15,38],[13,4,36,29],[22,6,16,25]][role]:profiles[nation][role]
+ const [hp,atk,range,speed]=special?[[8,2,15,38],[13,4,42,29],[22,6,16,25]][role]:profiles[nation][role]
  const u=spawn(a,realmTypes[nation][role],hp)
  Object.assign(u,{role,atk,range,speed,title:(special?houseUnits[special]:units[nation])[role]})
  if(special){factionBonus(u,nation);lineage(u)}

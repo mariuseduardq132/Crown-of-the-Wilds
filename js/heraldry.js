@@ -9,11 +9,13 @@ const sigils=[
  'M-3 -5C-10 8 10 8 3 -5L1 -4C6 4 -6 4 -1 -4Z',
  'M-4 5L1 -2M1 -2L0 -5L4 -5L5 -2L3 0Z M-4 -3H-2M-3 -4V-2',
  'M-5 2H5M-3 1L0 -3L3 1M-4 0L4 -5M-3 3a1 1 0 1 0 .1 0M3 3a1 1 0 1 0 .1 0M2 -5H5',
- 'M-1.6 -5H1.6V-1.6H5V1.6H1.6V5H-1.6V1.6H-5V-1.6H-1.6Z'
+ 'M-1.6 -5H1.6V-1.6H5V1.6H1.6V5H-1.6V1.6H-5V-1.6H-1.6Z',
+ // Great helm with a split visor.
+ 'M-4.5 -1V-2Q-4 -5 0 -5Q4 -5 4.5 -2V-1H-4.5Z M-4.5 1H-1V5L-4.5 3Z M4.5 1H1V5L4.5 3Z'
 ].map(d=>new Path2D(d))
 const seals=new Map()
 function seal(role,n){
- const key=role+8*n
+ const key=role+sigils.length*n
  if(seals.has(key))return seals.get(key)
  const pic=document.createElement('canvas');pic.width=pic.height=100
  const g=pic.getContext('2d');g.translate(50,50);g.scale(5,5)
@@ -25,16 +27,17 @@ function seal(role,n){
  g.fillStyle=k;g.beginPath();g.arc(0,0,r,0,7);g.fill()
  }
  g.lineCap=g.lineJoin='round';g.strokeStyle='#ffefbc';g.lineWidth=1.2;g.stroke(sigils[role])
- if(role===7){g.fillStyle='#ffefbc';g.fill(sigils[role])}
+ if(role===7||role===8){g.fillStyle='#ffefbc';g.fill(sigils[role])}
  seals.set(key,pic);return pic
 }
+const badgeRole=u=>u.guard&&u.role===2&&(u.nation??u.banner)===0?8:classOf(u)
 function insignia(b,u){
  const n=u.nation??u.banner??(u.o===1?faction:enemy)
  if(b.active){
  const grow=quieterMotion.matches?1.06:1.07+.04*Math.sin(performance.now()*.006)
  c.scale(grow,grow);c.strokeStyle='#fff9ae';c.lineWidth=.85;c.beginPath();c.arc(0,0,10.6,0,7);c.stroke()
  }
- c.drawImage(seal(classOf(u),n),-10,-10,20,20)
+ c.drawImage(seal(badgeRole(u),n),-10,-10,20,20)
  c.strokeStyle=tones[n];c.lineWidth=1.32;c.beginPath();c.arc(0,0,7.77,-Math.PI/2,Math.PI*2*b.fraction-Math.PI/2);c.stroke()
  if(u.o===2){c.fillStyle='#ff5949';c.beginPath();c.moveTo(-2,9);c.lineTo(2,9);c.lineTo(0,12);c.fill()}
  for(let j=0;j<(u.veterancy||0);j++){c.fillStyle='#ffdd67';c.fillRect(-3+j*2.35,-10,1.9,1.9)}
