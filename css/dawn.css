@@ -101,3 +101,4 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
 @media(pointer:coarse) and (orientation:portrait){
  body #expansionDialog[open]{rotate:none;width:92vw;max-height:90dvh!important}
 }
+#windowsDownloads{position:absolute;top:max(4%,env(safe-area-inset-top));right:5%;padding:6px 12px;color:#ffe4a0;background:#20150de6;border:1px solid #c49956;border-radius:20px;font:bold clamp(12px,1.3vw,17px) Georgia;box-shadow:0 2px 6px #0005}

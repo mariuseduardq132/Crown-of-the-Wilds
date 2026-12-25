@@ -44,3 +44,37 @@ if(["https:","http:"].includes(location.protocol)&&'serviceWorker' in navigator)
   check()
  }).catch(()=>{note.textContent='Online only'})
 }
+
+// GitHub counts installer transfers, including repeat downloads and updates.
+if(['http:','https:'].includes(location.protocol)){
+ const badge=document.createElement('span')
+ badge.id='windowsDownloads'
+ badge.title='GitHub Releases · Includes repeat downloads and updates'
+ home.append(badge)
+ const key='crown.downloads.v1'
+ function display(count){
+  badge.textContent='↓ '+count.toLocaleString('en-US')+' Windows downloads'
+ }
+ async function refreshDownloads(){
+  try{
+   const cached=JSON.parse(localStorage.getItem(key))
+   if(Number.isSafeInteger(cached?.count)){
+    display(cached.count)
+    if(Date.now()-cached.time<3600000)return
+   }
+  }catch{}
+  let count=0
+  for(let page=1;;page++){
+   const response=await fetch('https://api.github.com/repos/mariuseduardq132/Crown-of-the-Wilds/releases?per_page=100&page='+page,{credentials:'omit',referrerPolicy:'no-referrer',priority:'low'})
+   if(!response.ok)return
+   const releases=await response.json()
+   for(const release of releases)for(const asset of release.assets){
+    if(/^Crown-Setup-.*\.exe$/i.test(asset.name))count+=asset.download_count
+   }
+   if(releases.length<100)break
+  }
+  display(count)
+  localStorage.setItem(key,JSON.stringify({count,time:Date.now()}))
+ }
+ window.addEventListener('load',()=>refreshDownloads().catch(()=>{}),{once:true})
+}
