@@ -29,6 +29,7 @@ function expandMap(){
  nodes.push({...spot,castle:false,tower:true,o:0,n:20})
 }
 function ruin(a,u){
+ if(session==='Story'&&a.o===1&&!a.castle&&!a.tower)state.villageLost=true
  a.culture=architecture(a)
  Object.assign(a,{o:0,n:0,pressure:0,ruin:true,rebuilding:false,claim:u.o,occupation:0,extra:[],plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24})
  pulse(a,'Breached','#ffbf71')
@@ -36,6 +37,24 @@ function ruin(a,u){
  dirty=true
 }
 const occupies=(u,a)=>dist(a,u)<(a.castle?44:37)
+// A capture ends the siege order. Walk the occupation force in through
+// the gate, including ranged units outside the normal entry radius.
+function recallCrew(a){
+ const site=nodes.indexOf(a)
+ const squads=new Set()
+ for(const u of team){
+  if(u.hp<=0||u.o!==a.o)continue
+  if(u.inside===site||u.dest===a||u.post===site||
+    (!sheltered(u)&&!u.dest&&u.post==null&&occupies(u,a)))squads.add(u.squad)
+ }
+ for(const u of team){
+  if(!squads.has(u.squad)||u.o!==a.o||u.hp<=0||sheltered(u))continue
+  if(u.dest&&u.dest!==a||u.post!=null&&u.post!==site)continue
+  u.post=null;u.company=0;u.assaultSince=0;u.detour=0;u.retreat=false
+  u.home=null;u.dest=a;u.reinforce=true
+  u.path=straight(u,a)&&dist(u,a)<60?[a]:astar(u,a)
+ }
+}
 function rebuild(dt){
  for(const a of nodes){
  a.mending=false
@@ -60,13 +79,14 @@ function rebuild(dt){
  Object.assign(a,{ruin:false,attacker:null,hitAt:null,volley:0,rebuilding:true,o:side,n:1,repair:0})
  if(side===1&&sel==null)sel=nodes.indexOf(a)
  captureBonus(a,side)
+ recallCrew(a)
  pulse(a,'Captured',colors[side]);dirty=true
  }else if(a.rebuilding){
  if(a.pressure>0||a.hitAt!=null&&time-a.hitAt<2.6)continue
  const crew=defenders(a).length?1:.35
  const amount=dt*crew*(a.o===1&&decree(1)?1.3:1)/(a.castle?12:8)
  a.n=Math.min(a.cap,a.n+(a.cap-1)*amount);a.repair=a.n/a.cap
- if(a.repair>=1){a.rebuilding=false;dirty=true;pulse(a,'Restored',colors[a.o])}
+ if(a.repair>=1){a.rebuilding=false;recallCrew(a);dirty=true;pulse(a,'Restored',colors[a.o])}
  }else if(a.o&&a.n<a.cap&&!a.pressure&&!(time-a.hitAt<1.5)&&team.some(u=>u.hp>0&&u.o===a.o&&nodes[u.inside]===a)){
  // Ordinary repairs preserve the settlement's level, income and build slots.
  const duration=a.castle?20:a.tower?16:14

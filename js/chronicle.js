@@ -79,7 +79,7 @@ function frontierLayout(){
 function campaignJournal(){
  heading.textContent=factions[faction]+' · Journal'
  pages.replaceChildren();choices.replaceChildren();logline.textContent=''
- notes.textContent='Capture every site to win. Earn 3 stars within the first time limit, 2 within the second, or 1 for finishing. Larger maps allow more time.'
+ notes.textContent='Capture every site to win. Earn one star for victory, one for beating the clock and one for losing no villages.'
  const history=readRecord('wilds.notes'+faction,{})
  choices.style.display='block'
  for(let i=0;i<24;i++){

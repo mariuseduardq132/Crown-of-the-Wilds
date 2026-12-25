@@ -15,6 +15,12 @@ document.querySelector('[data-action="a19"]').onclick = () => { selectRealm() }
 
 options.addEventListener('beforetoggle',()=>{
  back.hidden=session!=='Story'
- if(!game.hidden)missionName.textContent=game.querySelector('strong').textContent+' · '+session
+ if(!game.hidden)missionName.textContent=game.querySelector('strong').textContent+' · '+(session==='Story'?starGuide():session)
 })
 for(const id of ['reset'])document.getElementById(id).addEventListener('click',()=>options.close(),true)
+
+// The star breakdown is also reachable by touch, without a hover tooltip.
+clockBar.onclick=()=>{if(session==='Story'&&!end)options.showModal()}
+clockBar.onkeydown=e=>{
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();clockBar.click()}
+}

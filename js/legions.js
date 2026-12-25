@@ -6,7 +6,41 @@ const marchArt=['wilds','shores','hosts'].map(name=>{
  img.src='assets/models/units/march-'+name+'.webp'
  return img
 })
+const detailSheets=['wilds','shores','profile'].map(name=>{
+ const img=new Image()
+ img.fetchPriority='low'
+ img.onload=()=>{atlasCache.clear();dirty=true;if(typeof loop==="function")loop.still=false}
+ img.src='assets/models/units/'+name+'-detail.webp'
+ return img
+})
+function detailedUnit(g,nation,axis,bow){
+ const page=axis===0?2:nation>>2
+ const sheet=detailSheets[page]
+ if(!sheet?.naturalWidth)return false
+ const i=nation*2+Number(bow)
+ const row=page===2?i>>2:nation%4
+ const col=page===2?i%4:3*Number(bow)+(axis===3?0:axis===2?1:2)
+ const xs=[[0,256,516,768,1024,1280,1536],[0,272,530,760,1036,1284,1536],[0,313,627,939,1254]][page]
+ const ys=[[0,248,511,770,1024],[0,254,516,772,1024],[0,312,626,935,1254]][page]
+ g.imageSmoothingQuality='high'
+ const pad=page===2?6:2
+ g.drawImage(sheet,xs[col]+pad,ys[row]+2,xs[col+1]-xs[col]-2*pad,ys[row+1]-ys[row]-4,-36,-36,72,72)
+ // The Wilds artwork has a translucent matte. Steepen alpha on the cached
+ // miniature, then restore opacity in highlights. No pixel reads on file://.
+ if(page===0){
+  g.save();g.resetTransform()
+  g.globalCompositeOperation='destination-in'
+  for(let i=0;i<4;i++)g.drawImage(g.canvas,0,0)
+  g.globalCompositeOperation='source-over'
+  for(let i=0;i<4;i++)g.drawImage(g.canvas,0,0)
+  g.restore()
+ }
+ return true
+}
 function uniform(g,u,axis,nation){
+ const regular=u.guard&&u.skin>=18&&u.skin<42
+ if((regular&&(u.role===0&&nation!==6||u.role===1&&classOf(u)===1)||u.skin>=74&&u.i===1&&nation===6)
+    &&detailedUnit(g,nation,axis,regular&&u.role===1))return true
  if(!u.engine&&u.skin>=74&&axis<2&&hosts.naturalWidth)return false
  const native=u.guard&&u.skin>=18&&u.skin<42
  const id=native?u.skin-18:u.i
@@ -169,13 +203,20 @@ function drawBadges(){
  if(u.hp<=0)continue
  living.set(u.squad,(living.get(u.squad)||0)+1)
  if(!seen(u))continue
- const key=u.squad+'/'+u.inside
+ const key=u.squad
  let b=groups.get(key)
  if(!b){
- b={unit:u,site:sheltered(u)?u.inside:null,x:0,y:Infinity,count:0,active:false}
+ b={unit:u,site:null,x:0,y:Infinity,count:0,active:false,stationed:0}
  groups.set(key,b)
  }
- b.count++;b.x+=u.x;b.y=Math.min(b.y,u.y);b.active||=picked.has(u.id);if((u.veterancy||0)>(b.unit.veterancy||0))b.unit=u
+ b.active||=picked.has(u.id)
+ if(sheltered(u)){
+  b.stationed++
+  if(!b.guard||(u.veterancy||0)>(b.guard.veterancy||0))b.guard=u
+ }else{
+  if(!b.count||(u.veterancy||0)>(b.unit.veterancy||0))b.unit=u
+  b.count++;b.x+=u.x;b.y=Math.min(b.y,u.y)
+ }
  }
  const occupied=new Map()
  const square=(x,y)=>Math.floor(x/20)+84*Math.floor(y/20)
@@ -189,10 +230,27 @@ function drawBadges(){
  }
  const previous=badgeHistory
  badgeHistory=new Map()
- for(const [key,b] of [...groups].sort((a,b)=>a[1].unit.squad-b[1].unit.squad)){
+ const banners=[...groups].sort((a,b)=>a[0]-b[0])
+ const atGate=new Map()
+ for(const [,b] of banners)if(b.stationed>b.count){
+  const site=b.guard.inside
+  if(!atGate.has(site))atGate.set(site,[])
+  atGate.get(site).push(b)
+ }
+ for(const [key,b] of banners){
+ // Anchor the single badge over the larger part of a returning squad.
+ if(b.stationed>b.count){b.unit=b.guard;b.site=b.guard.inside;b.count=b.stationed}
  const u=b.unit,site=nodes[b.site]
  const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-23}
  const left=view.x+10,right=view.x+640/view.z-10,top=view.y+10,bottom=view.y+332/view.z-10
+ if(site&&atGate.get(b.site).length>1){
+  const row=atGate.get(b.site),slot=row.indexOf(b)
+  const columns=Math.max(1,Math.min(5,Math.floor((right-left)/21)+1))
+  const width=Math.min(columns,row.length-Math.floor(slot/columns)*columns)
+  const half=(width-1)*10.5
+  base.x=clamp(site.x,left+half,right-half)-half+slot%columns*21
+  base.y=clamp(base.y,top,bottom)+(base.y<top+24?1:-1)*Math.floor(slot/columns)*21
+ }
  if(base.x<left-25||base.x>right+25||base.y<top-36||base.y>bottom+14)continue
  b.x=clamp(base.x,left,right);b.y=clamp(base.y,top,bottom)
  const prev=previous.get(key)

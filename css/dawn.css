@@ -133,3 +133,31 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
  html:not(.stillMenus) #shop button:enabled:is(:hover,:focus-visible) canvas {transform:translateY(-2px) scale(1.05)}
 }
 @keyframes sealArrive {from{opacity:.35;transform:scale(.88) rotate(-5deg)}}
+
+#game .panelFold{display:none}
+@media(pointer:coarse){
+ #game .panelFold{display:inline-block;min-width:30px;min-height:28px;touch-action:manipulation}
+ #game #market,#game.training #market,#game #market.building{
+  width:49cqw;left:var(--dock)!important;top:var(--dock-top)!important;
+  max-height:24cqw;overflow-y:auto;padding:.45cqw .65cqw
+ }
+ #game #market .crest{display:none}
+ #game #market .marketHead{margin:0;gap:3px}
+ #game #market .marketHead strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #game #market #tabs button{padding:3px 5px}
+ #game #market .marketNote{display:none}
+ #game #market #shop{min-height:0;margin:.35cqw 0 0}
+ #game #market #shop button canvas{max-height:5.2cqw;object-fit:contain}
+ #game #market.folded>:not(.marketHead),#game #market.folded #tabs,
+ #game #lesson.folded>:not(.lessonTop){display:none!important}
+ #game #market.folded{width:30cqw}
+ #game #lesson .lessonTop span{flex:1}
+ #game #lesson .lessonTop{gap:4px}
+}
+#atlas .campaignTrails{inset:0;pointer-events:none}
+.campaignTrails .locked{fill:#78654c;stroke:#342010;opacity:.72}
+.campaignTrails .lit{fill:#ffe181;stroke:#613906}
+@keyframes lightRoad{0%{fill:#78654c}60%{fill:#fffddb;stroke:#ffb827}100%{fill:#ffe181;stroke:#613906}}
+#atlas .pin.sidePin:not(:disabled) em{color:#fff3bc}
+#atlas .pin.sidePin:not(:disabled) .silk{animation:pennantWind 3s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){#atlas .pin.sidePin .silk{animation:none}}

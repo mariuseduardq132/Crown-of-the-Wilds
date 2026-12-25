@@ -4,6 +4,7 @@ lesson.id='lesson';lesson.hidden=true
 lesson.innerHTML='<div class="lessonTop"><span></span><button type="button" aria-label="Exit tutorial">Exit</button></div><h3></h3><p aria-live="polite"></p><progress max="9"></progress><button id="graduate" hidden>Start Game</button>'
 game.append(lesson)
 const lessonExit=lesson.querySelector('button'),graduateBtn=lesson.querySelector('#graduate')
+const foldLesson=foldPanel(lesson,lessonExit,'tutorial')
 let trainingContext=null,lessonStep=-1,highlight=null
 training.onclick=()=>{
  trainingContext={session,custom,route,faction,enemy,level,rate,pageRealm}
@@ -13,6 +14,7 @@ training.onclick=()=>{
  battle(0)
 }
 function resetLesson(){
+ foldLesson(false)
  lessonStep=-1;ai=Infinity;rate=1;speed.textContent='1×'
  nodes[0].place='Crown Keep';nodes[3].place='Frostford'
 }
@@ -26,8 +28,8 @@ lessonExit.onclick=()=>exitBattle(false)
 graduateBtn.onclick=()=>{exitBattle(false);start.click()}
 function lessonTarget(){
  const homeBase=nodes[0],target=nodes[3]
- const findCard=label=>[...shop.children].find(b=>b.querySelector('div')?.textContent===label)
- if(target.o===1&&!target.rebuilding)return [9,'Ready for battle','Your squad secured Frostford. In a campaign, capture every site. Faster victories earn more stars. Open Esc → Manage → Field Guide for class counters.',graduateBtn]
+ const findCard=label=>[...shop.children].find(b=>b.querySelector('div')?.textContent===tr(label))
+ if(target.o===1&&!target.rebuilding)return [9,'Ready for battle','Your squad secured Frostford. In a campaign, capture every site. Beat the clock and protect every village for extra stars. Open Esc → Manage → Field Guide for class counters.',graduateBtn]
  if(target.o===1)return [8,'Hold the village','Your soldiers entered the ruins. Keep them inside to rebuild the walls. Garrisoned troops regain health once repairs finish.']
  if(target.ruin)return [7,'Secure the ruins','The walls have fallen. Keep your squad nearby until the village changes hands.']
  if(team.some(u=>u.o===1&&u.dest===target))return [6,'March and siege','Your soldiers follow the road and attack automatically. Watch the wall bar beneath Frostford. Use the speed button to march faster.']
@@ -48,14 +50,15 @@ function coach(){
  const [step,name,tip,button]=lessonTarget()
  if(step===9)run=false
  if(highlight!==button){highlight?.classList.remove('lessonFocus');highlight=button;button?.classList.add('lessonFocus')}
- if(lessonStep===step&&lesson.querySelector('h3').textContent===name)return
+ if(lessonStep===step&&lesson.querySelector('h3').textContent===tr(name))return
  lessonStep=step
  lesson.querySelector('span').textContent=step===9?'TRAINING COMPLETE':'FIELD TRAINING  ·  '+(step+1)+' / 9'
- lesson.querySelector('h3').textContent=name
- lesson.querySelector('p').textContent=tip
+ lesson.querySelector('h3').textContent=tr(name)
+ lesson.querySelector('p').textContent=tr(tip)
  lesson.querySelector('progress').value=step===9?9:step
  graduateBtn.hidden=step!==9
  lessonExit.textContent=step===9?'Main Menu':'Exit'
+ if(step===9)foldLesson(false)
  lesson.classList.toggle('finished',step===9)
 }
 function guidePoint(){

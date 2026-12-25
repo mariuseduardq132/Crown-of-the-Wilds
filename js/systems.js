@@ -34,7 +34,10 @@ function worldStart(){
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:100,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
  // Unassigned campaign sites wear the defending realm's colors from turn one.
  if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}
- if(session==="Story")frontierCourts()
+ if(session==="Story"){
+ frontierCourts()
+ state.deadline=missionDeadline()
+ }
  for(let a of nodes){a.extra=[];a.heat=0}
  try{journal=JSON.parse(campaignStore.getItem('wilds.notes'+faction))||{}}catch{}
  if(session!='Story'){
@@ -140,30 +143,32 @@ function strategy(){
 
 }
 function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
-function starLimits(){
- const fast=180+Math.max(0,nodes.length-5)*20+(session==="Story"?nodes.filter(a=>a.castle&&a.o!==1).length*6+Object.keys(state.realms||{}).length*10:0)
- return [fast,fast+120]
+function missionDeadline(){
+ return 180+Math.max(0,nodes.length-5)*20+nodes.filter(a=>a.castle&&a.o!==1).length*6+Object.keys(state.realms||{}).length*10
+}
+function starGoals(){
+ const limit=state.deadline??(state.deadline=missionDeadline())
+ return [Math.round(time*1000)/1000<=limit,!state.villageLost]
 }
 function starGuide(){
- const [fast,normal]=starLimits()
- return '3★ ≤ '+clockText(fast)+' · 2★ ≤ '+clockText(normal)
+ const [fast,safe]=starGoals()
+ return tr('★ Capture all sites')+' · '+(fast?'★':'☆')+' ≤ '+clockText(state.deadline)+' · '+(safe?'★ ':'☆ ')+tr('No village lost')
 }
 function missionScore(){
- const [fast,normal]=starLimits()
- const elapsed=Math.round(time*1000)/1000
- return 1+Number(elapsed<=normal)+Number(elapsed<=fast)
+ return 1+starGoals().filter(Boolean).length
 }
 function report(){
  const k=missionScore(),gain=addMedals(faction,level,k)
  const sideOrder=state.orderWon||contract().done
  journal[level]={order:!!(sideOrder||journal[level]?.order),stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
  try{campaignStore.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
- return (sideOrder?' · Order fulfilled':'')+' · '+clockText(time)+' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★'
+ return (sideOrder?' · Order fulfilled':'')+' · '+clockText(time)+' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★ · '+starGuide()
 }
 
 // A bit per army lets occupation and first-capture rewards share the same IDs.
 function frontierCourts(){
- const final=level%12===11
+ if(typeof sideMission!=='undefined'&&sideMission>=0)return
+ const final=landmark(level,faction).realms.length===4
  const rivals=localRivals(level,faction)
  if(!final&&rivals.length<2)return
  const others=final?factions.map((_,n)=>n):rivals

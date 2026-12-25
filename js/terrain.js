@@ -19,7 +19,7 @@ const patterns=[
 const compactMissions=[8,10,16,13,7,17]
 let legacyFull=false
 function smallFront(){
- return !legacyFull&&session==='Story'&&compactMissions.includes(level)&&(legacyAtlas||localRivals(level,faction).length===2)
+ return (typeof sideMission==='undefined'||sideMission<0)&&!legacyFull&&session==='Story'&&compactMissions.includes(level)&&(legacyAtlas||localRivals(level,faction).length===2)
 }
 function fiveSites(){
  const kind=compactMissions.indexOf(level)%4
@@ -103,6 +103,7 @@ function plan(){
  }
  if(level>=6)expedition()
  frontierLayout()
+ if(typeof sideMission!=='undefined'&&sideMission>=0&&session==='Story')sideField()
  if(smallFront())fiveSites()
  else expandMap()
  for(const a of nodes){a.x*=4/3;a.y*=4/3}
@@ -404,6 +405,7 @@ function decorate(g,detail=false){
  scatterStone(g,props,detail)
  understory(g,props)
  if(region.town)abandonedHomes(g,props)
+ else if(session==='Story'&&!region.lake)roadsideFarm(g,props)
  // Match the shoulder plants to the adjacent biome, away from gates and river crossings.
  for(const lane of lanes)for(let j=7;j<58;j+=4){
  const p=lane[j],v=lane[j+1],d=dist(p,v)||1
@@ -515,7 +517,12 @@ function portrait(g,i,x,y,w){
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
  if(i>=74){specialistPortrait(g,i,x,y,w);return}
  if(i>=18){
- const id=i-18
+ const id=i-18,nation=Math.floor(id/3),role=id%3
+ if((role===0&&nation!==6||role===1&&nativeRoles[nation]?.[role]===1)&&detailSheets[nation>>2]?.naturalWidth){
+  const front=miniature({guard:true,nation,role,skin:i,heading:'south',face:1})
+  g.drawImage(front,x,y,w,w)
+  return
+ }
  if(nationals.naturalWidth)g.drawImage(nationals,id%6*256+2,Math.floor(id/6)*256+2,252,252,x,y,w,w)
  return
  }

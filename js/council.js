@@ -72,7 +72,7 @@ function showBook(tab='City'){
  notes.textContent=policies[faction]+' · '+seasonEffects[seasonIndex()]+' · Morale '+Math.floor(state.morale)+'%. Morale recovers over time. '+(u?(u.title||roster[u.i])+' · '+elements[u.i]+' · '+className(u)+' · Lv '+(1+(u.veterancy||0))+' · XP '+(u.drill||0)+' · '+counters[classOf(u)]:'Select a squad on the field.')
  if(u&&u.i<7&&!u.guard)act(powers[u.i]+' · 8 mana',[],activeSkill,stock[1]>=8&&!(u.cool>time))
  act('Regroup and shield',[0,14],()=>team.filter(v=>v.o==1&&dist(v,u)<=45).forEach(v=>{v.protect=time+8;v.regen=time+5}),!!u)
- if(u)nodes.forEach((v,i)=>{if(v.o==1&&v.extra.includes(8))act('Portal '+(i+1),[0,6],()=>{enter(u,v)},owned().some(b=>b!=v&&b.extra.includes(8)&&dist(u,b)<46))})
+ if(u)nodes.forEach((v,i)=>{if(v.o==1&&v.extra.includes(8))act('Portal '+(i+1),[0,6],()=>{for(const member of expandSquads([u]))enter(member,v)},owned().some(b=>b!=v&&b.extra.includes(8)&&dist(u,b)<46))})
  }
 }
 for(let el of [difficulty,fog]){

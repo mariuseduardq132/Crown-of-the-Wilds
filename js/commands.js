@@ -7,7 +7,7 @@ function panel(){
  let b=document.createElement('button')
  if(idx!=null){let icon=document.createElement('canvas');icon.width=icon.height=84;portrait(icon.getContext('2d'),idx,0,0,84);b.append(icon)}
  let name=document.createElement('div'),detail=document.createElement('small')
- name.textContent=label;detail.textContent=sub;b.append(name,detail);b.onclick=action;shop.append(b);return b
+ name.textContent=tr(label);detail.textContent=sub;b.append(name,detail);b.onclick=action;shop.append(b);return b
  }
  const site=nodes[sel]
  if(!site||site.o!==1)return
@@ -61,14 +61,16 @@ function ui(){
  const a=nodes[sel],u=selected
  statsLine.textContent=u?(u.title||roster[u.i]||'Guard')+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+a.plots.filter(v=>v>=0).length+'/'+a.plots.length+' plots':'Select a site'
  hint.textContent=mode=='Build'?'Choose an empty plot. Build a House to field one more squad.':u?'Soldier selected. Tap terrain to move or a site to attack / reinforce.':a?'Recruit or select a garrison. Drag to pan.':'Select a friendly site or soldier. Capture every hostile site and claim all settlements.'
- tabs.querySelectorAll('button').forEach(b=>{if(b.textContent=='Realm')b.disabled=!!a?.tower&&a.tier<2});if(a?.tower&&a.tier<2&&mode=='Realm'){mode='Recruit';dirty=true}
+ tabs.querySelectorAll('button').forEach(b=>{if(b.dataset.mode=='Realm')b.disabled=!!a?.tower&&a.tier<2});if(a?.tower&&a.tier<2&&mode=='Realm'){mode='Recruit';dirty=true}
  if(marketSite&&(marketSite!==a||a.o!==1||end||casting))closeMarket()
  if(dirty)panel()
  if(marketSite)refreshMarket()
  for(let b of shop.children)b.disabled=paused||end||!!b.can&&!b.can()
- for(let b of tabs.children)b.classList.toggle('on',b.textContent==mode)
+ for(let b of tabs.children)b.classList.toggle('on',b.dataset.mode==mode)
  squadUI();stanceUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
  clockBar.textContent=clockText(time)+(session==='Story'?'  '+'★'.repeat(missionScore()):'')
+ clockBar.tabIndex=session==='Story'?0:-1
+ clockBar.setAttribute('role',session==='Story'?'button':'timer')
  clockBar.title=seasons[seasonIndex()]+' · '+(session==='Story'?starGuide():session)
  if(mode==='Realm'&&!blood()&&!selected&&!casting&&!a?.rebuilding)hint.textContent=factions[faction]+' · '+nationTraits[faction]
  if(state.until>time)hint.textContent=state.alert
@@ -85,7 +87,7 @@ for(let b of tabs.querySelectorAll('button'))b.onclick=()=>{
  if(selected)selectUnits([])
 
  mode='Recruit'
- }else{transfer=false;mode=b.textContent;if(mode=='Build')selectUnits([])}
+ }else{transfer=false;mode=b.dataset.mode;if(mode=='Build')selectUnits([])}
  dirty=true;ui()
 }
 function aim(x,y){
@@ -185,11 +187,28 @@ radarToggle.onclick=()=>{
 }
 const dismissMarket=market.querySelector('button')
 dismissMarket.onclick=closeMarket
+function foldPanel(panel,anchor,name){
+ const toggle=document.createElement('button')
+ toggle.className='panelFold';toggle.type='button'
+ const fold=value=>{
+  panel.classList.toggle('folded',value)
+  toggle.textContent=value?'+':'−'
+  toggle.setAttribute('aria-expanded',String(!value))
+  toggle.setAttribute('aria-label',(value?'Expand ':'Collapse ')+name)
+  panel.scrollTop=0
+ }
+ fold(false)
+ toggle.onclick=()=>fold(!panel.classList.contains('folded'))
+ anchor.before(toggle)
+ return fold
+}
 dismissMarket.before(tabs)
+const foldMarket=foldPanel(market,dismissMarket,'recruitment')
 market.insertBefore(upgradeBtn,market.lastChild)
 market.insertBefore(shop,market.lastChild)
 market.insertBefore(stationed,market.lastChild)
 const marketButtons=[...tabs.children]
+marketButtons.forEach(b=>b.dataset.mode=b.textContent)
 
 function closeMarket(){
  if(!marketSite)return
@@ -200,11 +219,27 @@ function openMarket(a){
  mode=a.tower?'Recruit':'Realm'
  if(!operational(a)||a.o!==1)return
  a.selectedAt=performance.now();marketSite=a
+ foldMarket(false)
  market.hidden=false
  market.style.setProperty('--realm',shades[faction])
  market.querySelector('strong').textContent=a.place
  radar.hidden=true;radarToggle.setAttribute("aria-expanded","false")
  const x=(a.x-view.x)*view.z,y=(a.y-view.y)*view.z
+ if(touchPlots.matches){
+  let best=Infinity
+  for(const left of [1.5,49.5,25.5])for(const top of [11,25,40]){
+   let score=0
+   for(const p of [...nodes,...lots]){
+    const px=(p.x-view.x)*view.z/6.4,py=(p.y-view.y)*view.z/3.32
+    if(px<left-3||px>left+52||py<top-5||py>top+52)continue
+    score+=p===a||p.a===a?100:p.a?.o===1?10:p.o===1?5:1
+   }
+   if(score>=best)continue
+   best=score
+   market.style.setProperty('--dock',left+24.5+'%')
+   market.style.setProperty('--dock-top',top+'%')
+  }
+ }
  market.style.left=clamp(x/6.4,32,68)+'%'
  market.style.top=(y<155?clamp(y+28,52,176):clamp(y-161,38,166))/3.32+'%'
 }
@@ -227,6 +262,6 @@ function refreshMarket(){
  upgradeBtn.title='Stronger walls · +12% base HP and attack per tier for new recruits only'
  upgradeBtn.hidden=session==='Tutorial'
 
- for(const b of marketButtons)b.classList.toggle('active',b.textContent===mode)
+ for(const b of marketButtons)b.classList.toggle('active',b.dataset.mode===mode)
  market.lastChild.textContent=siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'+'+Number(yieldAt(marketSite,0).toFixed(2))+' gold/s · +'+Number(yieldAt(marketSite,1).toFixed(2))+' mana/s')
 }

@@ -38,5 +38,14 @@ with sync_playwright() as pw:
  t.wait_for_function('expansion.owned()&&!expansion.testing()')
  t.reload()
  t.wait_for_function('expansion.owned()&&!expansion.testing()')
+ # Reinstall on an empty browser profile using the previously issued code.
+ t.evaluate("localStorage.removeItem('wilds.chapter2.receipt')")
+ t.reload()
+ t.tap('nav [data-action=a1]')
+ t.tap('#profileAccess')
+ assert not t.evaluate('expansion.owned()')
+ t.fill('#expansionDialog textarea',data['code'])
+ t.tap('#expansionDialog form:first-of-type button')
+ t.wait_for_function('expansion.owned()&&!expansion.testing()')
  assert not errors,errors
  print('PASS local webhook fixtures, simulated claim on reopen and persisted mobile DLC')

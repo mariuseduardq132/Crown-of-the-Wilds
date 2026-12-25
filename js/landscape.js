@@ -240,10 +240,14 @@ const highSites=['townships','spires','citadels'].map(name=>{
  img.src='assets/models/buildings/'+name+'.webp'
  return img
 })
-function keepFrame(sheet,nation,castle,tower,tier=1){
+const royalKeeps=new Image()
+royalKeeps.onload=()=>{dirty=true;if(typeof loop==="function")loop.still=false}
+royalKeeps.src='assets/models/buildings/citadels-detail.webp'
+function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1){
+ const unique=castle&&design>=0&&royalKeeps.naturalWidth
  const kind=castle?2:tower?1:0
  const upgraded=tier===3&&highSites[kind].naturalWidth>0
- const key=nation*3+kind+(upgraded?24:0)
+ const key=unique?48+nation*2+design:nation*3+kind+(upgraded?24:0)
  if(keepFrames.has(key))return keepFrames.get(key)
  const col=nation%4,row=nation>>2
  const sy=castle?[0,423][row]:[0,298,633,914][row*2+Number(!!tower)]
@@ -252,7 +256,10 @@ function keepFrame(sheet,nation,castle,tower,tier=1){
  stamp.width=stamp.height=480
  const g=stamp.getContext('2d')
  g.filter='saturate(.89) contrast(.96)'
- if(upgraded){
+ if(unique){
+ const i=nation*2+design,r=i>>2,ys=[0,305,616,926,1254],w=royalKeeps.width/4
+ g.drawImage(royalKeeps,i%4*w,ys[r],w,ys[r+1]-ys[r],28,28,424,424)
+ }else if(upgraded){
  const img=highSites[kind],cw=img.width/4,ch=img.height/2
  g.drawImage(img,col*cw+3,row*ch+2,cw-6,ch-5,28,28,424,424)
  if(kind===0){
@@ -494,4 +501,37 @@ function abandonedHomes(g,trees){
   }
  }
  return occupied.length
+}
+
+// A small roadside homestead, seeded independently of combat and decoration order.
+function roadsideFarm(g,trees){
+ const candidates=[]
+ for(let i=0;i<lanes.length;i++){
+  const lane=lanes[i]
+  for(let j=12;j<lane.length-12;j+=4){
+   const a=lane[j],b=lane[j+1],d=dist(a,b)||1
+   for(const side of [-1,1]){
+    const x=a.x+side*35*(b.y-a.y)/d,y=a.y-side*35*(b.x-a.x)/d,p={x,y}
+    if(x<55||x>585||y<46||y>291||Math.abs(y-waterY(x))<37+lakeWidth(x))continue
+    if(nodes.some(q=>dist(q,p)<63)||lots.some(q=>dist(q,p)<38)||trees.some(q=>dist(q,p)<24+q.w*.42))continue
+    if(lanes.some(l=>l.some(q=>dist(q,p)<32)))continue
+    candidates.push(p)
+   }
+  }
+ }
+ if(!candidates.length)return
+ const {x,y}=candidates[(level*17+faction*7)%candidates.length],n=landAt(x,y)
+ g.save();g.translate(x,y)
+ if(level%2)g.scale(-1,1)
+ softSpot(g,0,2,27,13,'#39291092')
+ g.save();g.transform(1,.21,-.57,.58,-15,-7)
+ for(let row=0;row<10;row++){
+  g.fillStyle='#59452d';g.fillRect(0,row*2,22,2)
+  g.fillStyle=['#c5ad42','#b5bb9b','#e6b14f','#955778','#ad6633','#6aad5b','#dc9135','#648dc0'][n]
+  for(let j=0;j<20;j++)g.fillRect(j,row*2+.21,1,.65+.72*Math.sin(row*13+j*.3)**2)
+ }
+ g.restore()
+ softSpot(g,8,2,10,5,'#301e10c2')
+ plotArt(g,{o:2,realm:n},5,-2,-15,21)
+ g.restore()
 }

@@ -41,7 +41,7 @@ function defendPost(u,dt){
  if(dist(u,t)<=u.range){fight(u,t,dt);return true}
  goal=t
  }else if(dist(u,a)<(a.castle?27:21)){
- if(time>=u.returnAfter)enter(u,a)
+ if(time>=u.returnAfter)gateQueue.set(u,a)
  return true
  }
  u.path=[straight(u,goal)?goal:passage(u,goal)]
@@ -54,8 +54,9 @@ function fight(u,t,dt){
  // Melee detection starts the charge. Only the front ranks can strike.
  if(u.range<28&&t.hp!=null){
  const d=dist(u,t),reach=classOf(u)===2?11:8.6
- if(d>reach||!straight(u,t)){
- const p=straight(u,t)?t:passage(u,t)
+ const direct=straight(u,t)
+ if(d>reach||!direct){
+ const p=direct?t:passage(u,t)
  const gap=dist(u,p)
  if(gap){
  const step=Math.min(gap,p===t?d-7.1:gap,u.speed*dt*marchRate*(u.slow>0?.48:1)*(u.haste>time?1.55:1)*(u.stance===1?.85:1.16))

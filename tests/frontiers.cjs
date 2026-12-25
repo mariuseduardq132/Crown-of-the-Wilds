@@ -13,7 +13,7 @@ const state={nextRaid:60},factions=Array(8).fill(''),tones=factions.map((_,n)=>n
 `+part('systems','function frontierCourts')+`
 frontierCourts()
 const sides=new Set(nodes.map(a=>a.o)), {point:[x,y],realms}=landmark(level,faction)
-const central=level%12===11,border=realms.length===2&&!realms.includes(faction)
+const central=realms.length===4,border=realms.length===2&&!realms.includes(faction)
 if(realms.length===1&&nodes.filter(a=>a.o===(realms[0]===faction?1:2)).length<=nodes.length/2)throw Error("Minority at home")
 if(!central&&realms.some(id=>![faction,enemy,...Object.values(state.realms||{}).map(r=>r.nation)].includes(id)))throw Error("Wrong neighbours")
 if(sides.size!==(central?8:border?3:2))throw Error('Sides '+[faction,level,sides.size])

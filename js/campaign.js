@@ -137,6 +137,8 @@ function selectRealm(){
 function missionLabel(j){
  const k=(j-1)%12
  if(!k&&j===1)return places[faction][0]
+ if(faction<4&&wildOrders[faction][k]===2)return 'The Four Roads'
+ if(faction<4&&k===11)return ['Sunspire','Nightfall','Down Keep','Frostveil'][faction]
  if(k===11)return j===12?'The Four Roads':'Crown of the Realms'
  const local=['Landing Point','Borderwatch','Dawn Ridge','Silver Ford','Stone Gate','Windward','Red Vale','Glass Creek','High Pass','Cinderwatch','Last Crossing']
  if(landmark(j-1,faction).realms.length===2)return local[k]
@@ -172,7 +174,7 @@ function conquestPlan(f,ch){
  const pins=campaignPins(f,ch)
  // Keep each painted capital inside its own province, even where the flag
  // sits on the approach road instead of in the middle of the city.
- const seats=(f>=4)!==!!ch?[[19,22],[80,21],[18,68],[82,67]]:[[19,21],[83,20],[18,68],[82,68]]
+ const seats=f>=4?[[19,22],[80,21],[18,68],[82,67]]:[[19,21],[83,20],[18,68],[82,68]]
  const capitals=seats.map(([x,y])=>[x,y,pins.reduce((best,p,i)=>{
   const d=q=>(q[0]-x)**2+.36*(q[1]-y)**2
   return d(p)<d(pins[best])?i:best
@@ -198,18 +200,18 @@ function conquestPlan(f,ch){
  }
 }
 // Village centres and former castle precincts on each painting (720 × 405).
-// The third coordinate is the village width. Flags stay independent of these sites.
+// Width and site type are independent of the clickable mission flags.
 const atlasSettlements=[
- [[122,81,73],[256,110,33],[216,137,24],[187,165,31],[619,81,71],[472,123,42],
-  [457,81,27],[426,76,23],[505,157,31],[105,282,72],[209,228,33],[260,237,24],
-  [231,261,31],[270,282,27],[613,273,70],[475,260,32],[432,328,28],[359,205,36]],
- [[153,84,71],[241,101,32],[111,123,26],[572,66,68],[467,88,31],[631,92,29],
-  [118,255,68],[169,292,35],[606,249,74],[524,272,33],[654,266,29]]
+ [[122,81,108,'castle'],[256,110,33],[216,137,24],[187,165,31],[619,81,108,'castle'],[472,123,42],
+  [457,81,27],[426,76,23],[505,157,31],[105,282,108,'castle'],[209,228,33],[260,237,24],
+  [231,261,31],[270,282,27],[613,273,108,'castle'],[475,260,32],[432,328,28],[359,205,49,'tower']],
+ [[153,84,108,'castle'],[241,101,43,'tower'],[111,123,26],[572,66,108,'castle'],[467,88,31],[631,92,29],
+  [118,255,108,'castle'],[169,292,35],[606,249,108,'castle'],[524,272,43,'tower'],[654,266,29]]
 ]
 function occupiedVillages(f,ch,won,w,h,plan){
- const sites=atlasSettlements[Number((f>=4)!==!!ch)]
+ const sites=atlasSettlements[Number(f>=4)]
  return sites.filter(([x,y])=>plan(x/7.2,y/4.05)<=won)
-  .map(([x,y,size])=>[x*w/720,y*h/405,size*w/720])
+  .map(([x,y,size,kind='village'])=>[x*w/720,y*h/405,size*w/720,kind])
 }
 // SVG progress dots and the road in the terrain bitmap use one centreline.
 function atlasCurve([x,y],[xx,yy]){
@@ -221,246 +223,210 @@ function atlasCurve([x,y],[xx,yy]){
  const dx=xx-x,dy=yy-y
  return 'M'+x+' '+y+' c'+[dx*.35-dy*.18,dy*.35+dx*.22,dx*.68+dy*.11,dy*.68-dx*.18,dx,dy].join(' ')
 }
-// Trace the actual streams in the paintings. The mask protects original pixels,
-// including the shallows, reeds and waterfalls. Its core marks bridge crossings.
-function atlasWater(f,ch,w,h){
- const far=(f>=4)!==!!ch
- const mask=document.createElement('canvas')
- mask.width=w;mask.height=h
- const g=mask.getContext('2d',{willReadFrequently:true})
- g.scale(w/(far?760:950),h/(far?428:535))
- g.lineJoin=g.lineCap='round'
- const streams=far?[
-  ['M198 153 Q216 162 226 184 C181 228 253 226 245 240 S175 242 264 275 Q318 288 274 298 T310 312 Q246 336 252 369 C261 389 315 380 270 402 L308 421',7],
-  ['M288 168 Q302 187 291 209 T270 224 M458 207 Q436 234 443 264 Q383 284 422 298 T400 308 L434 322 Q477 332 468 376 L485 403',9],
-  ['M439 71 Q480 105 524 104 L628 128 Q663 142 695 159',15],
-  ['M544 369 L615 350 L672 301',13]
- ]:[
-  ['M323 117 Q282 108 303 100 L284 93',8],
-  ['M152 137 C172 160 204 148 169 169 S207 184 177 212 Q174 231 204 229 T236 245 Q151 238 160 250 L75 252',7],
-  ['M122 207 Q149 200 179 211 M231 230 Q314 240 302 211 L290 207',6],
-  ['M714 89 Q740 107 681 119 C631 135 697 134 637 145 Q607 154 599 172',6],
-
- ]
- const lakes=far?[[660,149,37,19],[521,119,38,12],[582,362,49,21],[446,319,19,8]]:
- [[340,117,43,9],[268,317,27,6],[284,447,32,12],[288,227,18,6]]
- for(const [margin,tone] of [[11,42],[7,96],[4,166],[2,211],[0,255]]){
-  g.strokeStyle=g.fillStyle='rgb('+tone+',0,0)'
-  for(const [path,size] of streams){
-   // Meltwater is part of the landscape, but its original snowbanks are not.
-   g.strokeStyle='rgb('+tone+','+(!far&&path.startsWith('M714')?tone:0)+',0)'
-   g.lineWidth=size+margin*2
-   g.stroke(new Path2D(path))
-  }
-  for(const [x,y,a,b] of lakes){
-   g.beginPath();g.ellipse(x,y,a+margin,b+margin,0,0,7);g.fill()
-  }
+// Every sample has exactly one source: original atlas or illustrated faction atlas.
+// Ownership is stored as cropped binary masks. Neither image is tinted.
+let atlasLayer=null,arrival=null
+function provinceMasks(owner,cols,rows,sites,w,h){
+ for(const [x,y,size,kind] of sites){
+  const turn=owner[(y>>1)*cols+(x>>1)],radius=size*(kind==='castle'?.61:.52)
+  for(let j=Math.max(0,(y-radius)>>1);j<rows&&2*j<=y+radius;j++)
+   for(let i=Math.max(0,(x-radius)>>1);i<cols&&2*i<=x+radius;i++)
+    if((i*2-x)**2+(j*2-y)**2<radius*radius)owner[j*cols+i]=turn
  }
- return g.getImageData(0,0,w,h).data
+ const masks=Array.from({length:owner.reduce((max,v)=>Math.max(max,v),0)},()=>({left:cols,right:0,top:rows,bottom:0}))
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const m=masks[owner[j*cols+i]-1]
+  m.left=Math.min(m.left,i);m.right=Math.max(m.right,i)
+  m.top=Math.min(m.top,j);m.bottom=Math.max(m.bottom,j)
+ }
+ for(const m of masks){
+  m.width=m.right-m.left+1;m.height=m.bottom-m.top+1
+  m.alpha=new Uint8Array(m.width*m.height)
+ }
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  const m=masks[owner[j*cols+i]-1]
+  m.alpha[(j-m.top)*m.width+i-m.left]=1
+ }
+ return {masks,cols,rows,w,h}
 }
-function atlasBridges(g,pins,water,w,h){
- const built=[]
- for(let i=1;i<pins.length;i++){
-  const path=document.createElementNS('http://www.w3.org/2000/svg','path')
-  path.setAttribute('d',atlasCurve(pins[i-1],pins[i]))
-  const length=path.getTotalLength()
-  const at=t=>{
-   const p=path.getPointAtLength(clamp(t,0,length))
-   return {x:p.x*w/100,y:p.y*h/100}
-  }
-  let start=null
-  for(let t=0;t<=length+.1;t+=.1){
-   const p=at(t)
-   if(t<length&&water[4*(Math.floor(p.y)*w+Math.floor(p.x))]>210){
-    if(start===null)start=t
-    continue
-   }
-   if(start===null)continue
-   const a=at(start-.28),b=at(t+.28),mid=at((start+t)/2)
-   start=null
-   if(built.some(q=>dist(q,mid)<42))continue
-   built.push(mid)
-   const size=clamp(dist(a,b)+26,50,93)
-   g.save();g.translate(mid.x,mid.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2)
-   g.scale(1.13,size/42)
-   bridge(g,0,0,0)
-   g.restore()
-  }
+function applyProvinces(layer,won,animate){
+ const {surface,base,land,masks,w,h}=layer
+ const g=surface.getContext('2d')
+ const extras=masks.length>12?sideScores(layer.f):[]
+ const claimed=masks.map((_,i)=>i<12?i<won:!!extras[i-12])
+ if(layer.claimed?.some((v,i)=>v&&!claimed[i])){
+  layer.claimed=null;g.putImageData(base,0,0)
  }
+ const ink=new Uint32Array(land.data.buffer)
+ for(let turn=0;turn<masks.length;turn++){
+  if(!claimed[turn]||layer.claimed?.[turn])continue
+  const m=masks[turn]
+  const x=m.left*2,y=m.top*2,width=Math.min(w-x,m.width*2),height=Math.min(h-y,m.height*2)
+  const patch=g.getImageData(x,y,width,height)
+  const motion=document.getElementById('menuMotion').value
+  let veil
+  if(animate===turn+1&&!world.hidden&&motion!=='off'&&
+   (motion==='on'||!matchMedia('(prefers-reduced-motion: reduce)').matches)){
+   veil=document.createElement('canvas');veil.width=width;veil.height=height
+   veil.getContext('2d').putImageData(patch,0,0)
+  }
+  const pixels=new Uint32Array(patch.data.buffer)
+  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+   if(m.alpha[(j>>1)*m.width+(i>>1)])pixels[j*width+i]=ink[(j+y)*w+i+x]
+  }
+  g.putImageData(patch,x,y)
+  if(veil)spreadProvince(veil,surface,layer.pins[turn],x,y)
+ }
+ layer.count=won;layer.claimed=claimed
 }
-function atlasRoadBed(g,pins,w,h){
- // Accumulate a soft shoulder and wheel tracks, then blend with the soil below.
- const mask=document.createElement('canvas')
- mask.width=w;mask.height=h
- const m=mask.getContext('2d',{willReadFrequently:true})
- const line=new Path2D()
- for(let i=1;i<pins.length;i++)line.addPath(new Path2D(atlasCurve(pins[i-1],pins[i])))
- m.scale(w/100,h/100);m.lineCap=m.lineJoin='round'
- for(const [width,shade] of [[2.6,12],[2.25,25],[1.95,55],[1.57,102],[1.32,165],[1.06,228],[.84,203],[.61,245]]){
-  m.strokeStyle='rgb('+shade+',0,0)';m.lineWidth=width;m.stroke(line)
+function spreadProvince(veil,surface,[px,py],x,y){
+ const {width:w,height:h}=surface
+ const cx=px*w/100-x,cy=py*h/100-y
+ const reach=Math.hypot(Math.max(cx,veil.width-cx),Math.max(cy,veil.height-cy))
+ veil.style.cssText='position:absolute;pointer-events:none;left:'+100*x/w+'%;top:'+100*y/h+'%;width:'+100*veil.width/w+'%;height:'+100*veil.height/h+'%'
+ veil.className='provinceReveal'
+ surface.after(veil)
+ const g=veil.getContext('2d'),start=performance.now()
+ g.globalCompositeOperation='destination-out'
+ const outline=Array.from({length:192},(_,i)=>{
+  const a=i*Math.PI/96,r=1+.07*Math.sin(a*7)+.035*Math.cos(a*17)+.019*Math.sin(a*37)
+  return [Math.cos(a)*r,Math.sin(a)*r]
+ })
+ function expand(now){
+  const t=clamp((now-start)/1350,0,1)
+  if(t>=1||!veil.isConnected||world.hidden||document.getElementById('menuMotion').value==='off'){veil.remove();return}
+  const radius=reach*1.16*t*(2-t)
+  g.beginPath()
+  for(const [dx,dy] of outline)g.lineTo(cx+dx*radius,cy+dy*radius)
+  g.closePath();g.fill()
+  requestAnimationFrame(expand)
  }
- const intensity=m.getImageData(0,0,w,h).data
- const frame=g.getImageData(0,0,w,h),p=frame.data
- for(let k=0;k<p.length;k+=4){
-  const grade=intensity[k]
-  if(!grade)continue
-  const grain=((Math.imul(k,2654435761)>>>24)/255-.5)
-  const light=(p[k]+p[k+1]*2+p[k+2])*.25
-  const wear=(light-112)*.16+grain*46
-  const blend=Math.min(.91,grade/260*(1+grain*.42))
-  const edge=grade<120
-  const tint=edge?[77,55,31]:[214,173,110]
-  for(let j=0;j<3;j++)p[k+j]+=(tint[j]+wear-p[k+j])*blend
- }
- g.putImageData(frame,0,0)
- return intensity
-}
-// One cosmetic seed per profile. Village layouts don't consume simulation randomness.
-let atlasSeed
-function villageLayout(f,x,y,big){
- if(!atlasSeed){
-  try{atlasSeed=Number(campaignStore.getItem('wilds.atlas.seed'))}catch{}
-  if(!atlasSeed){
-   atlasSeed=Math.floor(Math.random()*2147483646)+1
-   try{campaignStore.setItem('wilds.atlas.seed',atlasSeed)}catch{}
-  }
- }
- let seed=(atlasSeed+Math.round(x*15731+y*3943)+f*1013903)%2147483647||1
- const pick=()=>((seed=seed*16807%2147483647)/2147483647)
- const mirror=pick()<.5?-1:1,scale=.89+.16*pick()
- const angles=[-.5,.45,1.34,2.14,3.05,3.8]
- const parts=[]
- for(let i=0,n=(big?3:1)+Math.floor(pick()*2);i<n;i++){
-  const a=angles.splice(Math.floor(pick()*angles.length),1)[0]+pick()*.21
-  parts.push({x:Math.cos(a)*.38,y:.1+Math.sin(a)*.26,size:.26+pick()*.13,id:i?5:(f===3?[0,3,5]:[0,5,5])[Math.floor(pick()*3)]})
- }
- return {mirror,scale,parts:parts.sort((a,b)=>a.y-b.y)}
-}
-function paintVillages(g,sites,f){
- if(!sites.length)return
- const town=keepFrame(hamlets,f,false,false,3),hamlet=keepFrame(hamlets,f,false,false,1)
- for(const [x,y,size] of sites){
-  const big=size>=100,village=big?town:hamlet
-  const {mirror,scale,parts}=villageLayout(f,x,y,big)
-  g.save()
-  g.translate(x,y)
-  g.scale(size*scale*mirror,size*scale)
-  softSpot(g,0,.24,.46,.17,'#39260ec9')
-  const annex=p=>{
-   softSpot(g,p.x,p.y+p.size*.28,p.size*.58,p.size*.22,'#251703ba')
-   plotArt(g,{o:2,realm:f},p.id,p.x-p.size/2,p.y-p.size*.58,p.size)
-  }
-  for(const p of parts)if(p.y<.1)annex(p)
-  g.drawImage(village.shadow,-.5,.04,1.375,.5)
-  g.drawImage(village,-.5,-.5,1,1)
-  for(const p of parts)if(p.y>=.1)annex(p)
-  g.restore()
- }
+ requestAnimationFrame(expand)
 }
 async function paintConquests(f,ch,done){
- const won=clamp(done-12*ch,0,12)
+ const won=clamp(done,0,12)
+ const animate=arrival?.f===f&&arrival.ch===ch?arrival.turn:0
+ arrival=null
+ if(atlasLayer?.f===f){
+  atlasLayer.ch=ch
+  atlas.prepend(atlasLayer.surface)
+  applyProvinces(atlasLayer,won,animate)
+  return
+ }
+ atlasLayer=null
  const surface=document.createElement('canvas')
  surface.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
  atlas.prepend(surface)
- const map=new Image(),soil=new Image()
- map.src='assets/textures/maps/'+((f>=4)!==!!ch?'shores':'wilds')+'.webp'
- soil.src=f<4?sources[f]:'assets/textures/terrain/shores.webp'
- await Promise.all([map.decode(),soil.decode(),woodland.decode(),crags.decode(),highSites[0].decode(),hamlets.decode(),realmPlots.decode(),stoneBridge.decode()])
+ const name=f>=4?'shores':'wilds'
+ const source=new Image(),variant=new Image()
+ source.src='assets/textures/maps/'+name+'.webp'
+ variant.src='assets/textures/provinces/'+name+'-'+f+'.webp'
+ await Promise.all([source.decode(),variant.decode()])
  if(!surface.isConnected)return
- const w=surface.width=map.naturalWidth,h=surface.height=map.naturalHeight
+ const w=surface.width=source.naturalWidth,h=surface.height=source.naturalHeight
  const g=surface.getContext('2d',{willReadFrequently:true})
- g.drawImage(map,0,0)
- const original=g.getImageData(0,0,w,h),pixels=original.data
- const sw=soil.width/(f<4?1:2),sh=soil.height/(f<4?1:2)
- g.drawImage(soil,sw*((f>=4?f%2:0)+.13),sh*((f>=6?1:0)+.15),sw*.74,sh*.7,0,0,w,h)
- const land=g.getImageData(0,0,w,h).data
+ g.drawImage(variant,0,0,w,h)
+ const land=g.getImageData(0,0,w,h)
+ g.drawImage(source,0,0)
+ const base=g.getImageData(0,0,w,h)
  const plan=conquestPlan(f,ch),cols=Math.ceil(w/2),rows=Math.ceil(h/2)
  const owner=new Uint8Array(cols*rows)
- for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)owner[y*cols+x]=plan(200*x/w,200*y/h)
- // Feather shared boundaries, extending edge samples beyond the coast.
- const matte=document.createElement('canvas')
- matte.width=cols;matte.height=rows
- const m=matte.getContext('2d',{willReadFrequently:true}),mask=m.createImageData(cols,rows)
- for(let i=0;i<owner.length;i++)mask.data[i*4+3]=owner[i]<=won?255:0
- m.putImageData(mask,0,0)
- m.filter='blur(8px)';m.globalCompositeOperation='copy';m.drawImage(matte,0,0)
- const edges=m.getImageData(0,0,cols,rows).data
- const water=atlasWater(f,ch,w,h)
- // Estimate water coverage over a neighbourhood, not isolated blue highlights
- // in the old roofs, cliffs and snow. The outer coast stays continuous.
- const sums=new Uint32Array((w+1)*(h+1)),pitch=w+1
- for(let y=0;y<h;y++){
-  let row=0
-  for(let x=0;x<w;x++){
-   const k=(y*w+x)*4,r=pixels[k],g=pixels[k+1],b=pixels[k+2]
-   if(g>r*1.36&&b>r*1.3&&g>=b*.95&&b>g*.82)row++
-   sums[(y+1)*pitch+x+1]=sums[y*pitch+x+1]+row
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  // Irregular cut lines follow the scale of tree crowns and rocky outcrops.
+  const dx=3*Math.sin(j*.24)+2*Math.cos(i*.84+j*.26)
+  const dy=3*Math.cos(i*.17)+2*Math.sin(j*.81+i*.16)
+  owner[j*cols+i]=plan((200*i+100*dx)/w,(200*j+100*dy)/h)
+ }
+ const sites=occupiedVillages(f,ch,16,w,h,plan)
+ const layer={f,ch,surface,base,land,count:0,pins:campaignPins(f,ch),...provinceMasks(owner,cols,rows,sites,w,h)}
+ atlasLayer=layer
+ applyProvinces(layer,won,animate)
+ surface.dataset.ready='true'
+}
+// Hand-traced path centre lines. Shared forks are drawn only once.
+const wildPaths=[
+ [0,1,'M178 125 C177 145 206 130 218 143 S248 151 253 158 Q246 168 281 166'],
+ [1,2,'M281 166 C295 178 304 178 314 187 S341 204 353 209 L368 211'],
+ [2,3,'M368 211 Q384 215 404 198 C419 189 427 181 443 176 S460 171 474 156'],
+ [3,4,'M474 156 C460 139 494 147 509 141 S536 130 546 125 Q553 122 556 112'],
+ [4,5,'M556 112 C578 110 606 115 625 104'],
+ [2,6,'M368 211 Q382 221 389 228 T417 243'],
+ [6,7,'M417 243 C430 262 448 251 458 263 S480 273 505 285'],
+ [7,8,'M505 285 Q514 297 532 296 T574 315'],
+ [2,9,'M368 211 C354 225 348 228 328 233 S302 242 299 251 Q302 261 290 264'],
+ [9,10,'M290 264 C279 267 285 278 261 279 S250 294 230 298 L217 304'],
+ [10,11,'M217 304 Q203 307 196 314 Q172 314 156 331'],
+ [1,12,'M251 151 C245 132 256 133 278 120 S297 111 286 102'],
+ [4,13,'M556 112 Q532 112 498 115 C491 92 545 104 553 82 Q561 70 530 64'],
+ [8,14,'M574 315 C540 344 557 350 545 361 Q543 368 512 373'],
+ [11,15,'M156 331 C177 332 187 350 201 356 S222 364 242 375']
+]
+const sideNames=['Pinewatch','Glacier Gate','Ashen Coast','Oasis Road']
+const sideParents=[1,4,8,11]
+const sideRealms=[0,1,3,2]
+const sideFields=[
+ [[62,151],[412,86],[141,74],[229,165],[322,81],[384,190]],
+ [[408,183],[78,86],[168,154],[235,78],[314,173],[389,72],[94,205]],
+ [[92,69],[415,202],[65,193],[186,153],[279,77],[314,199],[409,94],[218,221]],
+ [[425,94],[55,204],[60,69],[165,122],[237,212],[279,91],[383,203]]
+]
+function sideField(){
+ nodes=sideFields[sideMission].map(([x,y],i)=>({x,y,castle:i<2,o:0,n:0}))
+ links=[]
+ region={...region,flow:[1,-1,0,1][sideMission],woods:sideMission===0,ridge:sideMission===1,lake:sideMission===3,town:sideMission===2}
+}
+let sideMission=-1
+function sideScores(f){
+ const scores=readRecord('wilds.side.'+f,[])
+ return sideNames.map((_,i)=>clamp(Math.trunc(scores?.[i])||0,0,3))
+}
+function dottedRoads(f,ch,done,testing){
+ const wild=isWilds(f,ch),order=wildOrders[f%4]
+ const pins=campaignPins(f,ch),won=clamp(done-12*ch,0,12)
+ const paths=wild?wildPaths:pins.slice(1).map((p,i)=>{
+  const [x,y]=pins[i]
+  return [i,i+1,atlasCurve([x,y],p)]
+ })
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox',wild?'0 0 732 400':'0 0 100 100')
+ svg.setAttribute('preserveAspectRatio','none')
+ svg.setAttribute('aria-hidden','true')
+ svg.classList.add('campaignTrails')
+ const motion=document.getElementById('menuMotion').value
+ const reveal=arrival?.f===f&&arrival.ch===ch&&arrival.won===won&&motion!=='off'&&
+  (motion==='on'||!matchMedia('(prefers-reduced-motion: reduce)').matches)
+ const orderOf=id=>wild?order.indexOf(id):id
+ for(const [a,b,d] of paths){
+  const optional=wild&&b>=12
+  const unlock=optional?orderOf(a)+1:Math.max(orderOf(a),orderOf(b))
+  const lit=testing||(optional&&ch===1)||won>=unlock
+  const reverse=!optional&&orderOf(a)>orderOf(b)
+  const path=document.createElementNS(svg.namespaceURI,'path')
+  path.setAttribute('d',d)
+  const length=path.getTotalLength(),count=Math.max(2,Math.round(length/(wild?6.6:1.15)))
+  const dots=[]
+  for(let i=1;i<count;i++){
+   const p=path.getPointAtLength(length*(reverse?1-i/count:i/count))
+   const style=lit&&reveal&&unlock===won?' style="animation:lightRoad .24s '+(.12+i/count*.95)+'s both"':''
+   dots.push('<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(wild?1.57:.23)+'"'+style+'/>')
   }
+  svg.insertAdjacentHTML('beforeend','<g class="'+(lit?'lit':'locked')+'" stroke-width="'+(wild?.85:.12)+'">'+dots.join('')+'</g>')
  }
- const changed=new Uint8Array(w*h)
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const t=(y>>1)*cols+(x>>1),turn=owner[t]
-  const k=y*w+x,i=k*4,r=pixels[i],green=pixels[i+1],b=pixels[i+2]
-  if((x<6||y<6||x>=w-6||y>=h-6)&&r>b*1.45&&r>=green)continue
-  const left=Math.max(0,x-6),right=Math.min(w,x+7),top=Math.max(0,y-6)*pitch,bottom=Math.min(h,y+7)*pitch
-  const coverage=(sums[bottom+right]-sums[bottom+left]-sums[top+right]+sums[top+left])*pitch/((right-left)*(bottom-top))
-  let a=edges[t*4+3]/255
-  if(x<40||x>w-40||y<40||y>h-40)a=turn<=won?1:0
-  // Protect the blue river pixels without preserving unrelated snow and buildings.
-  const wet=water[i]/255
-  const blue=clamp((b-r+green-r)/48,0,1)
-  const melt=water[i+1]/255
-  const sea=clamp((coverage-.27)*2.1,0,1)*clamp((green-r)/30,0,1)
-  a*=1-Math.max(sea,melt?0:wet*blue)
-  if(melt&&a){
-   const ripple=9*Math.sin(x*.15+y*.7)+7*Math.cos(y*.33+x*.21)
-   const depth=clamp((melt-.62)*2.65,0,1)
-   const strength=clamp((melt-.23)*2.2,0,1)
-   const waterTone=[159-122*depth,179-48*depth,132+12*depth]
-   for(let j=0;j<3;j++)land[i+j]+=(waterTone[j]+ripple-land[i+j])*strength
-  }
-  if(!a)continue
-  const relief=((r+green*2+b)/4-116)*.28*(1-melt)
-  changed[k]=Math.round(255*a)
-  for(let j=0;j<3;j++)pixels[i+j]+=(land[i+j]+relief-pixels[i+j])*a
- }
- g.putImageData(original,0,0)
- const road=atlasRoadBed(g,campaignPins(f,ch),w,h)
- function obstructed(x,y,r){
-  for(let j=-r;j<=r;j+=5)for(let i=-r;i<=r;i+=5){
-   const p=Math.round(y+j)*w+Math.round(x+i)
-   if(road[p*4]>20||water[p*4]>55||changed[p]<40)return true
-  }
-  return false
- }
- const pins=campaignPins(f,ch).map(([x,y])=>[x*w/100,y*h/100])
- const villages=occupiedVillages(f,ch,won,w,h,plan)
- for(const site of villages){
-  const [x,y,size]=site
-  for(let j=0;j<120;j++){
-   const r=6*Math.sqrt(j),a=x+r*Math.cos(j*2.4),b=y+r*Math.sin(j*2.4)
-   if(!obstructed(a,b,size*.33)&&plan(a*100/w,b*100/h)===plan(x*100/w,y*100/h)){
-    site[0]=a;site[1]=b;break
-   }
-  }
- }
- let seed=873+f
- const random=()=>((seed=seed*16807%2147483647)/2147483647)
- for(let y=40;y<h-24;y+=20)for(let x=26;x<w-30;x+=24){
-  const px=x+Math.floor(random()*20),py=y+Math.floor(random()*14)
-  const size=29+random()*30,roll=random()
-  const density=.46+.32*Math.sin(px*.036+py*.044)+.19*Math.sin(px*.07-py*.013)
-  const pos=py*w+px
-  if(changed[pos]<145||obstructed(px,py,size*.43))continue
-  if(!changed[pos]||!changed[pos-32*w]||!changed[pos+20*w]||!changed[pos-19]||!changed[pos+19])continue
-  if(pins.some(([a,b])=>Math.hypot(a-px,b-py)<77))continue
-  if(villages.some(([a,b,size])=>Math.hypot(a-px,b-py)<size*.42+17))continue
-  if(roll>.94&&density<.56){basalt(g,px,py,size*.83,f);continue}
-  if(roll>density*(f===2?.32:1))continue
-  treeArt(g,{x:px,y:py,w:size,biome:f})
- }
- paintVillages(g,villages,f)
- atlasBridges(g,campaignPins(f,ch),water,w,h)
+ atlas.replaceChildren(svg)
+}
+function optionalFlags(f,ch,done,testing){
+ const scores=sideScores(f)
+ sideNames.forEach((name,i)=>{
+  const [x,y]=wildPoint(i+12),b=document.createElement('button')
+  const locked=!testing&&done<=wildOrders[f%4].indexOf(sideParents[i])
+  b.disabled=locked;b.className='pin sidePin'
+  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+(scores[i]?shades[f]:'#1d6574')
+  b.title=name+' · '+tr('Optional mission')
+  b.setAttribute('aria-label',b.title+' · '+scores[i]+' / 3 ★')
+  b.innerHTML='<em>'+'★'.repeat(scores[i])+'☆'.repeat(3-scores[i])+'</em>'+campaignPennant(25+i,!scores[i]&&!locked,locked,[])+'<span>'+name+'</span>'
+  b.onclick=()=>battle([1,6,9,10][i],i)
+  atlas.append(b)
+ })
 }
 function showWorld(ch){
  if(needsShores(faction,0))return expansion.open()
@@ -474,11 +440,11 @@ function showWorld(ch){
  realmTitle.textContent=factions[faction]+' · '+(testing?'Test mode':done==24?'Complete':done+' / 24 levels')
  march.textContent=done==24?'Replay':done>=12&&!unlocked?'Chapter II · DLC':'Continue ›'
  march.onclick=()=>battle(done%24)
- atlas.classList.toggle('distant',!!homeBase!==!!ch)
+ atlas.classList.toggle('distant',!!homeBase)
  chapters.replaceChildren()
  for(let i=0;i<2;i++){
  let b=document.createElement('button')
- b.textContent=(i?'II · ':'I · ')+((!!homeBase!==!!i)?'The Far Shores':'The Wilds')+(i&&!expansion.owned()?' · DLC':i&&!unlocked&&done<12?' · Win 12':'')
+ b.textContent=(i?'II · ':'I · ')+(homeBase?'The Far Shores':'The Wilds')+(i&&!expansion.owned()?' · DLC':i&&!unlocked&&done<12?' · Win 12':'')
  b.disabled=i==1&&!unlocked&&done<12&&expansion.owned();b.classList.toggle('current',ch==i)
  b.onclick=()=>i&&!unlocked?expansion.open():showWorld(i);chapters.append(b)
  }
@@ -488,13 +454,7 @@ function showWorld(ch){
  button(chapters,'Journal',campaignJournal).id='journalBtn'
  const nums=Array.from({length:12},(_,i)=>ch*12+i+1)
  const pins=campaignPins(faction,ch),locate=j=>pins[(j-1)%12]
- const ribbons=[]
- function trail(a,b,lit){
- const d=atlasCurve(a,b)
- ribbons.push(`<g fill="none" stroke-linecap="round" opacity="${lit?1:.8}"><path d="${d}" stroke="#42200eb0" stroke-width=".71" stroke-dasharray=".08 1.26"/><path d="${d}" stroke="${lit?'#fff1a7':'#ead5aa'}" stroke-width=".39" stroke-dasharray=".08 1.26"/></g>`)
- }
- for(let i=1;i<nums.length;i++)trail(locate(nums[i-1]),locate(nums[i]),testing||nums[i]<=done+1)
- atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
+ dottedRoads(faction,ch,done,testing)
  paintConquests(faction,ch,done).catch(e=>console.warn("Atlas terrain unavailable",e))
  for(const j of nums){
  const b=document.createElement('button'),[x,y]=locate(j)
@@ -509,6 +469,7 @@ function showWorld(ch){
  b.innerHTML='<em aria-hidden="true">'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em>'+campaignPennant(j,active,b.disabled,j<=done?[]:neighbours)+'<span>'+label+'</span>'
  b.onclick=()=>battle(j-1);atlas.append(b)
  }
+ if(isWilds(faction,ch))optionalFlags(faction,ch,done,testing)
 }
 function expedition(){
  const layout=level-6
@@ -544,18 +505,32 @@ function expedition(){
  if(d<145||links.filter(e=>e.includes(i)).length<2||links.filter(e=>e.includes(j)).length<2)links.push([i,j])
  }
 }
-function battle(j){
+function battle(j,side=-1){
+ sideMission=side
  if(session==='Story'&&needsShores(faction,j))return expansion.open()
  if(session==='Story'&&j>=12&&!secondChapter(faction))return showWorld(0)
- level=j;enemy=route[j+1];colors[1]=tones[faction];colors[2]=tones[enemy]
+ level=j;enemy=route[j+1];if(side>=0&&sideRealms[side]!==faction)enemy=sideRealms[side];colors[1]=tones[faction];colors[2]=tones[enemy]
  game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]
  screenOf(game);init()
  if(session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9)game.querySelector('strong').textContent=(level+1)+' · '+frontierOrders[(faction-2)*8+level-2][0]
+ if(side>=0)game.querySelector('strong').textContent=sideNames[side]+' · '+tr('Optional mission')
 }
 function finish(won){queueMicrotask(ambience);
  victory=won;end=true
  if(session!='Story'){overlay(won?'Victory!':'Defeat','War Table');return}
+ arrival=null
+ if(sideMission>=0){
+  if(won){
+   const scores=sideScores(faction),score=missionScore()
+   if(!scores[sideMission])arrival={f:faction,ch:chapter,turn:13+sideMission}
+   scores[sideMission]=Math.max(scores[sideMission],score)
+   try{campaignStore.setItem('wilds.side.'+faction,JSON.stringify(scores))}catch{}
+   overlay(tr('Victory!')+' · '+sideNames[sideMission]+' · '+'★'.repeat(score)+'☆'.repeat(3-score)+' · '+starGuide(),'Campaign Map')
+  }else overlay('Defeat','Try Again')
+  return
+ }
+ if(won&&progress[faction]===level)arrival={f:faction,ch:Math.floor(level/12),won:level%12+1,turn:level%12+1}
  if(won){progress[faction]=Math.max(progress[faction],level+1);try{campaignStore.setItem('wilds.quest'+faction,progress[faction])}catch{}}
  overlay(won?(level==23?'Campaign complete!':level%2?factions[enemy]+' conquered!':'Victory!')+report():'Defeat',won?'Campaign Map':'Try Again')
 }
@@ -563,12 +538,12 @@ start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}
 function exitBattle(toMap){
  run=false;drag=null;closeMarket();options.close()
  if(trainingContext){leaveLesson();screenOf(home);return}
- if(toMap&&session==='Story')showWorld(level>=12?1:0)
+ if(toMap&&session==='Story')showWorld(sideMission>=0?chapter:level>=12?1:0)
  else screenOf(home)
 }
 back.onclick=()=>exitBattle(true)
 leaveBattle.onclick=()=>exitBattle(false)
-go.onclick=()=>end&&session!='Story'?(screenOf(home),showBook('Battle')):end?(victory?showWorld():init()):pause.click()
+go.onclick=()=>end&&session!='Story'?(screenOf(home),showBook('Battle')):end?(victory?showWorld(sideMission>=0?chapter:Math.floor(level/12)):init()):pause.click()
 const sheet=new Image()
 sheet.onload=()=>{dirty=true;if(!game.hidden)ui()}
 sheet.src='assets/models/units/species.webp'

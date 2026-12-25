@@ -16,13 +16,34 @@ const atlasRoads=[
  [[27,29],[37,32],[51,29],[79,24],[78,40],[63,53],[81,75],[63,78],[49,78],[26,77],[36,61],[25,46],[45,52]]
 ]
 function landmark(n,f){
- const map=Number((n>=12)!==(f>=4))
- const start=[0,3,9,6][f%4],step=(f%4===0||f%4===3?1:-1)*(n>=12?-1:1)
+ const map=Number(f>=4)
+ if(!map){
+  const node=wildOrders[f%4][n%12]
+  const realms=[[0],[0,2],[0,1,2,3],[1],[1],[1],[3,1],[3],[3],[2,3],[2],[2]]
+  return {point:wildPoint(node),realms:realms[node]}
+ }
+ const start=[0,3,9,6][f%4],step=(f%4===0||f%4===3?1:-1)
  const index=n%12===11?12:(start+step*(n%12)+12)%12
  const local=[[0],[0],[0,1],[1],[1],[1,3],[3],[3],[3,2],[2],[2],[2,0],[0,1,2,3]][index]
  return {point:atlasRoads[map][index],realms:local.map(i=>i+4*map)}
 }
+// Coordinates transcribed from the 732 × 400 campaign drawing. The four
+// optional spurs are separate from the twelve legacy campaign score slots.
+const wildNodes=[
+ [178,125],[281,166],[368,211],[474,156],[556,112],[625,104],
+ [417,243],[505,285],[574,315],[290,264],[217,304],[156,331],
+ [286,102],[530,64],[512,373],[242,375]
+]
+const wildOrders=[
+ [0,1,2,3,4,5,6,7,8,9,10,11],
+ [5,4,3,2,1,0,9,10,11,6,7,8],
+ [11,10,9,2,6,7,8,3,4,5,1,0],
+ [8,7,6,2,9,10,11,1,0,3,4,5]
+]
+const wildPoint=i=>[100*wildNodes[i][0]/732,100*wildNodes[i][1]/400]
+const isWilds=f=>f<4
 function campaignPins(f,ch){
+ if(isWilds(f,ch))return [...wildOrders[f%4],12,13,14,15].map(wildPoint)
  return Array.from({length:12},(_,i)=>landmark(ch*12+i,f).point)
 }
 function localRivals(n,f){
@@ -49,7 +70,7 @@ const waterways=[
  [[74,98],[77,78],[69,69],[63,56]]]
 ]
 function regionAt(n,f){
- const map=Number((n>=12)!==(f>=4)),[x,y]=legacyAtlas?legacyAtlasPoint(n,f):landmark(n,f).point
+ const map=Number(f>=4),[x,y]=legacyAtlas?legacyAtlasPoint(n,f):landmark(n,f).point
  const town=[[18,20],[83,20],[19,73],[82,73]].some(([u,v])=>Math.hypot(x-u,y-v)<14)
  const woods=map?x<47&&y>46||x>56&&y>55:x<43&&y<50
  const ridge=Math.abs(x-50)<12||!map&&Math.abs(y-50)<9

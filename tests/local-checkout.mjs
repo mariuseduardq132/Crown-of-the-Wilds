@@ -14,7 +14,7 @@ const keys=new Map(),storage=new Map()
 keys.put=keys.set
 storage.put=storage.set
 const deliver=()=>fulfill(storage,()=>signer(keys,true))
-for(const event of ['payment_intent.payment_failed','checkout.session.async_payment_failed','checkout.session.completed']){
+for(const event of ['checkout.session.expired','payment_intent.payment_failed','checkout.session.async_payment_failed','checkout.session.completed']){
  await processPayment(request({payment_status:'unpaid'},event),env,deliver)
  assert(!storage.has('order'))
 }

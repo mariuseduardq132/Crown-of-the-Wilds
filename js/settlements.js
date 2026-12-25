@@ -33,12 +33,21 @@ function objectiveRing(a,w){
 }
 function drawSettlement(a,i){
  const {x,y,o,castle,tower}=a,nation=architecture(a)
- const w=(castle?54:tower?43:36)*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
+ const mobile=typeof touchPlots!=='undefined'&&touchPlots.matches
+ const w=(mobile?(castle?57:tower?49:43):(castle?54:tower?43:36))*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
  const surface=castle?keeps:hamlets
  if(!a.ruin&&surface.naturalWidth){
  const frame=keepFrame(surface,nation,castle,tower,a.tier)
+ if(nation===1&&!frame.iceEdge){
+  const edge=document.createElement('canvas')
+  edge.width=frame.width;edge.height=frame.height
+  const ink=edge.getContext('2d')
+  ink.shadowColor='#0c243be6';ink.shadowBlur=12;ink.shadowOffsetY=5
+  ink.drawImage(frame,0,0);ink.drawImage(frame,0,0)
+  frame.iceEdge=edge
+ }
  const strength=Math.min(1,a.n/a.cap)
- c.save();c.globalAlpha=(.39+.09*Math.sin(time*.035))*strength
+ c.save();c.globalAlpha=((nation===1?.67:.39)+.09*Math.sin(time*.035))*strength
  c.drawImage(frame.shadow,x-w*(.566+.06*Math.sin(time*.035)),y-h*.33,w*1.5566,h*.566)
  c.restore()
  }
@@ -76,7 +85,8 @@ function drawSettlement(a,i){
  else if(castle&&o===1&&blood()&&a.tier<3)castleArt(c,x-w/2,y-w*.79,w)
  else if(sheet.naturalWidth){
  const pad=28/424
- c.drawImage(keepFrame(sheet,nation,castle,tower,a.tier),x-w*(.5+pad),y-h*(1+pad)+w*.155,w*(1+2*pad),h*(1+2*pad))
+ const model=keepFrame(sheet,nation,castle,tower,a.tier)
+ c.drawImage(model.iceEdge||model,x-w*(.5+pad),y-h*(1+pad)+w*.155,w*(1+2*pad),h*(1+2*pad))
  }else if(tower)drawTower(a)
  c.restore()
  const lip=aprons.get(a)
@@ -142,9 +152,9 @@ function drawSettlement(a,i){
 function dragSquads(a,p){
  const inside=(x,y)=>x>=Math.min(a.x,p.x)&&x<=Math.max(a.x,p.x)&&y>=Math.min(a.y,p.y)&&y<=Math.max(a.y,p.y)
  const keys=new Set()
- for(const b of badges)if(b.unit.o===1&&inside(b.x,b.y))keys.add(b.unit.squad+'/'+b.unit.inside)
- for(const u of team)if(u.o===1&&!sheltered(u)&&inside(u.x,u.y-3))keys.add(u.squad+'/-1')
- const list=team.filter(u=>u.o===1&&u.hp>0&&keys.has(u.squad+'/'+u.inside))
+ for(const b of badges)if(b.unit.o===1&&inside(b.x,b.y))keys.add(b.unit.squad)
+ for(const u of team)if(u.o===1&&!sheltered(u)&&inside(u.x,u.y-3))keys.add(u.squad)
+ const list=team.filter(u=>u.o===1&&u.hp>0&&keys.has(u.squad))
  if(list.length&&sheltered(list[0]))sel=list[0].inside
  selectUnits(list)
 }
@@ -187,13 +197,29 @@ function treeArt(g,p,animated=false){
 const stoneBridge=new Image()
 stoneBridge.onload=()=>ground=null
 stoneBridge.src='assets/models/buildings/bridge.webp'
+// Bake the transparent stone-to-road transition once, in sprite space.
+let bridgeDeck
 function bridge(g,x,y,angle){
  if(stoneBridge.naturalWidth){
  g.save();g.translate(x,y)
- softSpot(g,1,1,21,23,'#17101abb')
+ if(!bridgeDeck){
+  bridgeDeck=document.createElement('canvas')
+  bridgeDeck.width=stoneBridge.naturalWidth;bridgeDeck.height=stoneBridge.naturalHeight
+  const ink=bridgeDeck.getContext('2d')
+  ink.drawImage(stoneBridge,0,0)
+  ink.globalCompositeOperation='destination-in'
+  const fade=ink.createLinearGradient(0,0,0,bridgeDeck.height)
+  for(const [t,col] of [[0,'transparent'],[.115,'black'],[.885,'black'],[1,'transparent']])fade.addColorStop(t,col)
+  ink.fillStyle=fade;ink.fillRect(0,0,bridgeDeck.width,bridgeDeck.height)
+ }
+ softSpot(g,3,2,21,7,'#102632e6')
+ for(const side of [-1,1]){
+  softSpot(g,side*10,1,6,9,'#0c1820ca')
+  softSpot(g,0,side*16,13,6,'#50331a85')
+ }
  g.shadowColor='#201610b0';g.shadowBlur=7;g.shadowOffsetX=4;g.shadowOffsetY=6
  g.imageSmoothingQuality='high'
- g.drawImage(stoneBridge,-31,-21,62,42)
+ g.drawImage(bridgeDeck,-31,-21,62,42)
  g.shadowColor='transparent'
  // Stone parapets cast short shadows across the paving. Leave the masonry visible.
  for(const side of [-1,1]){

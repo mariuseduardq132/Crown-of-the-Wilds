@@ -73,6 +73,8 @@ function purchase(i,realm=false){
 function recruit(i){purchase(i)}
 function levy(i){purchase(i,true)}
 function selectUnits(list){
+ // A squad may be halfway through a gate. Orders still belong to everyone.
+ if(list.length)list=expandSquads(list)
  picked=new Set(list.map(v=>v.id));selected=list[0]||null;grouping=list.length>1;transfer=false
  if(selected?.i<7)chosen=selected.i
 }
@@ -150,15 +152,19 @@ function marchUnits(list,dest){
  if(!list.length)return
  list=list.filter(u=>nodes[u.inside]!==dest)
  if(!list.length)return
- const source=nodes[list[0].inside]
+ // Join near-gate stragglers to the same departure before assigning slots.
+ const gates=new Map()
+ for(const u of list)if(sheltered(u))gates.set(u.squad,nodes[u.inside])
  // Separate garrisons use the roads from their own gates, never a shared midpoint.
  const columns=new Map()
  for(const u of list){
- const start=nodes[u.inside]||u.company||null
+ const gate=gates.get(u.squad)
+ const start=nodes[u.inside]||(gate&&dist(u,gate)<36?gate:u.company||null)
  if(!columns.has(start))columns.set(start,[])
  columns.get(start).push(u)
  }
  if(columns.size>1){for(const column of columns.values())marchUnits(column,dest);return}
+ const source=nodes[list.find(sheltered)?.inside]
  const exit=source?astar(source,dest):null
  for(let a of nodes){
  const group=list.filter(u=>sheltered(u)&&nodes[u.inside]===a)
@@ -188,7 +194,7 @@ function sendFormation(dest,site){
  const target=movementTarget(dest,site)
  if(!target)return false
  orderMark={x:target.x,y:target.y,at:time,attack:site&&site.o!==1}
- marchUnits(selection(),target);selectUnits([]);dirty=true;ui()
+ marchUnits(expandSquads(selection()),target);selectUnits([]);dirty=true;ui()
  return true
 }
 function updateRanks(dt){
@@ -209,6 +215,9 @@ function updateRanks(dt){
  let speed=Infinity
  for(const u of unitsHere)speed=Math.min(speed,u.speed*(u.stance===1?.8:1)*(u.haste>time?1.5:1))
  let dz=speed*dt*marchRate*.88*(typeof seasonSpeed==="function"?seasonSpeed():1)
+ // A marching squad waits at contact. Soldiers behind it still close ranks.
+ if(f.path.length&&unitsHere.length>1&&unitsHere.every(u=>u.squad===unitsHere[0].squad)&&
+    unitsHere.some(u=>time-u.lastAttack<.4&&nearest(u,u.range)))dz=0
  // Ease the front when the rear falls behind, without waiting forever
  // for a unit in combat. Measure along the route, not across the ranks.
  if(f.path.length){
@@ -294,11 +303,15 @@ const neighborOffsets=[0,-1,1,-84,84,83,-83,85,-85]
 const cellOf=(x,y)=>(x>>3)+1+84*((y>>3)+1)
 function freeSpot(u,x,y){
  if(x<5||x>635||y<9||y>327||inStream(x,y)||blocked[indexAt({x,y})])return false
- let k=cellOf(x,y),gap=42
+ const k=cellOf(x,y),gap=42,paved=onRoadAt(x,y)
+ // The waiting front rank must not seal its own gate.
+ const gate=u.post!=null?nodes[u.post]:u.dest
+ const arriving=gate?.o===u.o&&(gate.x-x)**2+(gate.y-y)**2<45*45
  for(let off of neighborOffsets)for(let v of bins[k+off]){
  const d=(v.x-x)**2+(v.y-y)**2
- if(v.o===u.o&&(onRoadAt(x,y)||v.squad!==u.squad&&(v.company||u.company||u.path.length||v.path.length))){
-  if(v.squad!==u.squad&&d<100)u.passing=time
+ if(d>=100)continue
+ if(v.o===u.o&&(paved||arriving&&(v.dest===gate||nodes[v.post]===gate)||v.squad!==u.squad&&(v.company||u.company||u.path.length||v.path.length))){
+  if(v.squad!==u.squad)u.passing=time
   continue
  }
  if(d<gap)return false
@@ -397,7 +410,7 @@ function bannerPoint(a){
 }
 function expandSquads(list){
  const ids=new Set(list.map(v=>v.squad))
- return team.filter(v=>v.o===1&&v.hp>0&&!sheltered(v)&&ids.has(v.squad))
+ return team.filter(v=>v.o===1&&v.hp>0&&ids.has(v.squad))
 }
 let inspectedSite=null
 function dispatchClick(p){
