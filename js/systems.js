@@ -168,11 +168,9 @@ function report(){
 // A bit per army lets occupation and first-capture rewards share the same IDs.
 function frontierCourts(){
  if(typeof sideMission!=='undefined'&&sideMission>=0)return
- const final=landmark(level,faction).realms.length===4
  const rivals=localRivals(level,faction)
- if(!final&&rivals.length<2)return
- const others=final?factions.map((_,n)=>n):rivals
- const nations=[faction,enemy,...others.filter(n=>n!==enemy&&n!==faction)]
+ if(rivals.length<2)return
+ const nations=[faction,enemy,...rivals.filter(n=>n!==enemy)]
  const seats=smallFront()?[0,1,2]:campaignBases()
  while(seats.length<nations.length){
   const gap=i=>Math.min(...seats.map(j=>paths[i][j].d))
