@@ -64,17 +64,34 @@ function courtyard(g,a){
  g.save();g.translate(x,y);g.lineCap='round'
  // Carry the road surface through the gate, with a softer edge on the verge.
  const trails=[]
- const gateY=castle?5:3
+ const gateY=castle?5:tower?3:3.5
+ const realm=architecture(a),snow=realm===1||realm===7
+ const dust=snow?'#bdb7aa':realm===2?'#d4a063':'#bc9367'
  const onPath=(dx,dy)=>trails.some(q=>(q.x-dx)**2+(q.y-dy)**2<q.r*q.r)
- function pathTo(dx,dy,side){
- const bend=side?Math.sign(dx)*3:0
- for(let j=0;j<=16;j++){
- const t=j/16,u=1-t
- const xx=dx*t+bend*t*u*4,yy=gateY*u+dy*t+u*t*9
- const r=side?3.5:ROAD*(.36+.14*t)
- trails.push({x:xx,y:yy,r:r+.8})
- softSpot(g,xx,yy,r*1.35,r*1.22,side?'#a77b4977':'#bd93665a')
+ // Broken contours in the local soil, underneath roads and threshold stones.
+ const saved=seed
+ seed=13+Math.floor(x*19+y*103)
+ softSpot(g,0,0,w*1.63,w*.86,p[0]+'c9')
+ for(let j=0;j<68;j++){
+  const t=j*2.4,r=.78+rand()*.57
+  const dx=Math.cos(t)*w*r,dy=Math.sin(t)*w*r*.47
+  softSpot(g,dx,dy,4+rand()*6,2+rand()*3,p[j%4?0:3]+'4f')
  }
+ seed=saved
+ function pathTo(dx,dy,side){
+  // A road arriving from behind turns around the flank before reaching the door.
+  const flank=dy<gateY+3
+  const sign=dx<0?-1:1
+  const ax=flank?sign*w*.8:dx*.12,ay=gateY+(flank?11:6)
+  const bx=flank?sign*Math.max(w+6,Math.abs(dx)):dx*.78,by=flank?gateY+4:dy*.86
+  for(let j=0;j<=26;j++){
+   const t=j/26,u=1-t
+   const xx=3*u*u*t*ax+3*u*t*t*bx+t*t*t*dx
+   const yy=u*u*u*gateY+3*u*u*t*ay+3*u*t*t*by+t*t*t*dy
+   const r=side?3.2:4.7+5.9*t
+   trails.push({x:xx,y:yy,r:r+.8})
+   softSpot(g,xx,yy,r*1.35,r*1.05,dust+(side?'42':'6a'))
+  }
  }
  for(const l of lanes){
  const rev=l.at(-1)===a
@@ -88,10 +105,9 @@ function courtyard(g,a){
  softSpot(g,dx,dy,18,11,p[0]+'dd')
  softSpot(g,dx,dy,14,7,'#956a3fb0')
  }
- softSpot(g,0,0,w*1.34,w*.67,p[0]+'ee')
- softSpot(g,0,4,w*1.17,w*.57,'#b8956de0')
+ softSpot(g,0,gateY,w*.65,5,dust+'93')
  for(const q of trails){
- for(let j=0;j<20;j++){
+ for(let j=0;j<11;j++){
  const xx=q.x+(rand()-.5)*q.r*2,yy=q.y+(rand()-.5)*q.r*1.55
  g.fillStyle=['#69473139','#fff1c859','#e7c39360',p[1]+'45'][j%4]
  g.fillRect(xx,yy,.5+rand()*1.45,.3+rand()*.45)
@@ -117,15 +133,30 @@ function courtyard(g,a){
  }
  }
  g.globalAlpha=1
- softSpot(g,0,1,w*1.01,w*.29,'#442e1c91')
+ softSpot(g,1,1,w*1.07,w*.25,p[1]+'85')
  // Contact darkening at the wall line, with a continuous route out of the doorway.
  for(let j=-12;j<=12;j++){
  const t=j/12
- softSpot(g,w*.88*t,w*(.16-.24*t*t),w*.19,w*.063,'#38241a95')
+ if(Math.abs(t)>.17)softSpot(g,w*.87*t,gateY-1-w*.18*t*t,w*.21,w*.079,p[1]+'ac')
  }
  const front=document.createElement('canvas');front.width=270;front.height=150
  const h=front.getContext('2d');h.scale(3,3);h.translate(45,28)
  aprons.set(a,front)
+ // The gate stays open. Small banks and local foliage overlap the outer courses.
+ const oldSeed=seed
+ seed=41+Math.floor(113*x+53*y)
+ for(const side of [-1,1]){
+  for(let i=0;i<5;i++){
+   const t=.4+.13*i,dx=side*w*t,dy=gateY-w*.16*t*t+rand()*.9
+   softSpot(h,dx,dy,5,2.1,p[0]+'9c')
+   if(i%2===0)rock(h,dx,dy,1.4+rand()*1.25,p)
+   else{
+    softSpot(h,dx,dy-1,3.8,2.6,p[3]+'bd')
+    for(let k=-1;k<=1;k++)rushes(h,dx+k*1.2,dy+.3,2+rand()*2.2,p)
+   }
+  }
+ }
+ seed=oldSeed
  for(let j=0;j<90;j++){
  const t=Math.sin(j*2.39)*.93
  if(Math.abs(t)<.21)continue
@@ -204,10 +235,12 @@ function keepFrame(sheet,nation,castle,tower,tier=1){
  const sw=sheet.width/4,stamp=document.createElement('canvas')
  stamp.width=stamp.height=480
  const g=stamp.getContext('2d')
+ g.filter='saturate(.89) contrast(.96)'
  if(upgraded){
  const img=highSites[kind],cw=img.width/4,ch=img.height/2
  g.drawImage(img,col*cw+3,row*ch+2,cw-6,ch-5,28,28,424,424)
  if(kind===0){
+ g.filter="none"
  // Suppress translucent matte around the village without reading pixels on file://.
  g.globalCompositeOperation='destination-in'
  for(let i=0;i<5;i++)g.drawImage(stamp,0,0)
@@ -215,6 +248,7 @@ function keepFrame(sheet,nation,castle,tower,tier=1){
  for(let i=0;i<3;i++)g.drawImage(stamp,0,0)
  }
  }else g.drawImage(sheet,col*sw+3,sy,sw-6,sh,28,28,424,424)
+ g.filter='none'
  g.shadowColor='transparent'
  const wash=g.createLinearGradient(0,346,0,452)
  wash.addColorStop(0,'#0000');wash.addColorStop(.83,geology[nation][1]+'35');wash.addColorStop(1,geology[nation][0]+'99')

@@ -8,7 +8,8 @@ s=http.server.ThreadingHTTPServer(('127.0.0.1',0),Quiet)
 threading.Thread(target=s.serve_forever,daemon=True).start()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium')
- t=b.new_page(viewport=dict(width=int(os.getenv('WIDTH','1366')),height=int(os.getenv('HEIGHT','768'))))
+ touch=bool(os.getenv('TOUCH'))
+ t=b.new_page(has_touch=touch,is_mobile=touch,viewport=dict(width=int(os.getenv('WIDTH','1366')),height=int(os.getenv('HEIGHT','768'))))
  t.set_default_timeout(60000)
  errors=[]
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
@@ -16,10 +17,11 @@ with sync_playwright() as pw:
  def point():
   t.wait_for_function('()=>guidePoint()!=null')
   x,y=t.evaluate("""()=>{const p=guidePoint(),r=map.getBoundingClientRect();return [r.left+p.x*r.width/640,r.top+p.y*r.height/332]}""")
-  t.mouse.click(x,y)
+  (t.touchscreen.tap if touch else t.mouse.click)(x,y)
  def step(i):
   print(t.evaluate('[lessonStep,lesson.querySelector("h3").textContent]'),flush=True)
   assert t.evaluate('lessonStep')==i
+ t.wait_for_timeout(650)
  t.screenshot(path='/tmp/tutorial-menu.png')
  original=t.evaluate('JSON.stringify(progress)')
  t.click('#training')

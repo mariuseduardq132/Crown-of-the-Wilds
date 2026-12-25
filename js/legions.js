@@ -108,8 +108,8 @@ function drawRanks(){
  }else drawFighter(u,im,x,y,z,role,walking,running,beat,thrust,wind,pace,rise)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
- let w=u.boss?21:6
- c.fillStyle='#191523';c.fillRect(x-w*.5,y-z-.5,w,1.05)
+ let w=u.boss?21:touchPlots.matches?8:7
+ c.fillStyle='#191523';c.fillRect(x-w*.5,y-z-1,w,2.1)
  c.fillStyle=u.frozen>time?'#ceffff':k;c.fillRect(x-w*.5,y-z-.5,w*u.hp/u.max,.7)
  }
  }

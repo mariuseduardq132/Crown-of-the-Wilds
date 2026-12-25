@@ -33,15 +33,15 @@ function lessonTarget(){
  if(team.some(u=>u.o===1&&u.dest===target))return [6,'March and siege','Your soldiers follow the road and attack automatically. Watch the wall bar beneath Frostford. Use the speed button to march faster.']
  if(!built(homeBase,5)){
  if(marketSite===homeBase&&mode==='Build')return [1,'Build a House','Click House. It costs ' + plotCosts[5][0] + ' coins and increases your limit from four squads to five. Mines produce coins and Sanctums produce mana.',findCard('House')]
- return [0,'Prepare your keep','Click the glowing + beside Crown Keep. Castles have three plots. Villages and mage towers have two.']
+ return [0,'Prepare your keep','Select the glowing + beside Crown Keep. Castles have three plots, villages and towers have two.']
  }
  if(!team.some(u=>u.o===1)){
  if(marketSite===homeBase&&mode==='Realm')return [3,'Recruit a squad','Click Swordsman. One purchase hires nine soldiers. They wait inside the castle until you give an order.',findCard('Swordsman')]
  return [2,'Open Crown Keep','Your army now has five squad slots. Click the highlighted castle to see its troops. Villages and mage towers have smaller rosters.']
  }
- if(!selected)return [4,'Select your soldiers','Click the sword above Crown Keep to select the entire squad. The colored ring shrinks as soldiers fall. Right-drag to select several squads in a regular battle.']
+ if(!selected)return [4,'Select your soldiers','Click the sword above Crown Keep to select the entire squad. The colored ring shrinks as soldiers fall.']
  if(!selected.stance)return [5,'Choose a formation','Click Lv 1 · Ranks below to form a shield wall. It reduces incoming damage by 20% and slows the march by 20%.',stanceBtn]
- return [6,'Take Frostford','Click the highlighted enemy village. Your selected squad will cross the river, surround the walls and attack.']
+ return [6,'Take Frostford','Select the highlighted enemy village to cross the river and attack.']
 }
 function coach(){
  if(!trainingContext||paused)return

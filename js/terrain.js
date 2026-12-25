@@ -377,7 +377,8 @@ function portrait(g,i,x,y,w){
  g.drawImage(sheet,i%3*418,h[r],418,h[r+1]-h[r],x,y,w,w)
 }
 function bar(x,y,v,col){
- c.fillStyle='#111b26';c.fillRect(x-13,y,26,2.7);c.fillStyle=col;c.fillRect(x-12,y+.5,24*Math.min(1,v),1.6)
+ const w=touchPlots.matches?34:30,h=touchPlots.matches?5:3.8
+ c.fillStyle='#10151b';c.fillRect(x-w/2,y,w,h);c.fillStyle=col;c.fillRect(x-w/2+1,y+.75,(w-2)*clamp(v,0,1),h-1.5)
 }
 let lastRadar=-1,lastView
 function drawTeam(){

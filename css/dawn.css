@@ -51,9 +51,9 @@
  body dialog[open],body #book[open],body #expansionDialog[open]{position:fixed;inset:50% auto auto 50%;margin:0;translate:-50% -50%;rotate:90deg;max-height:90dvw!important;max-width:90dvh;animation:none}
 }
 @media(pointer:coarse){
- #home{grid-template-columns:52% 48%;grid-template-rows:auto auto;align-content:center;row-gap:calc(var(--h)*.03)}
- #home #brand{font-size:min(calc(var(--h)*.1),calc(var(--w)*.061));grid-column:1}
- #home nav{grid-column:1;grid-template-columns:1fr 1fr;width:min(78%,360px);margin:0}
+ #home{grid-template-columns:32% 40% 28%;grid-template-rows:auto auto;align-content:center;row-gap:calc(var(--h)*.03)}
+ #home #brand{font-size:min(calc(var(--h)*.1),calc(var(--w)*.061));grid-column:2}
+ #home nav{grid-column:2;grid-template-columns:1fr 1fr;width:min(100%,360px);margin:0}
  #home nav button{min-height:clamp(29px,calc(var(--h)*.105),52px);font-size:clamp(12px,calc(var(--h)*.04),20px)}
  #home small{left:auto!important;right:5%!important;bottom:calc(3% + 33px)!important}
  #home #nowPlaying{max-width:calc(var(--w)*.28)}
@@ -100,4 +100,17 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
 #expansionDialog .licenseImport input{padding:5px}
 @media(pointer:coarse) and (orientation:portrait){
  body #expansionDialog[open]{rotate:none;width:92vw;max-height:90dvh!important}
+}
+@media(pointer:coarse){
+ #home{background-position:30% center}
+ #home #brand h1{text-shadow:none;-webkit-text-stroke:.45px #4c2910}
+ #home small{bottom:max(2%,var(--foot))!important}
+}
+@media(min-aspect-ratio:1/1),(pointer:coarse){
+ #game.training #lesson{top:auto;bottom:6%;left:34%;right:auto;width:32%;padding:.55cqw .8cqw;pointer-events:none}
+ #game.training #lesson button{pointer-events:auto;font-size:max(11px,1.05cqw)}
+ #lesson h3{margin:0;font-size:max(13px,1.46cqw)}
+ #lesson p{font-size:max(11px,1.1cqw);line-height:1.24;margin:.3cqw 0}
+ .lessonTop{font-size:max(9px,.92cqw)}
+ #game.training #lesson #graduate{margin-top:.35cqw}
 }

@@ -55,7 +55,15 @@ function layoutPlots(){
 function emptySlot(a){return lots.find(p=>p.a===a&&a.plots[p.slot]<0)}
 function selectedSlot(a){return chosenLot?.a===a&&a.plots[chosenLot.slot]<0?chosenLot:emptySlot(a)}
 let hoverLot=null
-const lotAt=p=>lots.find(q=>q.a.o===1&&operational(q.a)&&Math.hypot(q.x-p.x,q.y-5-p.y)<11)
+const touchPlots=typeof matchMedia==="function"&&matchMedia("(pointer:coarse)")
+function lotAt(p){
+ let hit=null,best=touchPlots.matches?18:11
+ for(const q of lots){
+  const d=Math.hypot(q.x-p.x,q.y-5-p.y)
+  if(d<best&&q.a.o===1&&operational(q.a)){hit=q;best=d}
+ }
+ return hit
+}
 function selectPlot(p){
  const lot=lotAt(p)
  if(!lot)return false
@@ -132,7 +140,7 @@ function drawPlots(){
  if(id<0){
  if(worksite.naturalWidth)c.drawImage(yardFrame(architecture(a)),-14,-14,28,20)
  if(a.o!==1){c.restore();continue}
- c.translate(0,-5.7+.28*beat);c.scale(.81,.81)
+ c.translate(0,-5.7+.28*beat);const zoom=touchPlots.matches?1.95:1.38;c.scale(zoom,zoom)
  if(active)c.scale(1.18,1.18)
  // Small painted marker inside the foundation, independent of the hit area.
  c.lineJoin='round'
