@@ -13,6 +13,25 @@ const patterns=[
 [[75,130],[135,65],[128,210],[230,144],[375,80],[355,209],[408,148],[251,57],[265,214]],
 [[163,157],[65,83],[71,209],[254,117],[393,66],[412,203],[339,156],[166,63],[248,213]],
 [[53,139],[118,69],[113,211],[238,143],[363,67],[361,212],[423,140],[228,61],[242,215],[147,141],[333,140]]]
+// Two rival domains meet at the ford. The player can choose either approach.
+function smallFront(){
+ return session==='Story'&&[8,10,16,13].includes(level)
+}
+function fiveSites(){
+ const kind=[8,10,16,13].indexOf(level)
+ const points=[
+  [[68,136],[417,71],[410,212],[224,63],[248,205]],
+  [[243,63],[71,210],[412,210],[103,83],[356,97]],
+  [[61,77],[413,62],[342,213],[256,86],[113,205]],
+  [[67,207],[243,60],[414,203],[76,77],[244,199]]
+ ][kind]
+ nodes=points.map(([x,y],i)=>({
+  x:faction%2?480-x:x,y:faction%4>1?274-y:y,
+  o:i===0?1:2,n:0,castle:i===1||i===2||i===0&&kind===0,
+  tower:i===0&&kind===1||i===3&&kind!==1||i===4&&kind===1
+ }))
+ links=[[0,3],[3,1],[1,2],[2,4],[4,0]]
+}
 function plan(){
  region=session==='Story'?regionAt(level,faction):{flow:1}
  channel=null;woodPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
@@ -40,9 +59,10 @@ function plan(){
  }
  if(level>=6)expedition()
  frontierLayout()
- expandMap()
+ if(smallFront())fiveSites()
+ else expandMap()
  for(const a of nodes){a.x*=4/3;a.y*=4/3}
- surveyRiver();thinRoads()
+ surveyRiver();if(!smallFront())thinRoads()
  paths=nodes.map((a,i)=>nodes.map((b,j)=>({d:i==j?0:Infinity,p:[a]})))
  lanes=links.map(([i,j],index)=>{
  const a=nodes[i],b=nodes[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)

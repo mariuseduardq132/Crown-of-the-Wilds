@@ -78,7 +78,7 @@ function upkeep(dt){
  if(u.regen>time)u.hp=Math.min(u.max,u.hp+dt*1.6)
  if(state.peace<=time&&u.boss&&time>=u.ability&&u.hp>0){
  u.ability=time+9
- for(let v of team)if(v.o==1&&!sheltered(v)&&dist(u,v)<46){v.hp-=3;v.slow=3}
+ for(let v of team)if(v.o!==u.o&&!sheltered(v)&&dist(u,v)<46){v.hp-=3;v.slow=3}
  if(u.hp<u.max*.5&&!u.rage){u.atk*=1.5;u.rage=true;u.protect=time+5}
  pulse(u,'Shockwave','#ff8762')
  }
@@ -170,7 +170,7 @@ function frontierCourts(){
  const distance=n=>Math.hypot(x-(n%2?82:18),y-(n%4>=2?75:22))+(n>>2===offset/4?0:150)
  const rivals=factions.map((_,n)=>n).filter(n=>n!==enemy&&n!==faction).sort((a,b)=>distance(a)-distance(b))
  const nations=[faction,enemy,...rivals.slice(0,final?6:1)]
- const seats=campaignBases()
+ const seats=smallFront()?[0,1,2]:campaignBases()
  while(seats.length<nations.length){
   const gap=i=>Math.min(...seats.map(j=>paths[i][j].d))
   seats.push(nodes.map((_,i)=>i).filter(i=>!seats.includes(i)).sort((i,j)=>gap(j)-gap(i))[0])
@@ -182,7 +182,7 @@ function frontierCourts(){
   if(i)state.realms[side]={nation:nations[i],foe:100,foeMana:25,nextRaid:state.nextRaid+i*2,enemyMorale:80}
  })
  nodes.forEach((a,i)=>{
-  const k=seats.reduce((best,s,j)=>paths[i][s].d<paths[i][seats[best]].d?j:best,0)
+  const k=smallFront()?[0,1,2,1,2][i]:seats.reduce((best,s,j)=>paths[i][s].d<paths[i][seats[best]].d?j:best,0)
   a.o=1<<k;a.realm=nations[k]
  })
 }
