@@ -1,10 +1,17 @@
 const atlasCache=new Map()
 function miniature(u){
- const key=(u.skin||u.i)*2+Number(u.face>0)
+ const nation=u.nation??u.banner??(u.o===1?faction:enemy)
+ const axis=u.heading==='north'?2:u.heading==='south'?3:Number(u.face>0)
+ const key=axis<2?(u.skin||u.i)*2+axis:1024+(((u.skin||u.i)*16+(nation??8))*8+classOf(u))*4+2*Number(!!u.guard)+axis-2
  if(atlasCache.has(key))return atlasCache.get(key)
  const im=document.createElement('canvas');im.width=im.height=76
  const g=im.getContext('2d')
- g.translate(38,38);g.scale(u.face,1)
+ g.translate(38,38)
+ if(u.heading==='north'||u.heading==='south'){
+ drawAxial(g,u,nation,u.heading==='north')
+ atlasCache.set(key,im);return im
+ }
+ g.scale(u.face,1)
  g.shadowColor='#fff6d0';g.shadowBlur=4
  g.filter='brightness(1.2) saturate(1.16)'
  portrait(g,u.skin||u.i,-35,-35,70)
@@ -13,11 +20,11 @@ function miniature(u){
 }
 function drawRanks(){
  drawn=0
- const list=team.filter(u=>!sheltered(u)&&u.hp>0&&seen(u)).sort((a,b)=>a.y-b.y)
+ const right=view.x+640/view.z+14,bottom=view.y+332/view.z+21
+ const list=team.filter(u=>u.x>=view.x-14&&u.x<=right&&u.y>=view.y-5&&u.y<=bottom&&!sheltered(u)&&u.hp>0&&seen(u)).sort((a,b)=>a.y-b.y)
  const shade=Math.sin(time*.035)*1.5
  c.imageSmoothingQuality='low'
  for(let u of list){
- if(u.x+14<view.x||u.x-14>view.x+640/view.z||u.y+5<view.y||u.y-21>view.y+332/view.z)continue
  let k=colors[u.o]
  const z=u.boss?19:u.veterancy===3?8.1:7.25
  const pace=u.frozen>time?0:u.pace||0
@@ -34,7 +41,7 @@ function drawRanks(){
  if(walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
  const puff=(time*2.2+u.phase)%1
  c.globalAlpha=.42*(1-puff);c.fillStyle=geology[landAt(u.x,u.y)][2]
- c.beginPath();c.ellipse(u.x-u.face*(2+4*puff),u.y-puff*2,1.3+puff,1+puff,0,0,7);c.fill()
+ c.beginPath();c.ellipse(u.x-(u.dirX??u.face)*(2+4*puff),u.y-(u.dirY||0)*(2+4*puff)-puff*2,1.3+puff,1+puff,0,0,7);c.fill()
  c.globalAlpha=1
  }
  c.fillStyle='#120e10a0';c.beginPath();c.ellipse(u.x+shade,u.y,z*.5,z*.17,0,0,7);c.fill()
@@ -119,3 +126,87 @@ function inspectTroops(p){
  map.title=u?(u.title||roster[u.i]||'Guard')+' · '+className(u)+' · Lv '+(1+(u.veterancy||0))+' · '+(u.drill||0)+' XP · '+counters[classOf(u)]+(u.o===2?' · Enemy':sheltered(u)?' · Select this squad':' · Select squad'):''
 }
 map.addEventListener('pointermove',e=>inspectTroops(cursor(e)))
+
+// Front and back views are drawn once per uniform and cached at atlas resolution.
+function drawAxial(g,u,n,rear){
+ const role=classOf(u),kind=u.guard?-1:u.i
+ const cloth=['#198049','#408cdb','#cc6420','#9040bd','#bd3020','#138da1','#fb5810','#f2d293'][n]||'#697488'
+ const gold='#ffd577',ink='#291b24',steel='#bfcfe0'
+ g.lineWidth=1.6;g.lineJoin='round';g.strokeStyle=ink
+ function shape(color,...p){
+ g.beginPath();g.moveTo(p[0],p[1])
+ for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1])
+ g.closePath()
+ const sheen=g.createLinearGradient(-18,-12,16,11)
+ sheen.addColorStop(0,color);sheen.addColorStop(.4,color);sheen.addColorStop(1,'#302335')
+ g.fillStyle=sheen;g.fill();g.stroke()
+ }
+ function oval(x,y,w,h,color){
+ const grad=g.createRadialGradient(x-w*.32,y-h*.46,0,x,y,Math.max(w,h))
+ grad.addColorStop(0,'#fff8df');grad.addColorStop(.33,color);grad.addColorStop(1,'#302335')
+ g.beginPath();g.ellipse(x,y,w,h,0,0,7);g.fillStyle=grad;g.fill();g.stroke()
+ }
+ function eyes(y){
+ for(const s of [-1,1]){g.fillStyle=ink;g.fillRect(s*6-3,y,6,6);g.fillStyle='white';g.fillRect(s*6-2,y,2,2)}
+ }
+ if(kind===0){
+ oval(0,12,26,21,cloth)
+ for(const s of [-1,1])oval(s*12,rear?17:5,3,3,'#9ff6fa')
+ if(!rear)eyes(12)
+ return
+ }
+ if(kind===2||kind===6){
+ const fur=kind===2?'#4370c4':cloth,y=rear?-15:11
+ for(const s of [-1,1]){
+ if(kind===6)shape(cloth,s*8,-4,s*36,-25,s*31,12,s*21,8,s*14,22)
+ oval(s*10,19,6,11,fur)
+ }
+ oval(0,0,15,26,fur)
+ shape('#8eeaff',-10,0,0,9,10,0,0,18)
+ shape(fur,-6,-y,4,-y,10,rear?34:-34)
+ shape(fur,-16,y,-17,y-18,-4,y-8,5,y-8,17,y-18,16,y,0,y+19)
+ if(!rear){eyes(y);oval(0,y+11,5,4,ink)}
+ return
+ }
+ const mage=role===5||role===7,bow=role===1
+ const armor=mage||bow?cloth:steel
+ for(const s of [-1,1])oval(s*8,26,6,8,'#875742')
+ shape(cloth,-12,-6,12,-6,21,27,0,23,-21,27)
+ oval(0,7,15,18,armor)
+ for(const s of [-1,1]){oval(s*16,6,6,13,'#75533c');oval(s*15,0,9,7,armor)}
+ if(rear){
+ shape(cloth,-14,-4,14,-4,17,26,0,30,-17,26)
+ shape(gold,0,2,6,10,0,20,-6,10)
+ for(const s of [-1,1])shape(cloth,s*9,2,s*14,24,s*7,22)
+ g.strokeStyle=gold;g.beginPath();g.moveTo(-16,23);g.lineTo(0,27);g.lineTo(16,23);g.stroke();g.strokeStyle=ink
+ if(bow)shape('#8c532d',-12,14,9,-14,16,-10,-6,21)
+ }else{
+ shape('#67391e',-13,12,13,12,13,17,-13,17)
+ oval(0,14,4,3,gold)
+ }
+ const skin=[1,3,4].includes(kind)?'#8bc553':n===2?'#bc7747':'#f3bf80'
+ if(kind===1||n===1)shape(skin,-9,-5,-26,-20,0,-13,26,-20,9,-5)
+ oval(0,-12,16,15,mage||bow?cloth:steel)
+ if(!rear){
+ shape(mage||bow||kind===1?skin:'#554050',-13,-15,13,-15,10,-4,0,0,-10,-4)
+ eyes(-12)
+ if(!mage&&!bow)shape(steel,-2,-18,2,-18,2,-6,0,-3,-2,-6)
+ }
+ if(mage)shape(cloth,-21,-15,-11,-22,5,-36,11,-22,21,-15)
+ else if(!bow)shape(gold,-3,-18,-3,-30,6,-36,11,-31,3,-29,3,-18)
+ const side=rear?1:-1
+ g.scale(side,1)
+ if(bow){
+ shape(gold,17,-23,30,-8,32,8,17,26,25,7,25,-7)
+ g.fillStyle='#ffefc0';g.fillRect(17,-22,1.6,47)
+ }else{
+ shape('#854825',21,role===2||mage?31:14,26,role===2||mage?31:14,26,-20,21,-20)
+ if(mage)oval(24,-23,7,8,'#66edff')
+ else{
+ shape(steel,19,role===2?-18:2,24,-33,29,role===2?-18:2,24,role===2?-12:5)
+ if(role!==2)shape(gold,15,1,33,1,33,5,15,5)
+ }
+ if(!rear&&!mage)shape(cloth,-30,2,-19,-2,-8,2,-11,16,-19,23,-28,16)
+ }
+ oval(23,9,5,5,steel)
+}

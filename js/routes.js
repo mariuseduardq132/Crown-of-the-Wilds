@@ -86,12 +86,23 @@ function thinRoads(){
  for(let k=0;k<group.length;k++)if(group[k]===old)group[k]=group[i]
  }
  for(const {i,j} of edges)if(group[i]!==group[j]&&room(i)&&room(j))add(i,j)
- // One optional flank on larger maps, away from existing junctions.
- if(nodes.length>=8)for(const {i,j,cost} of edges){
- if(cost>265)break
- if(degree[i]===1&&degree[j]===1&&!chosen.some(([x,y])=>x===i&&y===j)){
- add(i,j);break
+ // Close only loops that eliminate a real detour. Keep the two-gate limit.
+ for(let round=0;round<(nodes.length>=10?2:1);round++){
+ const travel=nodes.map((_,i)=>nodes.map((_,j)=>i===j?0:Infinity))
+ for(const [i,j] of chosen)travel[i][j]=travel[j][i]=dist(nodes[i],nodes[j])
+ for(let k=0;k<nodes.length;k++)for(let i=0;i<nodes.length;i++)for(let j=0;j<nodes.length;j++)
+ travel[i][j]=Math.min(travel[i][j],travel[i][k]+travel[k][j])
+ let best=null,benefit=0
+ for(const {i,j,cost} of edges){
+ if(cost>335||!room(i)||!room(j))continue
+ const direct=dist(nodes[i],nodes[j])
+ const saving=travel[i][j]-direct*(round?2:1.55)
+ if(saving<=0)continue
+ const weight=saving*(nodes[i].castle||nodes[j].castle?1.4:1)/cost
+ if(weight>benefit){best=[i,j];benefit=weight}
  }
+ if(!best)break
+ add(...best)
  }
  links=chosen
 }

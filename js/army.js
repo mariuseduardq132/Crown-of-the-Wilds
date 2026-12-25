@@ -90,12 +90,14 @@ function house(a,id){
 function enter(u,a){
  u.pace=0;u.rest=0;u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
 }
-function deploy(list,a){
+function deploy(list,a,exit){
  if(!list.length)return
  if(list.every(u=>!u.assigned))organise(list)
  for(const u of list)u.assigned=true
  const existing=new Set(list),others=team.filter(u=>!existing.has(u)&&!sheltered(u))
  const spots=[],id=++company
+ // Generate the large reserve grid only when the gate is obstructed.
+ function reserve(){
  let cols=Math.ceil(Math.sqrt(list.length*1.35)),spacing=STEP
  let left=clamp(a.x-(cols-1)*spacing/2,8,632-(cols-1)*spacing)
  for(let row=0;row<85&&spots.length<list.length;row++){
@@ -109,10 +111,20 @@ function deploy(list,a){
  }
  const shore=Math.sign(a.y-waterY(a.x))
  spots.sort((p,q)=>Number((p.y-waterY(p.x))*shore<6)-Number((q.y-waterY(q.x))*shore<6))
- let index=0
+ }
+ if(exit?.length){
+ const track=makeTrack(a,exit)
+ const gate=[]
+ for(let s=32;s>=1;s-=7.5)for(const offset of [0,-7.2,7.2])gate.push(trackPoint(track,s,offset))
+ spots.unshift(...gate)
+ }
+ let index=0,expanded=false
  for(let u of list){
  let p
- do{p=spots[index++]}while(p&&(blocked[indexAt(p)]||nodes.some(n=>dist(n,p)<(n.castle?28:21))||others.some(v=>dist(v,p)<STEP-.1)))
+ do{
+ if(!expanded&&index===spots.length){spots.length=index=0;reserve();expanded=true}
+ p=spots[index++]
+ }while(p&&(blocked[indexAt(p)]||nodes.some(n=>!(exit&&n===a)&&dist(n,p)<(n.castle?28:21))||others.some(v=>dist(v,p)<(exit?6.6:STEP-.1))))
  if(!p){
  outer:for(let y=10;y<328;y+=8)for(let x=6;x<635;x+=8){
  const q={x,y};if(!blocked[indexAt(q)]&&others.every(v=>dist(q,v)>7.55)){p=q;break outer}
@@ -135,23 +147,31 @@ function marchUnits(list,dest){
  // Separate garrisons use the roads from their own gates, never a shared midpoint.
  const columns=new Map()
  for(const u of list){
- const start=nodes[u.inside]||null
+ const start=nodes[u.inside]||u.company||null
  if(!columns.has(start))columns.set(start,[])
  columns.get(start).push(u)
  }
  if(columns.size>1){for(const column of columns.values())marchUnits(column,dest);return}
+ const exit=source?astar(source,dest):null
  for(let a of nodes){
  const group=list.filter(u=>sheltered(u)&&nodes[u.inside]===a)
- if(group.length)deploy(group,a)
+ if(group.length)deploy(group,a,exit)
  }
  for(const u of list){u.post=null;u.orderedAt=time}
- if(list.length==1){order(list[0],dest);if(source)list[0].path=astar(source,dest);return}
+ if(list.length==1){order(list[0],dest);return}
  const id=++company
  let center={x:0,y:0}
  for(let u of list){center.x+=u.x/list.length;center.y+=u.y/list.length}
  const start=source||walkablePoint(center)
- const path=astar(start,dest)
+ const path=exit||astar(start,dest)
  let f={id,x:start.x,y:start.y,path:path.map(p=>({x:p.x,y:p.y})),target:nodes.indexOf(dest),goal:{x:dest.x,y:dest.y},angle:Math.atan2(dest.y-start.y,dest.x-start.x),progress:0}
+ f.track=makeTrack(start,f.path)
+ f.road=f.target>=0||onRoadAt(dest.x,dest.y)
+ if(source&&f.track.at(-1).s>55){
+ const lead=trackPoint(f.track,17,0)
+ f.x=lead.x;f.y=lead.y;f.progress=17
+ f.path=f.track.filter(p=>p.s>17)
+ }
  formations.set(id,f)
  let ring=0;for(let u of list){u.ring=ring++;u.assaultSince=0;u.slot=null;u.detour=u.routeAfter=0;u.company=id;u.dest=dest;u.reinforce=dest.o==u.o;u.path=[];u.home=null;u.retreat=false}
  run=true
@@ -172,9 +192,11 @@ function updateRanks(dt){
  const stance=unitsHere[0].stance||0
  let n=unitsHere.length,cols=Math.ceil(Math.sqrt(n*[1.35,2.1,1.3,3][stance]))
  const river=Math.abs(f.y-waterY(f.x)),choke=river<42||forest[indexAt(f)]
- if(choke)cols=Math.min(cols,2)
- else if(!stance&&f.target>=0&&f.path.length)cols=Math.min(cols,Math.max(4,Math.ceil(n/10)))
- let dz=Math.min(...unitsHere.map(u=>u.speed*(u.stance===1?.8:1)*(u.haste>time?1.5:1)))*dt*marchRate*.88*(typeof seasonSpeed==="function"?seasonSpeed():1)
+ if(f.path.length&&f.road)cols=Math.min(cols,stance===2?2:3)
+ else if(choke)cols=Math.min(cols,2)
+ let speed=Infinity
+ for(const u of unitsHere)speed=Math.min(speed,u.speed*(u.stance===1?.8:1)*(u.haste>time?1.5:1))
+ let dz=speed*dt*marchRate*.88*(typeof seasonSpeed==="function"?seasonSpeed():1)
  // Ease the front when the rear falls behind, without waiting forever
  // for a unit in combat. Measure along the route, not across the ranks.
  if(f.path.length){
@@ -187,6 +209,7 @@ function updateRanks(dt){
  const gap=lag-STEP*(Math.ceil(n/cols)*.5+1.6)
  dz*=clamp(1-gap/28,.33,1)
  }
+ if(!f.track)f.track=makeTrack(f,f.path)
  const point=f.path[0]
  if(point){
  let next=f.path[Math.min(4,f.path.length-1)]
@@ -195,6 +218,7 @@ function updateRanks(dt){
  }
  while(f.path.length&&dz>0){
  const p=f.path[0],d=dist(f,p)
+ f.progress+=Math.min(d,dz)
  if(d>dz){f.x+=(p.x-f.x)*dz/d;f.y+=(p.y-f.y)*dz/d;break}
  f.x=p.x;f.y=p.y;dz-=d;f.path.shift()
  }
@@ -210,6 +234,21 @@ function updateRanks(dt){
  if(!choke&&stance===2)front-=Math.abs(side)*.8
  if(choke)front=clamp(front,-(Math.sqrt(n)*STEP),Math.sqrt(n)*STEP)
  let x=f.x+cx*front-cy*side,y=f.y+cy*front+cx*side
+ if(f.path.length&&f.road){
+ const lane=u.lateral*7.1
+ const s=f.progress+front
+ let slot=trackPoint(f.track,s,lane)
+ // A delayed soldier follows the intervening bend instead of cutting across it.
+ if(dist(u,slot)>14){
+ for(let back=8;back<=80&&back<s;back+=8){
+ const q=trackPoint(f.track,s-back,lane)
+ if(dist(u,q)>=dist(u,slot))break
+ slot=q
+ if(dist(u,slot)<12)break
+ }
+ }
+ x=slot.x;y=slot.y
+ }
  if(!f.path.length&&f.target>=0){
  const a=nodes[f.target]
  if(a.o==u.o){x=a.x;y=a.y}
@@ -220,7 +259,7 @@ function updateRanks(dt){
  if(blocked[indexAt(p)])p={x:f.x,y:f.y}
  if(rally&&dist(u,p)>1)finished=false
  const error=dist(u,p)
- u.catchup=f.path.length?clamp((error-9)/24,0,1):0
+ u.catchup=f.path.length?clamp((error-5)/10,0,1):0
  if(error>6&&(!f.path.length||river<42||Math.abs(u.y-waterY(u.x))<28||error>16)){u.path=[straight(u,p)?p:passage(u,p)];continue}
  if(f.path.length&&u.detour>time&&u.path.length)continue
  u.path=dist(u,p)>1?[p]:[]
@@ -257,12 +296,14 @@ function separate(dt){
  if(u.hp<=0)continue
  let b=bins[cellOf(u.x,u.y)];b.splice(b.indexOf(u),1)
  let dx=u.wantX-u.x,dy=u.wantY-u.y
- if(freeSpot(u.wantX,u.wantY)){u.x=u.wantX;u.y=u.wantY}
+ const march=formations.get(u.company)
+ const stay=march?.road&&march.path.length&&onRoadAt(u.x,u.y)&&dist(u,march.goal)>56&&dist(u,march)<36
+ if((!stay||onRoadAt(u.wantX,u.wantY))&&freeSpot(u.wantX,u.wantY)){u.x=u.wantX;u.y=u.wantY}
  else{
  const sign=u.id%2?1:-1
  for(let a of [.48,-.48,.96,-.96,1.42,-1.42]){
  const c=Math.cos(a),s=Math.sin(a)*sign,x=u.x+dx*c-dy*s,y=u.y+dx*s+dy*c
- if(freeSpot(x,y)){u.x=x;u.y=y;break}
+ if((!stay||onRoadAt(x,y))&&freeSpot(x,y)){u.x=x;u.y=y;break}
  }
  if(!freeSpot(u.x,u.y)){
  outer:for(let r=1;r<640;r+=2)for(let j=0;j<20;j++){
@@ -275,6 +316,7 @@ function separate(dt){
  // Drive the gait with accepted movement, so collision stops do not slide.
  const travel=Math.hypot(u.x-u.safeX,u.y-u.safeY)
  u.moving=travel>.015
+ if(u.moving&&!(time-u.lastAttack<.22||u.aimTime===time&&u.cd<=.2))faceAlong(u,u.x-u.safeX,u.y-u.safeY,dt)
  const stride=u.speed>=40?11:9
  u.gait=((u.gait??u.phase)+travel*2*Math.PI/stride)%(2*Math.PI)
  u.pace=(u.pace||0)+(Math.min(1,travel/(dt*13))-(u.pace||0))*Math.min(1,dt*12)
@@ -296,7 +338,6 @@ function soldierStep(u,dt){
  }
  return
  }
- if(Math.abs(x-u.x)>.04)u.face=Math.sign(x-u.x)
  u.x=x;u.y=y;if(t==1)u.path.shift()
 }
 function squadUI(){
@@ -414,5 +455,22 @@ function recoverGarrisons(dt){
  if(picked.has(u.id)){picked.add(v.id);grouping=true}
  pulse(a,'+1 '+(u.title||roster[u.i]),colors[u.o])
  dirty=true
+ }
+}
+
+// Resolve direction after collision handling. Keep the current axis near diagonals.
+function faceAlong(u,x,y,dt){
+ const d=Math.hypot(x,y)
+ if(d<.001)return
+ const k=dt?1-Math.exp(-dt*15):1
+ u.dirX=(u.dirX||0)*(1-k)+k*x/d
+ u.dirY=(u.dirY||0)*(1-k)+k*y/d
+ if(Math.max(Math.abs(u.dirX),Math.abs(u.dirY))<.24)return
+ const vertical=u.heading==='north'||u.heading==='south'
+ if(Math.abs(u.dirY)>Math.abs(u.dirX)*(dt?(vertical?.82:1.22):1)){
+ u.heading=u.dirY<0?'north':'south'
+ }else{
+ u.face=Math.sign(u.dirX)
+ u.heading=u.face<0?'west':'east'
  }
 }

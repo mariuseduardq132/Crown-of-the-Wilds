@@ -1,11 +1,20 @@
 let roadCost
+const pavement=new Uint8Array(640*332)
+const onRoadAt=(x,y)=>pavement[Math.floor(y)*640+Math.floor(x)]
 const grid=new Map(),cell=32,clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 let blocked,forest,lights,lastSight,visited
 function makeGrid(){
  routesByTile.clear()
  // Cost per 8px cell, shared by every squad. Branches join wherever roads meet.
+ pavement.fill(0)
  roadCost=new Float32Array(3360).fill(1)
  for(const lane of lanes)for(const p of lane){
+  // A one-byte footprint keeps collision avoidance inside the painted edges.
+  const r=ROAD/2-1.6
+  for(let y=Math.max(0,Math.ceil(p.y-r));y<332&&y<=p.y+r;y++){
+   const dx=Math.sqrt(Math.max(0,r*r-(y-p.y)**2))
+   pavement.fill(1,y*640+Math.max(0,Math.ceil(p.x-dx)),y*640+Math.min(640,Math.floor(p.x+dx)+1))
+  }
   const k=indexAt(p)
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
    const j=k+dx+80*dy
@@ -23,12 +32,55 @@ function makeGrid(){
 }
 function indexAt(p){return clamp(Math.floor(p.x/8),0,79)+80*clamp(Math.floor(p.y/8),0,41)}
 function center(i){return {x:i%80*8+4,y:Math.floor(i/80)*8+4}}
-function astar(a,b){
+// A changed order enters the graph at a nearby road, not at a distant gate.
+function roadRoute(a,b){
  const from=nodes.indexOf(a),to=nodes.indexOf(b)
- if(from>=0&&to>=0&&from!==to){
- const route=paths[from][to].p
- if(route.length>1&&route.every(p=>!blocked[indexAt(p)]))return route.slice(1).map(({x,y})=>({x,y}))
+ if(from>=0&&to>=0)return paths[from][to].p.slice(1)
+ if(b.hp!=null)return null
+ const snaps=p=>{
+ const hits=[]
+ let best=Infinity
+ for(const l of lanes){
+ let at=0,d=Infinity
+ for(let k=0;k<l.length;k++){
+ const gap=(l[k].x-p.x)**2+(l[k].y-p.y)**2
+ if(gap<d){at=k;d=gap}
  }
+ if(!straight(p,l[at]))continue
+ const gap=Math.sqrt(d)
+ best=Math.min(best,gap)
+ hits.push({l,at,gap})
+ }
+ return hits.filter(h=>h.gap<=best+5)
+ }
+ const ends=to<0?snaps(b).filter(h=>h.gap<=ROAD/2):[null]
+ if(!ends.length)return null
+ const starts=from<0?snaps(a):[null]
+ const sections=(l,i,j)=>i<j?l.slice(i,j+1):l.slice(j,i+1).reverse()
+ const legs=(h,id)=>h?[0,h.l.length-1].map(k=>({id:nodes.indexOf(h.l[k]),p:sections(h.l,h.at,k)})):[{id,p:[]}]
+ let result=null,low=Infinity
+ function consider(line){
+ let prev=a,total=0
+ const route=[]
+ for(const p of [...line,b]){
+ const d=dist(prev,p)
+ if(d<.01)continue
+ total+=d
+ if(total>=low)return
+ route.push(p);prev=p
+ }
+ low=total;result=route
+ }
+ for(const s of starts)for(const e of ends){
+ if(s&&e&&s.l===e.l)consider(sections(s.l,s.at,e.at))
+ for(const x of legs(s,from))for(const y of legs(e,to))
+ consider([...x.p,...paths[x.id][y.id].p,...y.p.slice().reverse()])
+ }
+ return result
+}
+function astar(a,b){
+ const lane=roadRoute(a,b)
+ if(lane?.length&&lane.every(p=>!blocked[indexAt(p)]))return lane.map(({x,y})=>({x,y}))
  if(blocked[indexAt(b)])b=walkablePoint(b)
  const start=indexAt(a),goal=indexAt(b),front=[start],score=new Float32Array(3360).fill(Infinity),prev=new Int16Array(3360).fill(-1)
  score[start]=0
@@ -143,4 +195,28 @@ function straight(u,p){
  if(blocked[i])return false
  }
  return i==end
+}
+
+// Arc length lets every rank round the same bend at its own position.
+function makeTrack(start,line){
+ const track=[{x:start.x,y:start.y,s:0}]
+ for(const p of line){
+ const a=track.at(-1),d=dist(a,p)
+ if(d>.001)track.push({x:p.x,y:p.y,s:a.s+d})
+ }
+ return track
+}
+function trackPoint(track,s,side){
+ let lo=0,hi=track.length-1
+ if(!hi)return track[0]
+ while(hi-lo>1){
+ const mid=(lo+hi)>>1
+ if(track[mid].s<s)lo=mid
+ else hi=mid
+ }
+ const a=track[lo],b=track[hi],d=b.s-a.s
+ const t=clamp((s-a.s)/d,0,1)
+ const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t
+ const p={x:x-(b.y-a.y)*side/d,y:y+(b.x-a.x)*side/d}
+ return blocked[indexAt(p)]?{x,y}:p
 }

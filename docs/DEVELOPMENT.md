@@ -352,3 +352,11 @@ Settlement orders from garrisons use the reduced road graph. Field orders still 
 Run node build/mobile.cjs after changing client files. Commit the generated sw.js for Pages on main. The mobile-dist directory is a standalone alternative for the Mobile game workflow. Install from Safari Share → Add to Home Screen or Chrome Install app. Open the installed app online until Offline ready. Saves are local to the device and browser profile. Close all game windows and reopen to activate a downloaded update.
 
 Verification: ALL=1 node tests/roads.cjs checks the graph and a 16-soldier crossing on each of 192 layouts. Python Playwright tests/campaign24.py opens every mission and simulates sequential victories. tests/mobile_offline.py checks a local offline reload, touch gestures and construction. Physical iOS and Android devices and full-length balance playthroughs are unverified.
+
+## 0.27.0 — Marching columns
+
+- Road generation adds at most one useful shortcut on smaller maps and two from ten settlements up. Castles have at most two approaches. Orders join the road graph near the unit. File offsets follow arc length through bends. Field orders, collision avoidance and combat can leave the road.
+- Movement uses accepted displacement with smoothing and axis hysteresis. Attack direction takes priority. Front and rear views are class-based canvas drawings shared across some skins. Side views retain the illustrated atlas.
+- Gate placement defers reserve searches. Offscreen troops remain simulated but skip depth sorting. The mobile cache has been regenerated.
+- Run ALL=1 node tests/roads.cjs for 192 layouts and one sixteen-soldier crossing per map. Observed 3072 arrivals and 232 of 49420 mid-route samples outside the lane. This is a sampled test, not exhaustive route coverage.
+- Run python3 tests/directions.py for Chromium movement, facing, target changes and an atlas proof. Run tests/breach.py and tests/training.py for combat and the tutorial.

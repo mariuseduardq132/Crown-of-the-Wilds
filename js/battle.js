@@ -28,18 +28,18 @@ function order(u,b){
  u.detour=u.routeAfter=0;u.assaultSince=0;u.company=0;u.retreat=false
  u.path=b.hp==null?astar(u,b):[b]
  if(!u.path.length)u.path=[b]
- u.reinforce=b.o==u.o;u.dest=b;u.home=null;u.face=b.x>u.x?1:-1;run=true
+ u.reinforce=b.o==u.o;u.dest=b;u.home=null;run=true
 }
 function readyStrike(u,t){
  u.aimTime=time
  const d=dist(u,t)||1
  u.aimX=(t.x-u.x)/d;u.aimY=(t.y-u.y)/d
- if(u.cd<=.2&&Math.abs(u.aimX)>.1)u.face=Math.sign(u.aimX)
+ if(u.cd<=.2)faceAlong(u,u.aimX,u.aimY)
  if(u.cd<=0)strike(u,t)
 }
 function strike(u,t){
  if(u.o===t.o)return
- u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));u.face=t.x>u.x?1:-1
+ u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));faceAlong(u,t.x-u.x,t.y-u.y)
  let damage=damageOf(u,t)
  nationalStrike(u,t,damage)
  if(!t.ruin)experience(u,t.hp==null?1:damage>=t.hp?5:2)
