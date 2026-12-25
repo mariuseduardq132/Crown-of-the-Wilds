@@ -21,6 +21,7 @@ with sync_playwright() as pw:
     for(let i=0;i<24;i++){
       showWorld(i>=12?1:0)
       const pins=atlas.querySelectorAll('.pin')
+      if(atlas.querySelectorAll('svg g').length!==11)throw Error('branch')
       if(pins.length!==12||pins[11].style.left!=='50%'||pins[11].style.top!=='50%')throw Error('map')
       pins[i%12].click()
       if(level!==i||game.hidden||!nodes.length||!nodes.some(a=>a.o===1)||!nodes.some(a=>a.o===2))throw Error('bad level '+i)

@@ -2,7 +2,7 @@ const baseSites=j=>[4,6,8,9,9,11,7,8,9,9,10,11,12,13,8,8,9,9,10,10,11,12,12,13][
 const keyOf=s=>'wilds.v5.'+s
 function capture(){
  const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y}
- return {version:7,roads:4,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
+ return {version:7,roads:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
  team:team.map(({path,dest,home,...u})=>({...u,path:path.map(ref),dest:ref(dest),home:ref(home)})),
  records:factions.map((_,i)=>['quest','skills','notes'].map(k=>localStorage.getItem('wilds.'+k+i)))}
 }
@@ -55,7 +55,7 @@ function restore(raw){
  for(const u of team)u.assigned=true
  field=team.filter(v=>!sheltered(v))
  for(let u of team){u.dest=resolve(u.dest);u.home=resolve(u.home);u.path=u.path.map(resolve).filter(Boolean)}
- if(d.roads!==4){
+ if(d.roads!==5){
  for(const u of field){
  if(blocked[indexAt(u)])Object.assign(u,walkablePoint(u))
  if(!formations.has(u.company)&&u.dest)u.path=astar(u,u.dest)

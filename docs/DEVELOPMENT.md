@@ -360,3 +360,7 @@ Verification: ALL=1 node tests/roads.cjs checks the graph and a 16-soldier cross
 - Gate placement defers reserve searches. Offscreen troops remain simulated but skip depth sorting. The mobile cache has been regenerated.
 - Run ALL=1 node tests/roads.cjs for 192 layouts and one sixteen-soldier crossing per map. Observed 3072 arrivals and 232 of 49420 mid-route samples outside the lane. This is a sampled test, not exhaustive route coverage.
 - Run python3 tests/directions.py for Chromium movement, facing, target changes and an atlas proof. Run tests/breach.py and tests/training.py for combat and the tutorial.
+
+## 0.27.1 — Campaign fronts
+
+Each chapter uses eleven consecutive trail segments for twelve flags, ending at the centre. Story battles partition sites by their position relative to the two starting keeps before generating roads. Each side has connected internal roads and one or two routes across the front. Saved owners remain unchanged on import. The roads test checks connected territories and the campaign test checks flag sequence and trail count.

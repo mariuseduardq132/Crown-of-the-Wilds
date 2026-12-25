@@ -35,7 +35,7 @@ function prepareSiege(){
  stock=[155,46]
  nodes[0].n=38;nodes[1].cap=70;nodes[1].n=32+level
  nodes[4].n=12
- if(level>=10){nodes[3].o=2;nodes[3].n=16}
+ if(level>=10){if(session!=='Story')nodes[3].o=2;nodes[3].n=16}
  }
  goalText()
 }
@@ -111,8 +111,8 @@ function selectRealm(){
  })
 }
 const campaignStops=[
- [[17,22],[34,33],[50,19],[68,31],[84,20],[90,49],[81,75],[64,66],[48,81],[31,66],[15,76],[50,50]],
- [[14,22],[26,42],[13,69],[32,81],[42,62],[60,78],[83,73],[89,46],[80,21],[59,29],[40,16],[50,50]]
+ [[16,21],[33,30],[50,17],[68,28],[84,19],[90,48],[81,76],[63,68],[46,82],[26,77],[14,51],[50,50]],
+ [[15,21],[23,45],[12,70],[31,81],[48,68],[66,81],[85,70],[90,41],[79,19],[61,29],[41,17],[50,50]]
 ]
 function missionLabel(j){
  const k=(j-1)%12
@@ -150,12 +150,11 @@ function showWorld(ch=progress[faction]>=12?1:0){
  return [faction%2?100-x:x,faction%4>1?100-y:y]
  }
  const ribbons=[]
- function trail(a,b,lit,branch=false){
+ function trail(a,b,lit){
  const [x,y]=a,[xx,yy]=b,dx=xx-x,dy=yy-y
  const d='M'+x+' '+y+' c'+[dx*.35-dy*.18,dy*.35+dx*.22,dx*.68+dy*.11,dy*.68-dx*.18,dx,dy].join(' ')
- ribbons.push('<g opacity="'+(branch?.57:1)+'" fill="none" stroke-linecap="round"><path d="'+d+'" stroke="#422712" stroke-width="1.25"/><path d="'+d+'" stroke="#ba854d" stroke-width=".92"/><path d="'+d+'" stroke="'+(lit?'#fff5b1':'#efd4a1')+'" stroke-width=".53" stroke-dasharray=".22 1.08"/></g>')
+ ribbons.push('<g fill="none" stroke-linecap="round"><path d="'+d+'" stroke="#422712" stroke-width="1.25"/><path d="'+d+'" stroke="#ba854d" stroke-width=".92"/><path d="'+d+'" stroke="'+(lit?'#fff5b1':'#efd4a1')+'" stroke-width=".53" stroke-dasharray=".22 1.08"/></g>')
  }
- for(const k of [1,3,7])trail(locate(nums[k]),locate(nums[11]),done>=nums[10],true)
  for(let i=1;i<nums.length;i++)trail(locate(nums[i-1]),locate(nums[i]),nums[i]<=done+1)
  atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
  for(const j of nums){

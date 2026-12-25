@@ -69,7 +69,23 @@ function siteAt(p){
 
 // Prefer short, authored roads. Joining different components first preserves
 // access to every site, including the optional mage tower.
+function campaignBases(){
+ const corners=[1,4,2,5]
+ return level<2||level>=6?[0,1]:[corners[faction%4],corners[enemy%4]]
+}
+// A single front perpendicular to the line between strongholds. Limit the
+// opening territory without swapping isolated sites across that front.
+function divideFront(){
+ const [home,foe]=campaignBases(),a=nodes[home],b=nodes[foe]
+ const bias=p=>dist(p,a)**2-dist(p,b)**2
+ const order=nodes.filter(p=>p!==a&&p!==b).sort((p,q)=>bias(p)-bias(q))
+ const count=clamp(order.filter(p=>bias(p)<0).length+1,Math.ceil(nodes.length*.33),Math.floor(nodes.length/2))
+ a.o=1;b.o=2
+ order.forEach((p,i)=>p.o=i<count-1?1:2)
+}
 function thinRoads(){
+ const story=session==='Story'
+ if(story)divideFront()
  const group=nodes.map((_,i)=>i),degree=nodes.map(()=>0),edges=[],chosen=[]
  for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
  const a=nodes[i],b=nodes[j],length=dist(a,b)
@@ -78,7 +94,9 @@ function thinRoads(){
  const bypass=nodes.some(p=>p!==a&&p!==b&&dist(a,p)+dist(p,b)<length+13)
  edges.push({i,j,cost:length+(bank?34:0)+(existing?0:52)+(bypass?300:0)})
  }
- edges.sort((a,b)=>a.cost-b.cost)
+ const border=e=>Number(story&&nodes[e.i].o!==nodes[e.j].o)
+ // Connect each realm internally before selecting a pass between them.
+ edges.sort((a,b)=>border(a)-border(b)||a.cost-b.cost)
  const room=i=>degree[i]<(nodes[i].castle||i===0?2:3)
  function add(i,j){
  chosen.push([i,j]);degree[i]++;degree[j]++
@@ -94,6 +112,7 @@ function thinRoads(){
  travel[i][j]=Math.min(travel[i][j],travel[i][k]+travel[k][j])
  let best=null,benefit=0
  for(const {i,j,cost} of edges){
+ if(story&&nodes[i].o!==nodes[j].o&&chosen.filter(([x,y])=>nodes[x].o!==nodes[y].o).length>=2)continue
  if(cost>335||!room(i)||!room(j))continue
  const direct=dist(nodes[i],nodes[j])
  const saving=travel[i][j]-direct*(round?2:1.55)

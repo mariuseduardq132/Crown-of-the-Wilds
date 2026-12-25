@@ -9,6 +9,12 @@ for(faction=0;faction<8;faction++){
 `+part('campaign',' const circle=[0,1,3,2]',' const done=progress')+`
 for(level=0;level<24;level++){
 enemy=route[level+1];plan()
+if(links.filter(([i,j])=>nodes[i].o!==nodes[j].o).length>2)throw Error('Excessive frontier')
+for(const base of campaignBases()){
+ const reached=new Set([base])
+ for(const i of reached)for(const edge of links)if(edge.includes(i))for(const j of edge)if(nodes[i].o===nodes[j].o)reached.add(j)
+ if(reached.size!==nodes.filter(a=>a.o===nodes[base].o).length)throw Error('Enclave '+[faction,level])
+}
 if(links.length>nodes.length+1||paths.some(row=>row.some(r=>!isFinite(r.d))))throw Error('Disconnected or dense roads')
 if(nodes.some((a,i)=>links.filter(l=>l.includes(i)).length>(a.castle?2:3)))throw Error('Too many approaches')
 makeGrid();layoutPlots();for(const a of nodes)if(lots.filter(p=>p.a===a).length!==parcelCount(a))throw Error('Missing plot');for(const p of lots)if(blocked[indexAt(p)]||lots.some(q=>q!==p&&dist(q,p)<20))throw Error('Invalid lot '+[faction,level,p.x,p.y])
