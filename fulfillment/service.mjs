@@ -1,4 +1,4 @@
-import {createHmac,timingSafeEqual,randomBytes,sign,createPublicKey} from 'node:crypto'
+import {createHmac,timingSafeEqual,randomBytes,sign,generateKeyPairSync} from 'node:crypto'
 import {Buffer} from 'node:buffer'
 const reply=status=>new Response(null,{status})
 export async function processPayment(req,env,send){
@@ -16,31 +16,23 @@ export async function processPayment(req,env,send){
  const s=event.data.object
  if(s.payment_link!==env.LINK_ID||s.payment_status!=='paid')return reply(204)
  if(s.mode!=='payment'||s.currency!==env.CURRENCY||s.amount_total!==Number(env.AMOUNT)||
-    !/^cs_live_[a-zA-Z0-9]+$/.test(s.id)||!/^\S+@\S+$/.test(s.customer_details?.email||''))return reply(422)
- await send(s.id,s.customer_details.email)
+    !sessionId.test(s.id))return reply(422)
+ await send(s.id)
  return reply(204)
 }
-export async function deliver(storage,env,id,email,post=fetch){
- let order=await storage.get('order')
- if(order?.sent)return
- if(!env.RESEND_KEY||!env.FROM)throw Error('Missing mail configuration')
- if(!order){
-  const pem=env.SIGNING_KEY.replaceAll('\\n','\n')
-  const pub=createPublicKey(pem).export({format:'jwk'})
-  if(pub.x!=='s59mHPYePdCGBeXcn2rG6fnGldCDd71kyeCzU6LrMrQ'||pub.y!=='JHCOXZ-f3Nu9WFBO4SMaychmzR0lAxGqNv1NQBoaA6g')throw Error('Wrong game key')
-  const body='C2.'+randomBytes(16).toString('hex')
-  const code=body+'.'+sign('sha256',Buffer.from(body),{key:pem,dsaEncoding:'ieee-p1363'}).toString('base64')
-  order={code,created:Date.now()}
-  await storage.put('order',order)
+export const sessionId=/^cs_live_[A-Za-z0-9]{32,160}$/
+export async function signer(storage,issue){
+ let keys=await storage.get('keys')
+ if(!keys){
+  const pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'})
+  keys={pub:pair.publicKey.export({format:'jwk'}),pem:pair.privateKey.export({type:'pkcs8',format:'pem'})}
+  await storage.put('keys',keys)
  }
- // Stop ambiguous retries before the provider's 24-hour deduplication window expires.
- if(Date.now()-order.created>=23*3600000)throw Error('Manual delivery review required')
- const response=await post('https://api.resend.com/emails',{
-  method:'POST',signal:AbortSignal.timeout(10000),
-  headers:{Authorization:'Bearer '+env.RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'shores/'+id},
-  body:JSON.stringify({from:env.FROM,to:[email],subject:'Crown of the Wilds — The Far Shores license',
-   text:'Thank you for your purchase!\n\nOpen Campaigns → The Far Shores, paste this license and choose Activate DLC.\n\n'+order.code+'\n\nKeep this email to reactivate your game on another device.'})
- })
- if(!response.ok||!(await response.json()).id)throw Error('Mail provider did not confirm')
- await storage.put('order',{...order,sent:true})
+ if(!issue)return keys.pub
+ const body='C2.'+randomBytes(16).toString('hex')
+ return body+'.'+sign('sha256',Buffer.from(body),{key:keys.pem,dsaEncoding:'ieee-p1363'}).toString('base64')
+}
+export async function fulfill(storage,create){
+ if((await storage.get('order'))?.code)return
+ await storage.put('order',{code:await create(),created:Date.now()})
 }
