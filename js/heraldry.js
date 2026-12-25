@@ -159,6 +159,7 @@ function sunAndRiver(){
  c.fillStyle=['#7098a00b','#ffbb4012','#b6541a12','#99ceff22'][seasonIndex()];c.fillRect(0,0,640,332)
  const dusk=.5-.5*Math.cos(time*.035)
  c.fillStyle='rgba(38,33,78,'+dusk*.18+')';c.fillRect(0,0,640,332)
+ if(pilot()){if(pilotMotion())currentArt();c.restore();return}
  c.lineWidth=.45;c.strokeStyle='#d2ffff80';c.beginPath()
  for(let i=0;i<64;i++){
  const x=(i*93+(quieterMotion.matches?0:time)*(7+i%4))%640

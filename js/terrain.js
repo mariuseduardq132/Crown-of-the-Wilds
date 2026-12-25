@@ -5,6 +5,8 @@ function loadLand(i){
  if(i>=4&&!terrainTwo.src)terrainTwo.src='assets/textures/terrain/shores.webp'
 }
 const ROAD=22
+let pilotBase,detailTile,foreground=[],stableAt=0,lastCamera=''
+const tracks=[],lastStep=new WeakMap(),propCache=new Map()
 let links,paths,ground,lanes
 const patterns=[
 [[130,134],[85,77],[83,208],[248,145],[388,82],[394,205],[340,138]],
@@ -15,6 +17,7 @@ const patterns=[
 [[53,139],[118,69],[113,211],[238,143],[363,67],[361,212],[423,140],[228,61],[242,215],[147,141],[333,140]]]
 function plan(){
  region=session==='Story'?regionAt(level,faction):{flow:1}
+ pilotBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
  channel=null;woodPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
  const coords=patterns[level%6]
  nodes=coords.map(([x,y],i)=>({x:x+Math.round(9*Math.cos(faction*2+i)),y:y+Math.round(4*Math.sin(faction+i)),o:0,n:0,castle:[1,4,2,5][faction%4]==i||[1,4,2,5][enemy%4]==i||i==3&&level%2==1}))
@@ -63,8 +66,19 @@ function plan(){
  }
 }
 function landscape(){
- const ground=document.createElement('canvas');ground.width=1920;ground.height=996
- const g=ground.getContext('2d',{willReadFrequently:true});g.scale(3,3);paintLands(g);prepareSites(g);soilRelief(g)
+ const ground=document.createElement('canvas');ground.width=pilot()?1672:1920;ground.height=Math.round(ground.width*332/640)
+ const g=ground.getContext('2d',{willReadFrequently:true});g.scale(ground.width/640,ground.height/332);paintLands(g);prepareSites(g);soilRelief(g)
+ if(pilot()){
+  propCache.clear()
+  pilotBase=document.createElement('canvas')
+  pilotBase.width=ground.width;pilotBase.height=ground.height
+  pilotBase.getContext('2d').drawImage(ground,0,0)
+  detailTile=null
+ }
+ roadPaint(g)
+ return ground
+}
+function roadPaint(g){
  seed=413+97*level+faction
  g.lineJoin=g.lineCap='round'
  // Stroke every branch together so the shoulders stay outside the junctions.
@@ -137,8 +151,6 @@ function landscape(){
  }
  for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*65)];g.fillStyle=n%2?'#61462845':'#fff6d474';g.fillRect(q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6)}
  }
- return ground
-
 }
 const goods=new Image()
 goods.onload=()=>{dirty=true;if(!game.hidden)ui()}
@@ -245,16 +257,16 @@ const scenery=new Image()
 scenery.onload=()=>ground=null
 scenery.src='assets/models/scenery/wilds.webp'
 let grove=[],woodPlan=null
-function decorate(g){
- forest.fill(0);aprons.clear()
+function decorate(g,detail=false){
+ if(!detail){forest.fill(0);aprons.clear();foreground=[]}
  const props=roadsideWoods()
  for(const p of props){
  const y=p.y+p.w*.33
- forest[indexAt({x:p.x,y})]=1
+ if(!detail)forest[indexAt({x:p.x,y})]=1
  if(p.cluster)softSpot(g,p.x,y,p.w*.78,p.w*.37,geology[p.biome][3]+'88')
  }
  seed=227+level*41+faction
- scatterStone(g,props)
+ scatterStone(g,props,detail)
  understory(g,props)
  if(region.town)abandonedHomes(g,props)
  // Match the shoulder plants to the adjacent biome, away from gates and river crossings.
@@ -267,18 +279,19 @@ function decorate(g){
  rushes(g,x,y,1.3+rand()*2.2,soil)
  if(j%3===0)rock(g,x+1,y+1,.6+rand()*1.25,soil)
  }
- grove=[];for(const p of props){
+ if(!detail)grove=[];for(const p of props){
  g.save();g.translate(p.x+2,p.y+p.w*.32);g.scale(1,.38)
  const shade=g.createRadialGradient(0,0,0,0,0,p.w*.55)
  shade.addColorStop(0,'#141a0dd9');shade.addColorStop(1,'#151c0a00')
  g.fillStyle=shade;g.fillRect(-p.w,-p.w,p.w*2,p.w*2);g.restore()
+ if(pilot()){if(!detail)foreground.push({...p,foot:p.y+p.w*.36});continue}
  if(!p.cluster&&p.biome!==7&&grove.length<26&&p.w>=30){grove.push(p);continue}
  treeArt(g,p)
  }
  const spans=crossings
  for(const a of nodes)courtyard(g,a)
  if(region.flow)river(g)
- for(const p of spans)bridge(g,p.x,p.y,p.angle)
+ if(!pilot())for(const p of spans)bridge(g,p.x,p.y,p.angle)
  let shade=g.createRadialGradient(320,160,130,320,160,370);shade.addColorStop(0,'#251e3000');shade.addColorStop(1,'#251e3099');g.fillStyle=shade;g.fillRect(0,0,640,332)
 }
 const spells=['Royal Blessing','Frost Prison','Sandstorm','Void Rift']
@@ -351,10 +364,12 @@ function draw(){
  refreshLands()
  // Hysteresis prevents resize churn near the crowd threshold. Zoom and Ultra keep full detail.
  const crowded=field.length>(map.width===1280?135:175)
- const ratio=quality.value!=='Ultra'&&crowded&&view.z<1.6?2:3
+ const ratio=pilot()?screenRatio():quality.value!=='Ultra'&&crowded&&view.z<1.6?2:3
  if(map.width!==640*ratio){map.width=640*ratio;map.height=332*ratio}
  const scale=ratio*view.z
- c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);c.imageSmoothingQuality='low';c.drawImage(ground,0,0,640,332);revealLand()
+ c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);if(pilot())drawPilotGround(scale)
+ else{c.imageSmoothingQuality='low';c.drawImage(ground,0,0,640,332)}
+ revealLand()
  if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
  c.imageSmoothingQuality=quality.value=='Ultra'?'high':quality.value.toLowerCase()
  for(let {x,y,w} of grove){
@@ -445,3 +460,133 @@ function river(g){
 const realmPlots=new Image()
 realmPlots.onload=()=>{ground=null;dirty=true;if(typeof loop==="function")loop.still=false}
 realmPlots.src='assets/models/buildings/realm-plots.webp'
+
+// Visual pilot: Down, chapter I, fifth mission only. All motion uses simulation time.
+const pilot=()=>session==='Story'&&level===4&&faction===0
+const pilotMotion=()=>!quieterMotion.matches&&!document.documentElement.classList.contains('stillMenus')
+function screenRatio(){
+ const limit=touchPlots.matches?2.5:3.5
+ return clamp(Math.ceil(map.clientWidth*devicePixelRatio/160)*.25,1.5,limit)
+}
+function drawPilotGround(scale){
+ const {x,y,z}=view,w=640/z,h=332/z
+ const key=[x,y,scale].join('/')
+ if(key!==lastCamera){lastCamera=key;stableAt=performance.now()+120}
+ // Only repaint once the camera settles. Never allocate a full 3x world.
+ if(scale>2.65&&performance.now()>=stableAt&&detailTile?.key!==key&&pilotBase&&!fadingGround){
+  const tile=detailTile?.tile||document.createElement('canvas')
+  tile.width=map.width;tile.height=map.height
+  const g=tile.getContext('2d'),saved=seed
+  g.setTransform(scale,0,0,scale,-x*scale,-y*scale)
+  g.imageSmoothingQuality='high'
+  g.drawImage(pilotBase,0,0,640,332)
+  try{roadPaint(g);decorate(g,true)}finally{seed=saved}
+  detailTile={key,tile}
+ }
+ c.imageSmoothingQuality='medium'
+ if(detailTile?.key===key){
+  c.save();c.resetTransform();c.drawImage(detailTile.tile,0,0);c.restore()
+ }else c.drawImage(ground,0,0,640,332)
+ for(const p of crossings)if(p.x>x-34&&p.x<x+w+34&&p.y>y-25&&p.y<y+h+25)drawSpan(p)
+ if(!pilotMotion()||quality.value==='Low'){tracks.length=0;return}
+ for(let i=tracks.length-1;i>=0;i--){
+  const m=tracks[i],age=time-m.at
+  if(age>1.55){tracks.splice(i,1);continue}
+  c.save();c.translate(m.x,m.y);c.rotate(m.angle)
+  c.globalAlpha=.48*(1-age/1.55)
+  c.fillStyle=m.snow?'#69859b':'#59371f'
+  c.fillRect(-.85,-.38,1.7,.76)
+  if(age<.58){
+   c.fillStyle=m.snow?'#f8ffff':m.road?'#ffe1aa':'#cec895'
+   c.globalAlpha=.43*(1-age/.58)
+   c.beginPath();c.ellipse(-age*3,-age,1+age*3,.86+age*2,0,0,7);c.fill()
+  }
+  c.restore()
+ }
+}
+function stepMark(u,beat){
+ if(u.engine||quality.value==='Low'||paused||!run)return
+ const sign=Math.sign(Math.cos(beat)),prev=lastStep.get(u)
+ if(prev===sign)return
+ lastStep.set(u,sign)
+ if(!prev||tracks.length>=(touchPlots.matches?32:80)||Math.abs(u.y-waterY(u.x))<10)return
+ const dx=u.dirX??u.face,dy=u.dirY||0
+ tracks.push({x:u.x-dx-dy*sign,y:u.y-dy+dx*sign,angle:Math.atan2(dy,dx),at:time,
+  snow:landAt(u.x,u.y)===1,road:onRoadAt(u.x,u.y)})
+}
+// Two sizes per species, shared by every instance on the map.
+function propFrame(id,size,paint){
+ const key=id+':'+size
+ if(propCache.has(key))return propCache.get(key)
+ const sprite=document.createElement('canvas')
+ sprite.width=sprite.height=size
+ const g=sprite.getContext('2d')
+ g.translate(size/2,size/2);g.imageSmoothingQuality='high'
+ paint(g)
+ propCache.set(key,sprite)
+ return sprite
+}
+function drawSpan(p){
+ if(!stoneBridge.naturalWidth)return
+ const size=view.z<1.6?192:touchPlots.matches?384:512
+ const span=propFrame('span',size,g=>{
+  g.scale(size/80,size/80)
+  bridge(g,0,0,p.angle)
+ })
+ c.drawImage(span,p.x-40,p.y-40,80,80)
+}
+function paintProp(p,list,moving){
+ const {x,w,foot}=p
+ c.save()
+ // Reveal a company through a canopy, keeping its marker fully opaque.
+ if(list.some(u=>u.y<=foot&&u.y>foot-w&&Math.abs(u.x-x)<w*.44))c.globalAlpha=.42
+ c.imageSmoothingQuality='low'
+ const size=view.z<1.6?96:touchPlots.matches?160:240
+ if(p.realm!=null){
+  const stone=propFrame('r'+p.realm,size,g=>basalt(g,0,0,size*.68,p.realm))
+  c.translate(x,p.y)
+  if(Math.sin(x*11+p.y)<0)c.scale(-1,1)
+  c.drawImage(stone,-w*.735,-w*.735,w*1.47,w*1.47)
+ }
+ else{
+  c.translate(x,foot)
+  if(moving&&quality.value!=='Low')c.transform(1,0,.019*Math.sin(x*.085+time*1.6)+.009*Math.cos(time*.7+p.y),1,0,0)
+  const row=flora[p.biome],id=row[Math.floor(x*19+p.y*23+10000)%row.length]
+  const tree=propFrame('t'+id,size,g=>{
+   g.translate(0,size*.48)
+   treeArt(g,{...p,w:size},true)
+  })
+  c.drawImage(tree,-w/2,-w*.98,w,w)
+ }
+ c.restore()
+}
+function currentArt(){
+ const small=touchPlots.matches,n=small?32:65
+ c.lineCap='round'
+ c.strokeStyle='#d5fff9';c.lineWidth=.52
+ for(let i=0;i<n;i++){
+  const x=(640+i*93+region.flow*time*(6+i%4)%640)%640
+  if(crossings.some(v=>Math.abs(v.x-x)<19))continue
+  const offset=i%4?3*Math.sin(i*37):Math.sin(i)*5.3
+  const len=2+i%6
+  c.globalAlpha=.32+.27*Math.sin(i+time*2)
+  c.beginPath();c.moveTo(x,waterY(x)+offset)
+  for(let j=1;j<=3;j++)c.lineTo(x+len*j/3,waterY(x+len*j/3)+offset+.28*Math.sin(j+time*2))
+  c.stroke()
+ }
+ c.fillStyle='#edffff'
+ for(const p of crossings)for(let i=0;i<(small?9:18);i++){
+  const t=(time*.76+i*.618)%1,x=p.x+region.flow*(13+10*t)
+  c.globalAlpha=.75*Math.sin(t*Math.PI)
+  c.beginPath();c.ellipse(x,waterY(x)+(i%2?1:-1)*(2+i%4*.8+Math.sin(i+t*5)),.55+t,.46,0,0,7);c.fill()
+ }
+ // Wind follows existing road samples, never the simulation random stream.
+ for(let i=0;i<lanes.length;i+=small?3:2){
+  const t=(time*.26+i*.37)%1,p=lanes[i][31]
+  if(Math.abs(p.y-waterY(p.x))<20||landAt(p.x,p.y)!==0)continue
+  c.globalAlpha=.8*Math.sin(t*Math.PI);c.fillStyle=i%4?'#aab545':'#d99b37'
+  c.beginPath();c.ellipse(p.x-14+28*t,p.y-8+16*t+2*Math.sin(t*12),1.35,.58,t*7,0,7);c.fill()
+ }
+ c.globalAlpha=.21
+ for(let i=0;i<3;i++)softSpot(c,(time*3+i*293)%900-130,80+i*83,142,58,'#17243cb0')
+}

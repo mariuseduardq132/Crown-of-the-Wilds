@@ -32,12 +32,12 @@ function paintLands(g){
  texture(g,kinds[0])
  if(kinds.length===1)return
  const mask=document.createElement('canvas'),layer=document.createElement('canvas')
- mask.width=320;mask.height=166;layer.width=1920;layer.height=996
+ mask.width=320;mask.height=166;layer.width=g.canvas.width;layer.height=g.canvas.height
  const m=mask.getContext('2d'),buf=m.createImageData(320,166),l=layer.getContext('2d',{willReadFrequently:true})
  for(const r of kinds.slice(1)){
  for(let i=0;i<districts.length;i++)buf.data[i*4+3]=realms[districts[i]]===r?255:0
  m.putImageData(buf,0,0)
- l.save();l.clearRect(0,0,1920,996);l.scale(3,3);texture(l,r)
+ l.save();l.clearRect(0,0,layer.width,layer.height);l.scale(layer.width/640,layer.height/332);texture(l,r)
  l.globalCompositeOperation='destination-in';l.filter='blur(8px)';l.drawImage(mask,-1,-1,642,334);l.restore()
  g.drawImage(layer,0,0,640,332)
  }

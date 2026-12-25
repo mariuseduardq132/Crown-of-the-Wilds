@@ -57,12 +57,19 @@ function drawRanks(){
  const list=team.filter(u=>u.x>=view.x-14&&u.x<=right&&u.y>=view.y-5&&u.y<=bottom&&!sheltered(u)&&u.hp>0&&seen(u)).sort((a,b)=>a.y-b.y)
  // Interleave sprites by ground contact. Keep original indices for selections.
  const sites=nodes.map((a,i)=>({a,i,foot:a.y+(a.ruin?0:a.castle?8:5)})).sort((a,b)=>a.foot-b.foot)
+ const demo=pilot(),animated=demo&&pilotMotion()
+ if(demo){
+  for(const p of foreground)if(p.x+p.w>view.x&&p.x-p.w<right&&p.foot+p.w*.15>view.y&&p.foot-p.w<bottom)sites.push(p)
+  sites.sort((a,b)=>a.foot-b.foot)
+ }
  let cursor=0
  function paintUntil(y){
   if(cursor===sites.length||sites[cursor].foot>=y)return
   c.imageSmoothingQuality=quality.value==='Ultra'?'high':quality.value.toLowerCase()
   while(cursor<sites.length&&sites[cursor].foot<y){
-   const {a,i}=sites[cursor++]
+   const p=sites[cursor++]
+   if(!p.a){paintProp(p,list,animated);continue}
+   const {a,i}=p
    drawSettlement(a,i)
   }
   c.imageSmoothingQuality='low'
@@ -75,25 +82,28 @@ function drawRanks(){
  const z=u.engine?12:u.boss?19:u.veterancy===3?8.1:7.25
  const pace=u.frozen>time?0:u.pace||0
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
- const beat=walking?u.gait:u.phase+time*(2.4+role*.19)
- const rise=walking?pace*(1-Math.cos(beat*2))*(running?.32:.21):Math.sin(beat)*.1
+ const beat=demo&&!animated?0:walking?(u.gait??u.phase):u.phase+time*(2.4+role*.19)
+ const rise=demo&&!animated?0:walking?pace*(1-Math.cos(beat*2))*(running?.32:.21):Math.sin(beat)*.1
  const age=time-(u.lastAttack??-1)
- const wind=time-u.aimTime<.08&&u.cd>0?clamp(1-u.cd/.2,0,1):0
- const thrust=age<.34?Math.sin(Math.PI*(.28+.72*age/.34))**2:0
+ const prep=time-u.aimTime<.08&&u.cd>0?clamp(1-u.cd/.2,0,1):0
+ const wind=demo?(animated?prep*prep*(3-2*prep):0):prep
+ const recovery=u.engine?.48:role===1?.22:.34
+ const thrust=demo?(animated&&age>=0&&age<recovery?Math.cos(age/recovery*Math.PI*.5)**2:0):age<.34?Math.sin(Math.PI*(.28+.72*age/.34))**2:0
  const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
  const impact=clamp(u.hit/.15,0,1)
  const aimX=u.aimX??u.face,aimY=u.aimY||0
- const sway=walking?Math.sin(beat)*pace*.16:0
+ const sway=walking?Math.sin(beat)*pace*(animated?.32:.16):0
  let x=u.x+aimX*(reach-impact*.58)-(u.dirY||0)*sway
  let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
- if(walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
+ if(animated&&walking&&u.moving)stepMark(u,beat)
+ if(!demo&&walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
  const puff=(time*2.2+u.phase)%1
  c.globalAlpha=.42*(1-puff);c.fillStyle=geology[landAt(u.x,u.y)][2]
  c.beginPath();c.ellipse(u.x-(u.dirX??u.face)*(2+4*puff),u.y-(u.dirY||0)*(2+4*puff)-puff*2,1.3+puff,1+puff,0,0,7);c.fill()
  c.globalAlpha=1
  }
- c.fillStyle='#120e10a0';c.beginPath();c.ellipse(u.x+shade,u.y,z*.5,z*.17,0,0,7);c.fill()
+ c.fillStyle='#120e10a0';c.beginPath();c.ellipse(u.x+shade,u.y,z*(animated?.53-rise*.07:.5),z*.17,0,0,7);c.fill()
  c.fillStyle='#0a1119';c.fillRect(u.x-z*.41,u.y-.25,z*.82,1.45)
  c.fillStyle=on?'#fff5a8':k;c.fillRect(u.x-z*.34,u.y,z*.68,on?1.2:.68)
  if(u.protect>time||u.frozen>time){
@@ -105,7 +115,7 @@ function drawRanks(){
  if(list.length>140&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
  const step=walking?.34*Math.sin(beat):0
  c.drawImage(im,x-z/2+step,y-z,z,z)
- }else drawFighter(u,im,x,y,z,role,walking,running,beat,thrust,wind,pace,rise)
+ }else drawFighter(u,im,x,y,z,role,walking&&(!demo||animated),running,beat,thrust,wind,pace,rise)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
  let w=u.boss?21:touchPlots.matches?8:7

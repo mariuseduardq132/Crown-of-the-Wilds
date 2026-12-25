@@ -39,7 +39,7 @@ function rushes(g,x,y,r,p){
  }
  g.restore()
 }
-function scatterStone(g,trees){
+function scatterStone(g,trees,detail){
  const placed=[]
  for(let j=0;j<(region.ridge?390:225);j++){
  const x=rand()*640,y=rand()*332,v={x,y},p=geology[landAt(x,y)],r=1.5+rand()**3*6
@@ -50,8 +50,12 @@ function scatterStone(g,trees){
  softSpot(g,x,y,r*2,r,p[0]+'bd')
  if(r>3.1&&crags.naturalWidth){
  const realm=landAt(x,y)
+ if(pilot()){
+  if(!detail)foreground.push({x,y,w:r*3.25,realm,foot:y+r*.36})
+ }else{
  if(r>5.6){basalt(g,x-4,y-2,r*2.35,realm);basalt(g,x+6,y-2,r*2.8,realm)}
  basalt(g,x,y,r*3.25,realm)
+ }
  }
  else{rock(g,x,y,r,p);rock(g,x-r*.92,y+r*.14,r*.5,p)}
  rushes(g,x+r*.5,y+r*.22,r*.57,p)
@@ -302,7 +306,7 @@ function battlefieldEffects(){
  }
  }
  c.lineCap='round';c.lineWidth=.48
- for(let j=0;j<53;j++){
+ if(!pilot())for(let j=0;j<53;j++){
  const x=(j*73+time*5)%640
  if(crossings.some(v=>Math.abs(v.x-x)<14))continue
  const y=waterY(x)+Math.sin(j*72+time*.6)*3
