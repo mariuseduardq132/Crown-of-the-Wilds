@@ -384,3 +384,11 @@ Recruitment keeps the active market open without assigning orders or selecting t
 Castles, villages and mage towers upgrade locally for 240 and 390 coins. The Realm tab offers the national elite at II and a pair of faction catapults at III for 260 coins. Training at a settlement grants +12% base attack and maximum health per additional tier, keeps the current health fraction and never stacks on repeated entry. A unit trained elsewhere keeps its highest tier. Existing levels above III are capped on import. The squad panel reports pooled health, summed attack and longest range.
 
 Run python3 tests/tiers.py to check 24 settlement/nation combinations, locked purchases, siege damage, distinct art, the selection panel and save restoration.
+
+## 0.30.1 — Recruitment tiers
+
+This supersedes the training rule from 0.30.0. Only newly purchased troops receive the recruiting site's bonus, for both player and AI. Returning soldiers keep their equipment and replacement soldiers inherit the existing squad tier. Combat veterancy remains separate. Older saves retain previously granted bonuses because they lack a purchase history.
+
+Bronze, silver and gold medallions display I, II or III. The surrounding arc shows surviving numbers. Mixed groups show their tier range. Site levels now appear once on the settlement plaque. Biome-specific riverbank textures are baked with the terrain. Run python3 tests/recruit_tiers.py for purchasing, re-entry, reinforcement, badge selection and saved tiers.
+
+Each nation has dedicated tier III village, tower and castle art on the battlefield and in the settlement menu. Run python3 tests/high_sites.py to verify all 24 cached frames and their shadows.

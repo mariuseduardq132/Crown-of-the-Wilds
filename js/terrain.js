@@ -231,12 +231,6 @@ function strikeArt(f){
  for(let i=0;i<5;i++){let x=Math.cos(i*2.7+f.tx),y=Math.sin(i*2.7+f.tx);c.beginPath();c.moveTo(f.tx+x*r*8,f.ty-7+y*r*8);c.lineTo(f.tx+x*(r*8+3),f.ty-7+y*(r*8+3));c.stroke()}}
  c.restore()
 }
-function townArt(a){
- if(a.tier>=2){
- c.fillStyle='#ffcc5d';c.font='bold 11px Georgia';c.strokeStyle='#311c0c';c.lineWidth=2
- c.strokeText(a.tier===3?'♛ III':'♛ II',a.x-18,a.y+11);c.fillText(a.tier===3?'♛ III':'♛ II',a.x-18,a.y+11)
- }
-}
 map.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
  if(game.hidden||options.open||library.open||book.open||end||e.repeat)return
@@ -385,10 +379,6 @@ function bar(x,y,v,col){
 }
 let lastRadar=-1,lastView
 function drawTeam(){
- for(let a of nodes){
-
- townArt(a)
- }
  drawRanks()
  for(let f of fx)strikeArt(f)
  overlays()
@@ -404,6 +394,13 @@ function drawTeam(){
 }
 function river(g){
  g.save()
+ // Broken alluvial shelves, tinted by the land on each side.
+ for(let side of [-1,1])for(let x=2;x<640;x+=3){
+ const y=waterY(x)+side*(7+1.6*Math.sin(x*.13)+.6*Math.sin(x*.49))
+ const p=geology[landAt(x,y)]
+ g.fillStyle=p[0]+'69'
+ g.beginPath();g.ellipse(x,y,5,2.1,Math.atan2(waterY(x+2)-waterY(x-2),4),0,7);g.fill()
+ }
  for(let [w,k] of [[17,'#50332544'],[14,'#754f32'],[12,'#ba9b69'],[10,'#b5ddd5'],[9,'#469da9'],[6,'#317c90'],[3,'#286779']]){
  g.beginPath()
  for(let x=0;x<=640;x++)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39)
@@ -426,6 +423,19 @@ function river(g){
  g.beginPath();g.moveTo(x,y+d);g.lineTo(x+len,waterY(x+len)+d)
  g.strokeStyle=i%3?'#aeebea66':'#e7ffffaa';g.lineWidth=.2+rand()*.38;g.stroke()
  }
+ }
+ // Shallows, foam and clusters of reeds are baked once with the ground.
+ for(let x=4;x<637;x+=5+rand()*12){
+ if(crossings.some(v=>Math.abs(v.x-x)<18))continue
+ const side=rand()<.5?1:-1,y=waterY(x),p=geology[landAt(x,y+side*9)]
+ const bank=y+side*(6+rand()*2)
+ const size=1.1+rand()*1.8
+ rock(g,x,bank,size,p)
+ rock(g,x+size*1.3,bank+.35,size*.52,p)
+ if(!onRoadAt(x,bank+side*3))rushes(g,x-1,bank+side*1.3,size*1.45,p)
+ g.strokeStyle='#d5fff3bb';g.lineWidth=.42
+ g.beginPath();g.moveTo(x-3,y+side*4)
+ g.quadraticCurveTo(x,y+side*2.7,x+4,waterY(x+4)+side*4.2);g.stroke()
  }
  g.restore()
 }

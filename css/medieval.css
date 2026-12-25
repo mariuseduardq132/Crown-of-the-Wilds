@@ -229,3 +229,7 @@ body:has(#game.training) #manageBtn{display:none}
 #game #squadCard:not([hidden]){inset:auto auto 8% 1%;width:max-content;height:auto;max-width:44%;box-sizing:border-box;line-height:1.15}
 #game #squadCard canvas{position:static;display:block;flex:none;width:3.2em;height:3.2em}
 #game #squadCard strong{font:inherit}
+#market #stationed button[data-grade]{position:relative}
+#market #stationed button[data-grade]::after{content:attr(data-grade);position:absolute;bottom:-1px;right:-2px;min-width:1.35em;padding:.06em .16em;border-radius:4px;background:#1f1510;color:#ffbc83;border:1px solid currentColor;font:bold clamp(9px,.73cqw,14px) Georgia;pointer-events:none}
+#market #stationed button[data-grade="II"]::after{color:#d7efff}
+#market #stationed button[data-grade="III"]::after{color:#ffdc59}

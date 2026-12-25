@@ -28,10 +28,10 @@ with sync_playwright() as pw:
  const s=enlist(a,n,0);enter(s,a)
  const base=s.atk
  levy(2);levy(3);check(team.length===1,'early unlock')
- check(buyTier(a,stock,0)&&s.atk>base,'tier two')
- levy(2);levy(3);check(team.length===6,'elite')
+ check(buyTier(a,stock,0)&&s.atk===base,'tier two')
+ levy(2);levy(3);check(team.length===6&&team[1].trainingTier===2,'elite')
  check(buyTier(a,stock,0)&&!buyTier(a,stock,0),'tier limit')
- levy(3);check(team.length===8&&team[7].engine&&classOf(team[7])===6,'engine')
+ levy(3);check(team.length===8&&team[1].trainingTier===2&&team[7].engine&&classOf(team[7])===6,'engine')
  const cart=team[7],atk=cart.atk
  enter(cart,a);check(cart.atk===atk&&!selected,'stacked')
  art.add(miniature(cart).toDataURL())

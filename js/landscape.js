@@ -186,8 +186,16 @@ function settlementLights(a,w){
 }
 // Precompose the graded foot of each atlas frame at maximum zoom.
 const keepFrames=new Map()
-function keepFrame(sheet,nation,castle,tower){
- const key=nation*3+(castle?2:tower?1:0)
+const highSites=['townships','spires','citadels'].map(name=>{
+ const img=new Image()
+ img.onload=()=>{dirty=true;loop.still=false}
+ img.src='assets/models/buildings/'+name+'.png'
+ return img
+})
+function keepFrame(sheet,nation,castle,tower,tier=1){
+ const kind=castle?2:tower?1:0
+ const upgraded=tier===3&&highSites[kind].naturalWidth>0
+ const key=nation*3+kind+(upgraded?24:0)
  if(keepFrames.has(key))return keepFrames.get(key)
  const col=nation%4,row=nation>>2
  const sy=castle?[0,423][row]:[0,298,633,914][row*2+Number(!!tower)]
@@ -195,7 +203,17 @@ function keepFrame(sheet,nation,castle,tower){
  const sw=sheet.width/4,stamp=document.createElement('canvas')
  stamp.width=stamp.height=480
  const g=stamp.getContext('2d')
- g.drawImage(sheet,col*sw+3,sy,sw-6,sh,28,28,424,424)
+ if(upgraded){
+ const img=highSites[kind],cw=img.width/4,ch=img.height/2
+ g.drawImage(img,col*cw+3,row*ch+2,cw-6,ch-5,28,28,424,424)
+ if(kind===0){
+ // Suppress translucent matte around the village without reading pixels on file://.
+ g.globalCompositeOperation='destination-in'
+ for(let i=0;i<5;i++)g.drawImage(stamp,0,0)
+ g.globalCompositeOperation='source-over'
+ for(let i=0;i<3;i++)g.drawImage(stamp,0,0)
+ }
+ }else g.drawImage(sheet,col*sw+3,sy,sw-6,sh,28,28,424,424)
  g.shadowColor='transparent'
  const wash=g.createLinearGradient(0,346,0,452)
  wash.addColorStop(0,'#0000');wash.addColorStop(.83,geology[nation][1]+'35');wash.addColorStop(1,geology[nation][0]+'99')

@@ -14,20 +14,34 @@ const sigils=[
  'M-4.5 -1V-2Q-4 -5 0 -5Q4 -5 4.5 -2V-1H-4.5Z M-4.5 1H-1V5L-4.5 3Z M4.5 1H1V5L4.5 3Z'
 ].map(d=>new Path2D(d))
 const seals=new Map()
-function seal(role,n){
- const key=role+sigils.length*n
+const rimColors=[
+ ['#ffe3ae','#a26034','#fbc28c','#70381f','#df915a'],
+ ['#ffffff','#718796','#e3f7ff','#384e66','#afc6e4'],
+ ['#ffffd0','#cb8626','#fff590','#985119','#ffdd67']
+]
+function seal(role,n,tier=1){
+ const key=role+sigils.length*(n+8*(tier-1))
  if(seals.has(key))return seals.get(key)
  const pic=document.createElement('canvas');pic.width=pic.height=100
  const g=pic.getContext('2d');g.translate(50,50);g.scale(5,5)
  const metal=g.createLinearGradient(0,-10,0,10)
- ;['#fff5cd','#997244','#fff2bc','#664326','#edd599'].forEach((v,i)=>metal.addColorStop(i/4,v))
+ rimColors[tier-1].forEach((v,i)=>metal.addColorStop(i/4,v))
  const ink=g.createRadialGradient(-2,-4,0,0,0,9)
  ink.addColorStop(0,shades[n]);ink.addColorStop(1,'#100d17')
  for(const [r,k] of [[10,'#1b1010'],[9.6,metal],[8.6,'#281918'],[7,ink]]){
  g.fillStyle=k;g.beginPath();g.arc(0,0,r,0,7);g.fill()
  }
+ // Etched facets and rivets are baked only once for each medal.
+ for(let j=0;j<24;j++){
+ const a=j*Math.PI/12
+ g.beginPath();g.arc(0,0,9.12,a,a+.075);g.strokeStyle=j%2?'#ffffff99':'#331a1066';g.lineWidth=.55;g.stroke()
+ }
  g.lineCap=g.lineJoin='round';g.strokeStyle='#ffefbc';g.lineWidth=1.2;g.stroke(sigils[role])
  if(role===7||role===8){g.fillStyle='#ffefbc';g.fill(sigils[role])}
+ g.fillStyle='#160f0c';g.strokeStyle=metal;g.lineWidth=.38
+ g.beginPath();g.roundRect(-4.3,4.4,8.6,5.4,1.3);g.fill();g.stroke()
+ g.textAlign='center';g.fillStyle=rimColors[tier-1][2];g.font='bold 5px Georgia'
+ g.fillText(tierMark[tier],0,8.85,7.5)
  seals.set(key,pic);return pic
 }
 const badgeRole=u=>u.guard&&u.role===2&&(u.nation??u.banner)===0?8:classOf(u)
@@ -37,8 +51,8 @@ function insignia(b,u){
  const grow=quieterMotion.matches?1.06:1.07+.04*Math.sin(performance.now()*.006)
  c.scale(grow,grow);c.strokeStyle='#fff9ae';c.lineWidth=.85;c.beginPath();c.arc(0,0,10.6,0,7);c.stroke()
  }
- c.drawImage(seal(badgeRole(u),n),-10,-10,20,20)
- c.strokeStyle=tones[n];c.lineWidth=1.32;c.beginPath();c.arc(0,0,7.77,-Math.PI/2,Math.PI*2*b.fraction-Math.PI/2);c.stroke()
+ c.drawImage(seal(badgeRole(u),n,u.trainingTier||1),-10,-10,20,20)
+ c.strokeStyle=tones[n];c.lineWidth=1.32;c.beginPath();c.arc(0,0,7.77,2.18,2.18+5.06*b.fraction);c.stroke()
  if(u.o===2){c.fillStyle='#ff5949';c.beginPath();c.moveTo(-2,9);c.lineTo(2,9);c.lineTo(0,12);c.fill()}
  for(let j=0;j<(u.veterancy||0);j++){c.fillStyle='#ffdd67';c.fillRect(-3+j*2.35,-10,1.9,1.9)}
 }
@@ -147,10 +161,12 @@ function sunAndRiver(){
  c.fillStyle='rgba(38,33,78,'+dusk*.18+')';c.fillRect(0,0,640,332)
  c.lineWidth=.45;c.strokeStyle='#d2ffff80';c.beginPath()
  for(let i=0;i<64;i++){
- const x=(i*93+time*(7+i%4))%640
+ const x=(i*93+(quieterMotion.matches?0:time)*(7+i%4))%640
  if(crossings.some(v=>Math.abs(v.x-x)<15))continue
  const offset=3*Math.sin(i*37)+.5*Math.sin(time+i)
- c.moveTo(x,waterY(x)+offset);c.lineTo(x+4,waterY(x+4)+offset)
+ const width=2+i%5
+ c.moveTo(x,waterY(x)+offset)
+ c.quadraticCurveTo(x+width*.5,waterY(x+width*.5)+offset+.55,x+width,waterY(x+width)+offset)
  }
  c.stroke();c.restore()
 }

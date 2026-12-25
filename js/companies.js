@@ -11,6 +11,7 @@ function raiseCompany(a,nation,role,realm=true,budget=state,key='foe'){
  for(const u of group){
  u.banner=nation;u.assigned=true
  if(!realm&&role<7)trainSpecialist(u,nation)
+ equipRecruit(u,a)
  if(a.o===2&&nodes.includes(a))enter(u,a)
  }
  budget[key]-=price

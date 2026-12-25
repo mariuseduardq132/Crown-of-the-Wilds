@@ -15,23 +15,21 @@ function siegeRecruit(a,n){
  return Object.assign(u,{engine:true,nation:n,role:3,skin:140+n,title:siegeNames[n]+' Catapult',atk,range,speed})
 }
 const tierCost=a=>[0,240,390,0][a.tier]
-function trainAt(u,a){
- if(!a.o||u.o!==a.o||u.boss||u.hp<=0)return
- const old=u.trainingTier||1
- if(old>=a.tier)return
- const ratio=(1+.12*(a.tier-1))/(1+.12*(old-1))
- const health=u.hp/u.max
- const veteran=2*(u.veterancy||0)
- u.trainingBase??=u.max-veteran
- u.max=Math.round(u.trainingBase*(1+.12*(a.tier-1)))+veteran;u.hp=u.max*health
- u.atk*=ratio;u.trainingTier=a.tier
+const tierMark=['','I','II','III']
+const recruitBoost=tier=>1+.12*(tier-1)
+// Purchase only. Transfers, repairs and returning defenders keep their original tier.
+function equipRecruit(u,a){
+ if(u.trainingTier!=null)return
+ u.trainingTier=a.tier
+ const boost=recruitBoost(a.tier)
+ u.max=u.hp=Math.round(u.max*boost)
+ u.atk*=boost
 }
 function improveSite(a){
  if(!operational(a)||a.tier>=3)return
  a.tier++;a.rebuilt=time+2
  const walls=a.castle?24:a.tower?16:12
  a.cap+=walls;a.n+=walls
- for(const u of defenders(a))trainAt(u,a)
  dirty=true
 }
 function buyTier(a,budget,key){
@@ -55,13 +53,16 @@ function showSquad(group){
  squadCard.hidden=!group.length
  if(!group.length)return
  const u=group[0],mixed=group.some(v=>v.skin!==u.skin||v.i!==u.i)
- let hp=0,max=0,attack=0,range=0
- for(const v of group){hp+=v.hp;max+=v.max;attack+=v.atk;range=Math.max(range,v.range)}
+ let hp=0,max=0,attack=0,range=0,low=3,high=1
+ for(const v of group){
+ const tier=v.trainingTier||1
+ low=Math.min(low,tier);high=Math.max(high,tier)
+ hp+=v.hp;max+=v.max;attack+=v.atk;range=Math.max(range,v.range)}
  const canvas=squadCard.firstChild,g=canvas.getContext('2d')
  g.clearRect(0,0,96,96);portrait(g,u.skin||u.i,0,0,96)
  const box=squadCard.lastChild
  box.firstChild.textContent=(mixed?'Mixed force':u.title||roster[u.i]||'Guard')+' · '+Math.ceil(hp)+'/'+max
  box.children[1].value=hp/max
- box.lastChild.textContent='ATK '+attack.toFixed(1)+'  ·  RNG '+range+(mixed?'':'  ·  Tier '+(u.trainingTier||1))
+ box.lastChild.textContent='ATK '+attack.toFixed(1)+'  ·  RNG '+range+'  ·  Tier '+tierMark[low]+(low===high?'':'–'+tierMark[high])
  squadCard.title='Combined attack · Longest range · Training tier'
 }

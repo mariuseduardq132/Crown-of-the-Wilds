@@ -43,11 +43,6 @@ function sceneArt(){
  if(!high)return
  c.save()
  for(let n of nodes){
- if(n.tier>1){
- c.font='bold 7px Georgia';c.fillStyle='#ffe7a9';c.strokeStyle='#261622';c.lineWidth=2
- const name=['','','II','III','IV','V'][n.tier]
- c.strokeText(name,n.x-16,n.y+3);c.fillText(name,n.x-16,n.y+3)
- }
  if(n.rebuilt>time){
  const t=n.rebuilt-time;c.fillStyle='#fff4bc'
  for(let j=0;j<14;j++){let x=n.x+Math.sin(j*3.1)*20,y=n.y-38*(1-t/2)-j%4;c.font='8px Georgia';c.fillText('✦',x,y)}

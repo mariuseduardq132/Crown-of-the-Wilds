@@ -37,7 +37,7 @@ function drawSettlement(a,i){
  const w=(castle?54:tower?43:36)*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
  const surface=castle?keeps:hamlets
  if(!a.ruin&&surface.naturalWidth){
- const frame=keepFrame(surface,nation,castle,tower)
+ const frame=keepFrame(surface,nation,castle,tower,a.tier)
  const strength=Math.min(1,a.n/a.cap)
  c.save();c.globalAlpha=(.39+.09*Math.sin(time*.035))*strength
  c.drawImage(frame.shadow,x-w*(.566+.06*Math.sin(time*.035)),y-h*.33,w*1.5566,h*.566)
@@ -74,10 +74,10 @@ function drawSettlement(a,i){
  }
  const sheet=castle?keeps:hamlets
  if(a.ruin)drawRubble(a)
- else if(castle&&o===1&&blood())castleArt(c,x-w/2,y-w*.79,w)
+ else if(castle&&o===1&&blood()&&a.tier<3)castleArt(c,x-w/2,y-w*.79,w)
  else if(sheet.naturalWidth){
  const pad=28/424
- c.drawImage(keepFrame(sheet,nation,castle,tower),x-w*(.5+pad),y-h*(1+pad)+w*.155,w*(1+2*pad),h*(1+2*pad))
+ c.drawImage(keepFrame(sheet,nation,castle,tower,a.tier),x-w*(.5+pad),y-h*(1+pad)+w*.155,w*(1+2*pad),h*(1+2*pad))
  }else if(tower)drawTower(a)
  c.restore()
  const lip=aprons.get(a)
@@ -112,7 +112,7 @@ function drawSettlement(a,i){
  }
  c.restore()
  }
- const label=a.ruin&&a.contested?'Contested':a.ruin?'⚑ '+Math.floor(a.occupation*40)+'%':a.rebuilding?'⚒ '+Math.floor(a.repair*100)+'%':a.place
+ const label=a.ruin&&a.contested?'Contested':a.ruin?'⚑ '+Math.floor(a.occupation*40)+'%':a.rebuilding?'⚒ '+Math.floor(a.repair*100)+'%':a.place+(a.tier>1?' · '+tierMark[a.tier]:'')
  const size=clamp(7.7/view.z**.45,5,7.7)
  c.save();c.font='bold '+size+'px Georgia';c.textAlign='center'
  const width=c.measureText(label).width+8,ty=y+16
@@ -160,7 +160,7 @@ function updateInspector(a){
  for(const [id,u] of groups){
  const b=document.createElement('button'),pic=document.createElement('canvas')
  pic.width=pic.height=64;portrait(pic.getContext('2d'),u.skin||u.i,0,0,64)
- b.append(pic);b.title=u.title||roster[u.i]||'Guard';b.setAttribute('aria-label',b.title)
+ b.append(pic);b.title=(u.title||roster[u.i]||'Guard')+' · Tier '+tierMark[u.trainingTier||1];b.dataset.grade=tierMark[u.trainingTier||1];b.setAttribute('aria-label',b.title)
  b.onclick=()=>house(a,id);stationed.append(b)
  }
  }

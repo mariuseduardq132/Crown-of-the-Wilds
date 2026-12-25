@@ -16,7 +16,7 @@ function panel(){
  const n=squadCaps[i],price=priceAt(i),ok=unlockedAt(site,i)
  const b=card(recruitsByRealm[faction][i],ok?'':'Unlock · '+starPrices[i]+' ★',()=>recruit(i),74+7*faction+i)
  if(ok)showCost(b.lastChild,[price]);else b.classList.add('locked')
- b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+Math.round(stats(i).hp*traits[faction][0])+' · Damage '+(stats(i).atk*traits[faction][1]).toFixed(1)+' · Range '+stats(i).range
+ b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+Math.round(Math.ceil(Math.round(stats(i).hp*traits[faction][0])*(decree(3)?1.12:1))*recruitBoost(site.tier))+' · Damage '+(stats(i).atk*traits[faction][1]*recruitBoost(site.tier)).toFixed(1)+' · Range '+stats(i).range
  b.title+=' · '+powers[i]+' · '+counters[classOf({i})]
  b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })
@@ -30,8 +30,8 @@ function panel(){
  const icon=engine?140+faction:blood()?12+blood():nationalSkin(faction,i)
  const b=card(v,locked?'Unlock · Lv '+i:'● '+price+' · ×'+n,()=>levy(i),icon)
  const [hp,atk,range]=engine?siegeStats[faction]:profiles[faction][i]
- const boost=1+.12*(site.tier-1)
- b.title=v+' × '+n+' · HP '+Math.round(hp*boost)+' · Attack '+(atk*boost).toFixed(1)+' · Range '+range+' · '+(engine?'Siege · Strong against walls':counters[nativeRoles[faction][i]])
+ const boost=recruitBoost(Math.max(site.tier,i))
+ b.title=v+' × '+n+' · HP '+Math.round(Math.ceil(hp*(decree(3)?1.12:1))*boost)+' · Attack '+(atk*boost).toFixed(1)+' · Range '+range+' · '+(engine?'Siege · Strong against walls':counters[nativeRoles[faction][i]])
  b.classList.toggle('locked',locked)
  b.can=()=>allows(site,i,true)&&site.o===1&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  }
@@ -202,21 +202,26 @@ function openMarket(a){
  const x=(a.x-view.x)*view.z,y=(a.y-view.y)*view.z
  market.style.left=clamp(x/6.4,32,68)+'%'
  market.style.top=(y<155?clamp(y+28,52,176):clamp(y-161,38,166))/3.32+'%'
- const pic=market.querySelector('canvas'),g=pic.getContext('2d')
- g.clearRect(0,0,128,128)
- const sheet=a.castle?keeps:hamlets
- if(sheet.naturalWidth)g.drawImage(keepFrame(sheet,faction,a.castle,a.tower),0,0,128,128)
 }
 function refreshMarket(){
+ const a=marketSite,sheet=a.castle?keeps:hamlets
+ if(sheet.naturalWidth){
+ const pic=market.querySelector('.crest canvas')
+ const frame=keepFrame(sheet,faction,a.castle,a.tower,a.tier)
+ if(pic.frame!==frame){
+ const g=pic.getContext('2d')
+ g.clearRect(0,0,128,128);g.drawImage(frame,0,0,128,128);pic.frame=frame
+ }
+ }
  market.classList.toggle('building',mode==='Build')
  const tier=marketSite.tier
  marketButtons[1].hidden=marketSite.tower&&tier<2
  market.querySelector('strong').textContent=marketSite.place+' · '+['','I','II','III'][tier]
  upgradeBtn.disabled=tier>=3||stock[0]<tierCost(marketSite)||paused||end||!operational(marketSite)
  upgradeBtn.textContent=tier===3?'◆ Level III · Fully upgraded':'↑ Level '+(tier+1)+' · '+(tier===1?units[faction][2]:'Catapult')+' · ● '+tierCost(marketSite)
- upgradeBtn.title='Stronger walls · +12% base HP and attack per tier for garrisoned units'
+ upgradeBtn.title='Stronger walls · +12% base HP and attack per tier for new recruits only'
  upgradeBtn.hidden=session==='Tutorial'
 
  for(const b of marketButtons)b.classList.toggle('active',b.textContent===mode)
- market.lastChild.textContent=siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'+'+Number(yieldAt(marketSite,0).toFixed(2))+' gold/s · +'+Number(yieldAt(marketSite,1).toFixed(2))+' mana/s')
+ market.lastChild.textContent='New recruits · '+tierMark[tier]+'  |  '+siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'+'+Number(yieldAt(marketSite,0).toFixed(2))+' gold/s · +'+Number(yieldAt(marketSite,1).toFixed(2))+' mana/s')
 }

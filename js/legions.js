@@ -104,7 +104,14 @@ function drawRanks(){
 }
 let badges=[]
 function badgeAt(p){
- return badges.find(b=>b.unit.o===1&&b.unit.hp>0&&team.includes(b.unit)&&b.site===(sheltered(b.unit)?b.unit.inside:null)&&dist(b,p)<10)
+ // Choose the closest visible seal when two touch targets overlap.
+ let best=null,limit=10+Math.min(4,4/view.z)
+ for(const b of badges){
+ const u=b.unit,d=dist(b,p)
+ if(d>=limit||u.o!==1||u.hp<=0||b.site!==(sheltered(u)?u.inside:null)||!team.includes(u))continue
+ best=b;limit=d
+ }
+ return best
 }
 function drawBadges(){
  const groups=new Map(),living=new Map(),bodies=new Set()
@@ -125,7 +132,16 @@ function drawBadges(){
  }
  b.count++;b.x+=u.x;b.y=Math.min(b.y,u.y);b.active||=picked.has(u.id);if((u.veterancy||0)>(b.unit.veterancy||0))b.unit=u
  }
- const occupied=new Set()
+ const occupied=new Map()
+ const square=(x,y)=>Math.floor(x/20)+84*Math.floor(y/20)
+ function overlaps(x,y){
+ const cell=square(x,y)
+ for(const d of neighborOffsets){
+ const list=occupied.get(cell+d)
+ if(list)for(const other of list)if((x-other.x)**2+(y-other.y)**2<400)return true
+ }
+ return false
+ }
  for(const b of groups.values()){
  const u=b.unit,site=nodes[b.site]
  const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-21}
@@ -136,17 +152,19 @@ function drawBadges(){
  for(let n=0;n<40;n++){
  const x=clamp(base.x+(n%5===0?0:(n%5%2?1:-1)*Math.ceil(n%5/2)*21),left,right)
  const row=Math.floor(n/5)
- const offset=site?(base.y<166?row:-row):(row%2?-1:1)*Math.ceil(row/2)
+ const offset=site?(base.y<view.y+166/view.z?row:-row):(row%2?-1:1)*Math.ceil(row/2)
  const y=clamp(base.y+offset*20,top,bottom)
  const k=Math.round(x/10)+Math.round(y/10)*84
- if(occupied.has(k))continue
+ if(overlaps(x,y))continue
  if(!fallback)fallback={x,y,k}
  if(!site&&neighborOffsets.some(d=>bodies.has(k+d)))continue
  fallback={x,y,k};break
  }
  if(fallback){
  b.x=fallback.x;b.y=fallback.y
- for(const d of neighborOffsets)occupied.add(fallback.k+d)
+ const cell=square(b.x,b.y)
+ if(!occupied.has(cell))occupied.set(cell,[])
+ occupied.get(cell).push(b)
  }
  b.fraction=Math.min(1,living.get(u.squad)/(u.initialSize||squadSize(u)))
  badges.push(b)
@@ -158,7 +176,7 @@ function inspectTroops(p){
  if(!team||game.hidden||drag)return
  const b=badgeAt(p)||badges.find(b=>dist(b,p)<10)
  const u=b?.unit||field.find(v=>!sheltered(v)&&dist(v,p)<6&&seen(v))
- map.title=u?(u.title||roster[u.i]||'Guard')+' · '+className(u)+' · Lv '+(1+(u.veterancy||0))+' · '+(u.drill||0)+' XP · '+counters[classOf(u)]+(u.o===2?' · Enemy':sheltered(u)?' · Select this squad':' · Select squad'):''
+ map.title=u?(u.title||roster[u.i]||'Guard')+' · '+className(u)+' · Tier '+tierMark[u.trainingTier||1]+' · Veteran Lv '+(1+(u.veterancy||0))+' · '+(u.drill||0)+' XP · '+counters[classOf(u)]+(u.o===2?' · Enemy':sheltered(u)?' · Select this squad':' · Select squad'):''
 }
 map.addEventListener('pointermove',e=>inspectTroops(cursor(e)))
 

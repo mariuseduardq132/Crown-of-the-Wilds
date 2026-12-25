@@ -64,7 +64,7 @@ function purchase(i,realm=false){
  }
  if(decree(3))for(const u of recruits)u.hp=u.max=Math.ceil(u.max*1.12)
  organise(recruits)
- for(const u of recruits){u.assigned=true;enter(u,a)}
+ for(const u of recruits){equipRecruit(u,a);u.assigned=true;enter(u,a)}
  if(!realm)chosen=i
  if(session==='Tutorial')closeMarket()
  selectUnits([])
@@ -88,7 +88,6 @@ function house(a,id){
  sel=nodes.indexOf(a);selectUnits(list);casting=false;mode='Recruit';dirty=true;ui()
 }
 function enter(u,a){
- if(a.tier>1)trainAt(u,a)
  u.pace=0;u.rest=0;u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
 }
 function deploy(list,a,exit){
@@ -450,7 +449,7 @@ function recoverGarrisons(dt){
  for(const member of team)if(member.squad===u.squad)member.rest=0
  const a=nodes[u.inside],v=spawn(a,u.i)
  // Start as a recruit without the veteran's XP, stat bonuses or status effects.
- for(const k of ['guard','engine','trainingBase','trainingTier','role','title','skin','nation','banner','range','speed','stance','assigned','squad','initialSize'])v[k]=u[k]
+ for(const k of ['guard','engine','trainingTier','role','title','skin','nation','banner','range','speed','stance','assigned','squad','initialSize'])v[k]=u[k]
  v.max=v.hp=u.max-2*(u.veterancy||0)
  v.atk=u.atk/Math.pow(1.08,u.veterancy||0)
  enter(v,a)
