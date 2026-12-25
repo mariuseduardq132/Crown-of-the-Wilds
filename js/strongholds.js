@@ -43,7 +43,7 @@ function rebuild(dt){
  if(a.pressure>0){
  if(!field.some(u=>u.o===a.attacker&&u.hp>0&&dist(a,u)<=Math.max(60,u.range||0)))a.pressure=0
  // Full pressure breaks an outpost sooner than a defended keep.
- const duration=a.castle?7:a.tower?5.5:4.5
+ const duration=(a.castle?7:a.tower?5.5:4.5)*(session==='Tutorial'?1:(a.castle?1.5:1.25)*(1+.12*((a.tier||1)-1)))
  const loss=Math.min(a.pressure,dt*a.cap/(duration*(a.attacker===1&&decree(4)?.75:1)))
  a.pressure-=loss;a.n-=loss
  if(a.n<=0)ruin(a,{o:a.attacker})
@@ -51,18 +51,18 @@ function rebuild(dt){
  if(a.ruin){
  let side=0,claimant=null
  for(const u of field)if(u.hp>0&&occupies(u,a)){side|=u.o;claimant=u}
- a.contested=side===3
+ a.contested=!!(side&(side-1))
  if(!side||a.contested)continue
  if(a.claim!==side){a.claim=side;a.occupation=0}
  a.occupation+=dt
  if(a.occupation<2.5)continue
- if(side===2)a.realm=claimant.banner??enemy
- Object.assign(a,{ruin:false,rebuilding:true,o:side,n:1,repair:0})
+ if(side>1)a.realm=state.realms?.[side]?.nation??claimant.banner??enemy
+ Object.assign(a,{ruin:false,attacker:null,hitAt:null,volley:0,rebuilding:true,o:side,n:1,repair:0})
  if(side===1&&sel==null)sel=nodes.indexOf(a)
  captureBonus(a,side)
  pulse(a,'Captured',colors[side]);dirty=true
  }else if(a.rebuilding){
- if(a.pressure>0)continue
+ if(a.pressure>0||a.hitAt!=null&&time-a.hitAt<2.6)continue
  const crew=defenders(a).length?1:.35
  const amount=dt*crew*(a.o===1&&decree(1)?1.3:1)/(a.castle?12:8)
  a.n=Math.min(a.cap,a.n+(a.cap-1)*amount);a.repair=a.n/a.cap

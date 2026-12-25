@@ -31,7 +31,7 @@ function enlist(a,nation,role){
  Object.assign(u,{role,atk,range,speed,title:(special?houseUnits[special]:units[nation])[role]})
  if(special){factionBonus(u,nation);lineage(u)}
  else Object.assign(u,{nation,skin:nationalSkin(nation,role)})
- if(a.o===2)u.banner=nation
+ if(a.o>1)u.banner=nation
  return u
 }
 function nationalStrike(u,t,damage){

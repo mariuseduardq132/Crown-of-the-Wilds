@@ -53,14 +53,14 @@ function insignia(b,u){
  }
  c.drawImage(seal(badgeRole(u),n,u.trainingTier||1),-10,-10,20,20)
  c.strokeStyle=tones[n];c.lineWidth=1.32;c.beginPath();c.arc(0,0,7.77,2.18,2.18+5.06*b.fraction);c.stroke()
- if(u.o===2){c.fillStyle='#ff5949';c.beginPath();c.moveTo(-2,9);c.lineTo(2,9);c.lineTo(0,12);c.fill()}
+ if(u.o>1){c.fillStyle='#ff5949';c.beginPath();c.moveTo(-2,9);c.lineTo(2,9);c.lineTo(0,12);c.fill()}
  for(let j=0;j<(u.veterancy||0);j++){c.fillStyle='#ffdd67';c.fillRect(-3+j*2.35,-10,1.9,1.9)}
 }
 function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise){
  const swing=Math.sin(beat),hit=u.hit>0,defend=hit||u.protect>time
- const motion=walk?pace*(swing*.045+(run?.13:.052)):.016*swing
+ const motion=u.engine?0:walk?pace*(swing*.045+(run?.13:.052)):.016*swing
  const lean=motion+(thrust-wind*.65)*[.25,-.14,.28,-.1,.19,-.22,.13,-.15][role]-clamp(u.hit/.15,0,1)*.16
- const h=z*(1+.014*swing-(defend?.045:0)-wind*.05)
+ const h=z*(1+(u.engine?0:.014*swing)-(defend?.045:0)-wind*.05)
  c.save();c.translate(x,y)
  // Two offset support phases keep one boot planted under the hips.
  const vertical=u.heading==='north'||u.heading==='south'
@@ -84,13 +84,21 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise){
  c.lineTo(u.face*(foot+z*.075),rise-lift-.28);c.stroke()
  }
  }
- if(vertical){
+ if(u.engine){
+ c.translate(-(u.dirX??u.face)*thrust*.8,-(u.dirY||0)*thrust*.8)
+ }else if(vertical){
  c.rotate(swing*pace*.047)
  c.translate(0,(u.heading==='north'?-1:1)*(thrust*.36-wind*.22))
  }else c.rotate(u.face*lean)
  const crop=walk&&legs&&quality.value!=='Low'?pace*.105:0
  c.drawImage(img,0,0,img.width,img.height*(1-crop),-z*.5,-h,z,h*(1-crop))
  if(u.veterancy){c.fillStyle=u.veterancy===3?'#ffcd47':'#fae7ad';c.fillRect(-1,-h-1,2,.52)}
+ if(!u.engine&&vertical&&role===1&&quality.value!=='Low'&&(wind||thrust)){
+  c.save();c.translate(0,-h*.48);c.rotate(u.heading==='north'?-Math.PI/2:Math.PI/2)
+  c.strokeStyle='#ffcb86';c.lineWidth=.48;c.beginPath();c.arc(1,0,2.4,-1.27,1.27);c.stroke()
+  c.strokeStyle='#fff4dc';c.lineWidth=.22;c.beginPath();c.moveTo(1.7,-2.3);c.lineTo(1.7-wind*2.7,0);c.lineTo(1.7,2.3);c.stroke()
+  c.restore()
+ }
  if(!u.engine&&!vertical&&quality.value!=='Low'&&(thrust||wind||defend)){
  c.scale(u.face*z/8,z/8);c.translate(1.7-swing*pace*.43+(role===2?thrust*1.6:0),-3.3-wind*.43)
  c.lineCap='round'

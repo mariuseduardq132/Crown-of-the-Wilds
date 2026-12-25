@@ -124,7 +124,7 @@ function deploy(list,a,exit){
  do{
  if(!expanded&&index===spots.length){spots.length=index=0;reserve();expanded=true}
  p=spots[index++]
- }while(p&&(blocked[indexAt(p)]||nodes.some(n=>!(exit&&n===a)&&dist(n,p)<(n.castle?28:21))||others.some(v=>dist(v,p)<(exit?6.6:STEP-.1))))
+ }while(p&&(blocked[indexAt(p)]||nodes.some(n=>!(exit&&n===a)&&dist(n,p)<(n.castle?28:21))||others.some(v=>!(exit&&v.o===u.o&&v.squad!==u.squad&&v.dest)&&dist(v,p)<(exit?6.6:STEP-.1))))
  if(!p){
  outer:for(let y=10;y<328;y+=8)for(let x=6;x<635;x+=8){
  const q={x,y};if(!blocked[indexAt(q)]&&others.every(v=>dist(q,v)>7.55)){p=q;break outer}
@@ -207,7 +207,7 @@ function updateRanks(dt){
  lag=Math.max(lag,(f.x-u.x)*tx+(f.y-u.y)*ty)
  }
  const gap=lag-STEP*(Math.ceil(n/cols)*.5+1.6)
- dz*=clamp(1-gap/28,.33,1)
+ dz*=clamp(1-gap/44,.78,1)
  }
  if(!f.track)f.track=makeTrack(f,f.path)
  const point=f.path[0]
@@ -276,11 +276,16 @@ function updateRanks(dt){
 const bins=Array.from({length:84*45},()=>[])
 const neighborOffsets=[0,-1,1,-84,84,83,-83,85,-85]
 const cellOf=(x,y)=>(x>>3)+1+84*((y>>3)+1)
-function freeSpot(x,y){
+function freeSpot(u,x,y){
  if(x<5||x>635||y<9||y>327||blocked[indexAt({x,y})])return false
  let k=cellOf(x,y),gap=42
  for(let off of neighborOffsets)for(let v of bins[k+off]){
- if((v.x-x)**2+(v.y-y)**2<gap)return false
+ const d=(v.x-x)**2+(v.y-y)**2
+ if(v.o===u.o&&v.squad!==u.squad&&(v.company||u.company||u.path.length||v.path.length)){
+  if(d<100)u.passing=time
+  continue
+ }
+ if(d<gap)return false
  }
  return true
 }
@@ -301,20 +306,21 @@ function separate(dt){
  if(sheltered(u)){u.x=u.wantX;u.y=u.wantY;continue}
  if(u.hp<=0)continue
  let b=bins[cellOf(u.x,u.y)];b.splice(b.indexOf(u),1)
+ u.laneShift=(u.laneShift||0)+((time-u.passing<.14?2.8:0)-(u.laneShift||0))*Math.min(1,dt*11)
  let dx=u.wantX-u.x,dy=u.wantY-u.y
  const march=formations.get(u.company)
  const stay=(!u.path.length||dist(u,u.path[0])<12||onRoadAt((u.x+u.path[0].x)*.5,(u.y+u.path[0].y)*.5))&&u.closingAt!==time&&march?.road&&onRoadAt(u.x,u.y)&&dist(u,march.goal)>40&&(march.target>=0||onRoadAt(march.goal.x,march.goal.y)||march.path.length>1)
- if((!stay||onRoadAt(u.wantX,u.wantY))&&freeSpot(u.wantX,u.wantY)){u.x=u.wantX;u.y=u.wantY}
+ if((!stay||onRoadAt(u.wantX,u.wantY))&&freeSpot(u,u.wantX,u.wantY)){u.x=u.wantX;u.y=u.wantY}
  else{
  const sign=u.id%2?1:-1
  for(let a of [.48,-.48,.96,-.96,1.42,-1.42]){
  const c=Math.cos(a),s=Math.sin(a)*sign,x=u.x+dx*c-dy*s,y=u.y+dx*s+dy*c
- if((!stay||onRoadAt(x,y))&&freeSpot(x,y)){u.x=x;u.y=y;break}
+ if((!stay||onRoadAt(x,y))&&freeSpot(u,x,y)){u.x=x;u.y=y;break}
  }
- if(!freeSpot(u.x,u.y)){
+ if(!freeSpot(u,u.x,u.y)){
  outer:for(let r=1;r<640;r+=2)for(let j=0;j<20;j++){
  let x=u.x+r*Math.cos(j*2.4),y=u.y+r*Math.sin(j*2.4)
- if(freeSpot(x,y)){u.x=x;u.y=y;break outer}
+ if(freeSpot(u,x,y)){u.x=x;u.y=y;break outer}
  }
  }
  }

@@ -71,9 +71,14 @@ with sync_playwright() as pw:
   const point={x:a.x+84,y:a.y}
   marchUnits([bow,mage,infantry],point)
   field=team
-  updateRanks(.05)
+  for(let i=0;i<42;i++){
+   for(const u of field){u.safeX=u.x;u.safeY=u.y}
+   time+=.05;updateRanks(.05)
+   for(const u of field)soldierStep(u,.05)
+   separate(.05)
+  }
   const f=formations.get(infantry.company)
-  const front=u=>(u.path[0].x-f.x)*Math.cos(f.angle)+(u.path[0].y-f.y)*Math.sin(f.angle)
+  const front=u=>(u.x-f.x)*Math.cos(f.angle)+(u.y-f.y)*Math.sin(f.angle)
   return [bow,mage].every(u=>front(u)<front(infantry)-10)
  }""")
  assert not errors,errors

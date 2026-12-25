@@ -122,7 +122,7 @@ function regroup(){
  }
 }
 function nearest(u,r,area=null){
- if(activeSides!==3)return null
+ if(!(activeSides&(activeSides-1)))return null
  let target=null,best=r*r
  const x0=Math.floor((u.x-r)/cell),x1=Math.floor((u.x+r)/cell)
  const y0=Math.floor((u.y-r)/cell),y1=Math.floor((u.y+r)/cell)

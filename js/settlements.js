@@ -1,6 +1,6 @@
 const hamlets=new Image(),keeps=new Image()
 hamlets.src='assets/models/buildings/villages-towers.webp';keeps.src='assets/models/buildings/castles.webp'
-const architecture=a=>a.o===1?faction:a.o===2?(a.realm??enemy):a.culture??scene
+const architecture=a=>a.o===1?faction:a.o>1?(a.realm??enemy):a.culture??scene
 function nameSettlements(){
  const stems=['Ash Bram Oak Wren Hart Elm','Frost Eir Snow Isen Rime Skadi','Azar Dune Qas Khar Saff Mir','Gloom Thorn Vex Murk Night Dus','Iron Stone Flint Grim Forge Kor','Tide Pearl Salt Wave Mist Reef','Coal Ash Pyre Cinder Ember Scorch','Star Sun Aster Sky Lune Dawn']
  const used=new Set()

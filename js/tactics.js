@@ -31,7 +31,7 @@ function combatFactor(u,t){
  if(season===0&&u.range>25)k*=.94
  if(season===1&&role===4)k*=1.08
  if(season===2&&t.hp!=null&&forest[indexAt(t)])k*=.92
- if(u.o===2)k*=.7+(state.enemyMorale??80)*.004
+ if(u.o>1)k*=.7+((state.realms?.[u.o]||state).enemyMorale??80)*.004
  if(u.engine)k*=t.hp==null?1.55:.5
  if(t.hp==null)return k*(role===6?1.45:role===7?.65:1)
  const other=classOf(t)
@@ -65,7 +65,8 @@ function fieldMedicine(u){
 }
 function captureBonus(a,side){
  const key=side===1?'morale':'enemyMorale'
- state[key]=Math.min(100,(state[key]??80)+7)
+ const budget=state.realms?.[side]||state
+ budget[key]=Math.min(100,(budget[key]??80)+7)
  if(!a.rewarded)a.rewarded=0
  if(a.rewarded&side)return
  a.rewarded|=side
@@ -116,11 +117,11 @@ function trainSpecialist(u,nation){
  u.hp=u.max=Math.round(u.max*life)
  u.atk*=power;u.speed*=speed
 }
-function enemyPriority(n,a,rivals){
+function enemyPriority(n,a,rivals,side=2){
  const role=classOf({guard:true,nation:n,role:1})
  const priority=a.tower?[5,18,4,13,0,9,6,19]:a.castle?[9,0,0,3,18,4,15,2]:[0,2,16,6,0,11,0,3]
  let risk=0
- for(const u of rivals)if(u.o===1&&u.hp>0&&dist(a,u)<55){
+ for(const u of rivals)if(u.o!==side&&u.hp>0&&dist(a,u)<55){
  risk+=opposing[classOf(u)]===role?3:opposing[role]===classOf(u)?.6:1.6
  }
  return risk*mod()-priority[n]-built(a,5)*6

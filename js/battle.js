@@ -20,7 +20,7 @@ function begin(){
  ui()
 }
 function stats(i,o=1){
- const scale=o===2?1+Math.floor(level/2)*.07:1
+ const scale=o>1?1+Math.floor(level/2)*.07:1
  return {hp:Math.round([11,9,14,24,19,12,38,13,16,24,16,18,14][i]*scale),
  atk:[2,3,4,5,5,7,10,3,4,5,4,5,6][i]*scale,
  speed:[28,38,56,24,34,29,39,32,31,24,32,49,26][i],range:[16,19,18,17,33,54,45,17,18,18,42,21,51][i]}
@@ -47,7 +47,7 @@ function strike(u,t){
  if(!t.ruin)experience(u,t.hp==null?1:damage>=t.hp?5:2)
  const angle=Math.atan2(u.y-t.y,u.x-t.x)
  const radius=t.castle==null?0:t.castle?19:t.tower?9:13
- ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),u.engine?tones[u.nation]:['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22,classOf(u)===1)
+ ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),u.engine?tones[u.nation]:['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22,classOf(u)===1,u.engine)
  if(t.hp!=null){if(team.length<65&&quality.value=="High")pulse(t,"−"+Math.round(damage),"#ffda89");t.hp-=damage;t.hit=.15}
  else{
  const guard=defenders(t)[0]
@@ -61,6 +61,8 @@ function strike(u,t){
 function tick(dt){
  if(end)return
  time+=dt
+ // Only advance existing visuals. A new volley starts at the shooter.
+ if(fx.length)fx=fx.filter(f=>(f.ttl-=dt)>0)
  for(let a of nodes)if(a.o){
 
  if(a.o==1){stock[0]+=dt*yieldAt(a,0);stock[1]+=dt*yieldAt(a,1);}
@@ -73,12 +75,13 @@ function tick(dt){
  for(let u of field){u.safeX=u.x;u.safeY=u.y}
  regroup();rebuild(dt);updateRanks(dt);siegeTick(dt)
  for(let u of field){
+ if(u.reinforce&&u.dest&&u.dest.o!==u.o){u.retreat=false;u.reinforce=false}
  if(u.dest?.castle!=null&&u.dest.o===u.o&&!u.reinforce){
  u.reinforce=true;u.assaultSince=0;u.detour=0
  if(!formations.has(u.company))u.path=astar(u,u.dest)
  }
- if(u.post==null&&u.o==2&&!u.boss&&!formations.has(u.company)&&!u.path.length&&!u.reinforce&&(!u.dest||u.dest.o==2||u.dest.hp<=0)){
- let next=nodes.find(a=>a.o==1)||team.find(v=>v.o==1)
+ if(u.post==null&&u.o>1&&!u.boss&&!formations.has(u.company)&&!u.path.length&&!u.reinforce&&(!u.dest||u.dest.o===u.o||u.dest.hp<=0)){
+ let next=nodes.filter(a=>a.o!==u.o).sort((a,b)=>dist(u,a)-dist(u,b))[0]||team.find(v=>v.o!==u.o)
  if(next)order(u,next)
  }
  u.cd-=dt;u.slow-=dt;u.hit-=dt
@@ -86,14 +89,14 @@ function tick(dt){
  if(u.hp<=0||u.frozen>time||state.peace>time)continue
  fieldMedicine(u)
  if(u.post!=null&&defendPost(u,dt))continue
- if(u.o==2&&!u.boss&&!u.retreat&&u.hp<u.max*.23){const fort=nodes.filter(a=>a.o===2&&operational(a)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(fort){order(u,fort);u.retreat=true}}
- if(u.retreat&&u.dest?.o==2&&u.path.length&&dist(u,u.dest)>26){soldierStep(u,dt);continue}
+ if(u.o>1&&!u.boss&&!u.retreat&&u.hp<u.max*.23){const fort=nodes.filter(a=>a.o===u.o&&operational(a)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(fort){order(u,fort);u.retreat=true}}
+ if(u.retreat&&u.dest?.o===u.o&&u.path.length&&dist(u,u.dest)>26){soldierStep(u,dt);continue}
  if(u.dest?.castle!=null&&u.dest.o==u.o&&dist(u,u.dest)<(u.dest.castle?27:21)){enter(u,u.dest);continue}
  let t=nearest(u,u.range)
  if(!t&&u.dest?.castle!=null&&u.dest.o!==u.o&&dist(u,u.dest)<Math.max(54,u.range+1)&&straight(u,u.dest)){
  besiege(u,u.dest,dt);continue
  }
- if(!t&&!u.path.length&&!u.dest?.castle)t=nodes.find(n=>!n.ruin&&n.o!=u.o&&dist(u,n)<=u.range)
+ if(!t&&!u.path.length&&u.dest?.castle==null)t=nodes.find(n=>!n.ruin&&n.o!=u.o&&dist(u,n)<=u.range)
  if(!t&&!u.path.length&&!formations.has(u.company)){
  const rival=nearest(u,50)
  if(rival)u.path=astar(u,rival)
@@ -103,10 +106,9 @@ function tick(dt){
  }
  separate(dt)
  for(let u of team)if(u.o==1&&u.hp<=0){state.loss++;state.morale=Math.max(15,state.morale-.6)}
- for(const u of team)if(u.o===2&&u.hp<=0)state.enemyMorale=Math.max(15,(state.enemyMorale??80)-.6)
+ for(const u of team)if(u.o>1&&u.hp<=0){const b=state.realms?.[u.o]||state;b.enemyMorale=Math.max(15,(b.enemyMorale??80)-.6)}
  team=team.filter(u=>u.hp>0)
  if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)));dirty=true}
- fx=fx.filter(f=>(f.ttl-=dt)>0)
  if(waveMode()){if(!owned().length)finish(false);else if(session=='Survival'&&state.wave>=8&&!team.some(u=>u.o==2))finish(true);if(time-stampUI>.15||dirty)ui();return}
  if(nodes.length&&nodes.every(a=>a.o===1&&!a.ruin)){finish(true);return}
  if(!owned().length&&!team.some(u=>u.o===1))finish(false)

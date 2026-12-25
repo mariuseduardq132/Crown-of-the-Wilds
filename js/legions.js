@@ -19,7 +19,9 @@ function uniform(g,u,axis,nation){
  const right=page===2&&row===1&&col===1?394:(col+1)*209
  if(axis===0)g.scale(-1,1)
  g.imageSmoothingQuality='high'
+ g.filter='contrast(1.09) saturate(1.06)'
  g.drawImage(sheet,left+1,cuts[row]+1,right-left-2,cuts[row+1]-cuts[row]-2,-37,-37,74,74)
+ g.filter='none'
  if(!native&&u.skin>=74){
  g.fillStyle=tones[nation];g.strokeStyle='#352313';g.lineWidth=1.5
  g.beginPath();g.moveTo(-20,5);g.lineTo(-10,5);g.lineTo(-10,14);g.lineTo(-15,19);g.lineTo(-20,14);g.closePath();g.fill();g.stroke()
@@ -29,7 +31,7 @@ function uniform(g,u,axis,nation){
 function miniature(u){
  const nation=u.nation??u.banner??(u.o===1?faction:enemy)
  const axis=u.heading==='north'?2:u.heading==='south'?3:Number(u.face>0)
- const key=axis<2?(u.skin||u.i)*2+axis:1024+(((u.skin||u.i)*16+(nation??8))*8+classOf(u))*4+2*Number(!!u.guard)+axis-2
+ const key=((((u.skin??u.i)*16+nation)*8+classOf(u))*2+Number(!!u.guard))*8+axis*2+Number(u.face>0)
  if(atlasCache.has(key))return atlasCache.get(key)
  const im=document.createElement('canvas');im.width=im.height=76
  const g=im.getContext('2d')
@@ -75,15 +77,18 @@ function drawRanks(){
  const z=u.engine?12:u.boss?19:u.veterancy===3?8.1:7.25
  const pace=u.frozen>time?0:u.pace||0
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
- const beat=walking?u.gait:u.phase+time*(2.4+role*.19)
- const rise=walking?pace*(1-Math.cos(beat*2))*(running?.32:.21):Math.sin(beat)*.1
+ const beat=walking?(u.gait??u.phase):u.phase+time*(2.4+role*.19)
+ const cycle=u.engine?.05:role===4?.38:running?.31:.21
+ const rise=walking?pace*(1-Math.cos(beat*2))*cycle:Math.sin(beat)*(u.engine?0:.1)
  const age=time-(u.lastAttack??-1)
- const wind=time-u.aimTime<.08&&u.cd>0?clamp(1-u.cd/.2,0,1):0
- const thrust=age<.34?Math.sin(Math.PI*(.28+.72*age/.34))**2:0
+ const prep=time-u.aimTime<.08&&u.cd>0?clamp(1-u.cd/(role===1?.32:.2),0,1):0
+ const wind=prep*prep*(3-2*prep)
+ const recovery=u.engine?.48:role===1?.21:.34
+ const thrust=age>=0&&age<recovery?Math.cos(age/recovery*Math.PI*.5)**2:0
  const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
  const impact=clamp(u.hit/.15,0,1)
  const aimX=u.aimX??u.face,aimY=u.aimY||0
- const sway=walking?Math.sin(beat)*pace*.16:0
+ const sway=walking?Math.sin(beat)*pace*.16+(u.laneShift||0):0
  let x=u.x+aimX*(reach-impact*.58)-(u.dirY||0)*sway
  let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
@@ -103,8 +108,14 @@ function drawRanks(){
  const im=miniature(u)
  if(u.hit>0)c.globalAlpha=.72
  if(list.length>140&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
- const step=walking?.34*Math.sin(beat):0
- c.drawImage(im,x-z/2+step,y-z,z,z)
+ // Keep a planted foot and a moving foot without rotating hundreds of canvases.
+ const step=walking?pace*Math.sin(beat):0
+ if(walking&&!u.engine){
+  c.fillStyle='#37251d'
+  c.fillRect(x-1.3+step,y-.8+Math.min(0,step),1.2,1.3)
+  c.fillRect(x+.1-step,y-.8-Math.max(0,step),1.2,1.3)
+ }
+ c.drawImage(im,x-z/2+step*.18,y-z,z,z-Math.abs(step)*.42)
  }else drawFighter(u,im,x,y,z,role,walking,running,beat,thrust,wind,pace,rise)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
