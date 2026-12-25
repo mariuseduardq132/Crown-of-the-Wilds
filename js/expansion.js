@@ -11,7 +11,7 @@ const expansion=(()=>{
  profile.id='profileAccess'
  profile.textContent='Activate license'
  options.querySelector('h2').after(profile)
- profile.onclick=()=>{options.close();open()}
+ profile.onclick=()=>{options.close();open(true)}
  options.addEventListener('beforetoggle',()=>{profile.hidden=!game.hidden})
  async function valid(receipt){
   if(!publicKey||!/^(?:C2|QA)\.[a-f0-9]{32}\.[A-Za-z0-9+/]{86}==$/.test(receipt))return false
@@ -59,7 +59,7 @@ const expansion=(()=>{
  }
  dialog.querySelector('form').onsubmit=async e=>{
   e.preventDefault()
-  const receipt=field.value.trim()
+  const receipt=field.value.replace(/[\s\u200B-\u200D]/g,'')
   try{
    if(!await valid(receipt)){status.textContent='Invalid Far Shores license.';return}
    if(receipt.startsWith('QA.')){
@@ -74,9 +74,26 @@ const expansion=(()=>{
   field.value=''
   dialog.close()
  }
- function open(){
+ const file=dialog.querySelector('input[type=file]')
+ file.onchange=async()=>{
+  const selected=file.files[0]
+  if(!selected)return
+  field.value=''
+  try{
+   if(selected.size>1024)throw Error()
+   field.value=(await selected.text()).trim()
+   status.textContent='File loaded. Press Activate license.'
+  }catch{status.textContent='Choose the original license .txt file.'}
+  file.value=''
+ }
+ function open(settings=false){
+  dialog.classList.toggle('activation',settings===true)
+  dialog.querySelector('h2').textContent=settings===true?'Activate license':'The Far Shores · DLC'
+  dialog.querySelector('form button').textContent=settings===true?'Activate license':'Activate DLC'
+  field.value=''
   status.textContent=''
   dialog.showModal()
+  dialog.scrollTop=0
  }
  load()
  return Object.freeze({owned:()=>active,testing:()=>testing,open})

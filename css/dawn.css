@@ -91,3 +91,13 @@
  #home *,#campaigns *,#world *,dialog[open],dialog[open]::backdrop{animation:none!important;transition:none!important}
 }
 #game.loadingLand:after{content:"Preparing battlefield…";position:absolute;inset:0;display:grid;place-items:center;z-index:10;background:linear-gradient(#101921bb,#0e1219ed),url(../assets/textures/ui/title.webp) center/cover;color:#ffdf95;font: bold max(15px,2.4cqw) Georgia}
+body #expansionDialog.activation>:is(p,small,button,label){display:none}
+#expansionDialog label{display:block;margin:6px 0}
+#expansionDialog input,#expansionDialog textarea{max-width:100%;font-size:16px}
+#expansionDialog.activation{padding:12px}
+#expansionDialog.activation h2{margin:0;font-size:21px}
+#expansionDialog.activation form{margin-top:5px}
+#expansionDialog .licenseImport input{padding:5px}
+@media(pointer:coarse) and (orientation:portrait){
+ body #expansionDialog[open]{rotate:none;width:92vw;max-height:90dvh!important}
+}
