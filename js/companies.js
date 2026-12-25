@@ -1,6 +1,7 @@
 // Purchases are atomic. Survivors stay with their squad after a sortie.
 function raiseCompany(a,nation,role,realm=true,budget=state,key='foe'){
  const owner=session==='Custom Battle'?nation:null
+ if(realm&&role>=2&&!allows(a,role,true))return []
  if(a.o!==2||squadCount(2,owner)>=squadLimit(2,owner))return []
  const n=realm?realmCaps[role]:squadCaps[role]
  const price=priceAt(role,realm,a)
@@ -25,8 +26,9 @@ function readyCompanies(a){
  return [...groups.values()].filter(g=>g.length===(g[0].initialSize||squadSize(g[0])))
 }
 function raiseReserve(a,nation,ranged,budget=state,key='foe'){
- const role=a.tower?5:!a.castle?0:!a.musters?0:ranged>=3?2:a.musters%3
- const troops=raiseCompany(a,nation,role,!a.tower,budget,key)
+ if(time>=65&&a.musters>=2&&a.tier<3&&budget[key]>=tierCost(a)+180)buyTier(a,budget,key)
+ const role=a.tier===3&&a.musters%3===0?3:a.tier>=2&&(ranged>=3||a.musters%2===0)?2:a.tower?5:!a.castle?0:(a.musters||0)%2
+ const troops=raiseCompany(a,nation,role,role!==5,budget,key)
  if(troops.length)a.musters=(a.musters||0)+1
  return troops
 }

@@ -53,8 +53,8 @@ function showBook(tab='City'){
  if(tab=='City'){
  if(a&&!operational(a)){notes.textContent='Wait for reconstruction to finish.';return}
  if(!a){notes.textContent='Select an allied settlement first.';return}
- notes.textContent=a.place+' · '+siteName(a)+' · Level '+a.tier+'/5 · Storage '+capacity()+' per resource. '+a.extra.map(i=>sitesList[i]).join(', ')+'. Use Build to develop the plots.'
- act('Improve settlement',[350+100*(a.tier-1)],()=>{if(a.tier===1){a.rebuilt=time+2;a.tier=2;a.n+=a.cap;a.cap*=2}else{a.rebuilt=time+2;a.tier++;a.cap+=24;a.n+=24}},a.tier<5)
+ notes.textContent=a.place+' · '+siteName(a)+' · Level '+a.tier+'/3 · Storage '+capacity()+' per resource. '+a.extra.map(i=>sitesList[i]).join(', ')+'. Use Build to develop the plots.'
+ act('Improve settlement',[tierCost(a)],()=>improveSite(a),a.tier<3)
  const details=['20% cheaper recruits','magic damage','physical damage','coin production','+300 capacity','fires on enemies, +1 mana/s','faster garrison healing','+0.8 mana/s before bonuses','instant travel between portals']
  sitesList.forEach((v,i)=>act(v+' · '+details[i],[150,i==7||i==8?8:0],()=>(a.rebuilt=time+2,a.extra.push(i),cue(2)),!a.extra.includes(i)))
  }

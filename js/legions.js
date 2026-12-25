@@ -33,6 +33,11 @@ function miniature(u){
  const im=document.createElement('canvas');im.width=im.height=76
  const g=im.getContext('2d')
  g.translate(38,38)
+ if(u.engine){
+ g.scale(u.face,1);siegeSprite(g,nation,-37,-37,74)
+ if(siegeAtlas.naturalWidth)atlasCache.set(key,im)
+ return im
+ }
  if(uniform(g,u,axis,nation)){atlasCache.set(key,im);return im}
  if(u.heading==='north'||u.heading==='south'){
  drawAxial(g,u,nation,u.heading==='north')
@@ -53,7 +58,7 @@ function drawRanks(){
  c.imageSmoothingQuality='low'
  for(let u of list){
  let k=colors[u.o]
- const z=u.boss?19:u.veterancy===3?8.1:7.25
+ const z=u.engine?12:u.boss?19:u.veterancy===3?8.1:7.25
  const pace=u.frozen>time?0:u.pace||0
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
  const beat=walking?u.gait:u.phase+time*(2.4+role*.19)

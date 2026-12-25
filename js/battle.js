@@ -39,19 +39,20 @@ function readyStrike(u,t){
 }
 function strike(u,t){
  if(u.o===t.o)return
- u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));faceAlong(u,t.x-u.x,t.y-u.y)
+ u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.engine?2.45:u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));faceAlong(u,t.x-u.x,t.y-u.y)
  let damage=damageOf(u,t)
  nationalStrike(u,t,damage)
  if(!t.ruin)experience(u,t.hp==null?1:damage>=t.hp?5:2)
  const angle=Math.atan2(u.y-t.y,u.x-t.x)
  const radius=t.castle==null?0:t.castle?19:t.tower?9:13
- ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22,classOf(u)===1)
+ ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),u.engine?tones[u.nation]:['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22,classOf(u)===1)
  if(t.hp!=null){if(team.length<65&&quality.value=="High")pulse(t,"−"+Math.round(damage),"#ffda89");t.hp-=damage;t.hit=.15}
  else{
  const guard=defenders(t)[0]
  if(guard){guard.hp-=damage;return}
  if(t.ruin)return
- t.pressure=Math.min(t.cap*.22,(t.pressure||0)+damage)
+ const limit=t.cap*(u.engine?.48:.22)
+ t.pressure=Math.max(t.pressure||0,Math.min(limit,(t.pressure||0)+damage))
  t.attacker=u.o;t.hitAt=time
  }
 }

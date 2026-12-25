@@ -232,9 +232,9 @@ function strikeArt(f){
  c.restore()
 }
 function townArt(a){
- if(a.tier==2){
+ if(a.tier>=2){
  c.fillStyle='#ffcc5d';c.font='bold 11px Georgia';c.strokeStyle='#311c0c';c.lineWidth=2
- c.strokeText('♛',a.x-18,a.y+11);c.fillText('♛',a.x-18,a.y+11)
+ c.strokeText(a.tier===3?'♛ III':'♛ II',a.x-18,a.y+11);c.fillText(a.tier===3?'♛ III':'♛ II',a.x-18,a.y+11)
  }
 }
 map.addEventListener('contextmenu',e=>e.preventDefault())
@@ -367,6 +367,7 @@ function draw(){
  sunAndRiver();tactics();destinationArt();drawPlots();nodes.forEach(drawSettlement);eveningLights()
  drawTeam();battlefieldEffects();sceneArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w){
+ if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
  if(i>=74){specialistPortrait(g,i,x,y,w);return}
  if(i>=18){
  const id=i-18

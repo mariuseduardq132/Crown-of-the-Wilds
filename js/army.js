@@ -1,6 +1,6 @@
 // Fixed base strength keeps squad identity stable through upgrades and damage.
 const squadCaps=[9,9,7,6,7,5,3,9,7,6,5,7,5]
-const realmCaps=[9,5,5]
+const realmCaps=[9,5,5,2]
 function squadSize(u){return u.guard?realmCaps[u.role]||6:squadCaps[u.i]}
 function organise(list){
  const current=new Map()
@@ -38,7 +38,7 @@ const defenders=a=>team.filter(u=>sheltered(u)&&nodes[u.inside]===a&&u.hp>0)
 const availableSpace=o=>LIMIT-team.reduce((n,u)=>n+Number(u.o==o),0)
 
 // Prices are for complete squads, independent of formation size.
-const realmPrice=[100,120,180]
+const realmPrice=[100,120,180,260]
 const realmTypes=[[7,7,7],[7,5,7],[8,8,8],[0,2,3],[9,9,9],[10,10,10],[11,11,11],[12,12,12]]
 function resetArmy(){
  serial=company=0;formations.clear();picked.clear();field=[];badges=[];rowsById.clear()
@@ -88,6 +88,7 @@ function house(a,id){
  sel=nodes.indexOf(a);selectUnits(list);casting=false;mode='Recruit';dirty=true;ui()
 }
 function enter(u,a){
+ if(a.tier>1)trainAt(u,a)
  u.pace=0;u.rest=0;u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
 }
 function deploy(list,a,exit){
@@ -350,6 +351,7 @@ function squadUI(){
  let a=nodes[sel],n=a?defenders(a).length:0
  clearUnit.textContent=selected?'Deselect':'Garrison'
  clearUnit.disabled=!selected&&!n
+ showSquad(selection())
  if(selected){
  const group=selection()
  const names=new Set(group.map(v=>v.title||roster[v.i]||'Guard'))
@@ -448,7 +450,7 @@ function recoverGarrisons(dt){
  for(const member of team)if(member.squad===u.squad)member.rest=0
  const a=nodes[u.inside],v=spawn(a,u.i)
  // Start as a recruit without the veteran's XP, stat bonuses or status effects.
- for(const k of ['guard','role','title','skin','nation','banner','range','speed','stance','assigned','squad','initialSize'])v[k]=u[k]
+ for(const k of ['guard','engine','trainingBase','trainingTier','role','title','skin','nation','banner','range','speed','stance','assigned','squad','initialSize'])v[k]=u[k]
  v.max=v.hp=u.max-2*(u.veterancy||0)
  v.atk=u.atk/Math.pow(1.08,u.veterancy||0)
  enter(v,a)

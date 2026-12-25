@@ -24,6 +24,7 @@ const nationTraits=[
 ]
 const nationalSkin=(nation,role)=>18+nation*3+role
 function enlist(a,nation,role){
+ if(role===3)return siegeRecruit(a,nation)
  const special=a.o===1&&blood()
  const [hp,atk,range,speed]=special?[[8,2,15,38],[13,4,42,29],[22,6,16,25]][role]:profiles[nation][role]
  const u=spawn(a,realmTypes[nation][role],hp)

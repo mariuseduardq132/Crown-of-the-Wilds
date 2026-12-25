@@ -28,6 +28,7 @@ with sync_playwright() as pw:
  a.extra.pop();a.plots.fill(-1)
  }
  for(let role=0;role<3;role++){
+ keep.tier=fort.tier=role===2?2:1
  const price=[100,120,180][role]
  team=[];sel=0;stock[0]=state.foe=price-1
  levy(role);raiseCompany(fort,enemy,role)

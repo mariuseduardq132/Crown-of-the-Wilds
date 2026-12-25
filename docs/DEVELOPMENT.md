@@ -378,3 +378,9 @@ Guards respond out to the ranged attacker's actual reach and deploy toward the t
 The realm-plots sprite atlas provides 24 faction-specific structures for the map and build cards. Run tests/realm_plots.py and tests/clash.py with Python and Playwright Chromium for art, garrison, contact and repair regression checks.
 
 Recruitment keeps the active market open without assigning orders or selecting the new squad. Tutorial prompts still close the market. The walking atlases contain front, back and profile illustrations for the 24 national classes and seven creature types. Left uses a mirrored right profile. Creature specialists share species art with a faction badge. The renderer caches each direction at miniature resolution. Run tests/market.py and tests/directions.py for the updated purchase and facing checks.
+
+## 0.30.0 — Three settlement tiers
+
+Castles, villages and mage towers upgrade locally for 240 and 390 coins. The Realm tab offers the national elite at II and a pair of faction catapults at III for 260 coins. Training at a settlement grants +12% base attack and maximum health per additional tier, keeps the current health fraction and never stacks on repeated entry. A unit trained elsewhere keeps its highest tier. Existing levels above III are capped on import. The squad panel reports pooled health, summed attack and longest range.
+
+Run python3 tests/tiers.py to check 24 settlement/nation combinations, locked purchases, siege damage, distinct art, the selection panel and save restoration.

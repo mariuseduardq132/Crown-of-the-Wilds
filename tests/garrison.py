@@ -20,7 +20,7 @@ with sync_playwright() as pw:
    outcome=t.evaluate("""([side,role])=>{
     team=[];selectUnits([])
     const a=nodes[side===1?0:3]
-    Object.assign(a,{o:side,ruin:false,rebuilding:false,pressure:0,castle:true,tower:false})
+    Object.assign(a,{o:side,ruin:false,rebuilding:false,pressure:0,tier:role===2?2:1,castle:true,tower:false})
     const count=role===0?9:5
     if(side===1){sel=0;stock[0]=500;levy(role)}
     else raiseCompany(a,0,role,true,{foe:500})
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
    assert outcome is True
  assert t.evaluate("""()=>{
   for(const a of nodes)for(const side of [1,2]){
-    a.o=side
+    a.o=side;a.tier=1
     if(Math.abs(yieldAt(a,0)-(a.castle?3:a.tower?1:2))>1e-6)return false
     if(Math.abs(yieldAt(a,1)-(a.castle?1:a.tower?2:0))>1e-6)return false
   }

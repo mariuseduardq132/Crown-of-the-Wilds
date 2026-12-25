@@ -39,6 +39,7 @@ function restore(raw){
  oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level)}finally{oldLayout=false}
  d.nodes.forEach((v,i)=>Object.assign(nodes[i],Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__'))))
  for(const a of nodes){
+ a.tier=clamp(a.tier,1,3)
  const slots=Array(parcelCount(a)).fill(-1)
  if(Array.isArray(d.nodes[nodes.indexOf(a)].plots)){
   slots.forEach((_,i)=>{if([0,1,2,3,5].includes(a.plots[i]))slots[i]=a.plots[i]})

@@ -20,15 +20,22 @@ function panel(){
  b.title+=' · '+powers[i]+' · '+counters[classOf({i})]
  b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })
- if(mode=='Realm')(blood()?houseUnits[blood()]:units[faction]).forEach((v,i)=>{
- if(!allows(site,i,true))return
+ if(mode==='Realm'){
+ const rosterNames=blood()?houseUnits[blood()]:units[faction]
+ for(const i of [0,1,2,3]){
+ if(i<2&&!allows(site,i,true))continue
+ const engine=i===3,locked=site.tier<i
+ const v=engine?siegeNames[faction]+' Catapult':rosterNames[i]
  const n=realmCaps[i],price=priceAt(i,true)
- let b=card(v,'● '+price+' · '+['Scout','Ranged','Heavy'][i],()=>levy(i),blood()?12+blood():nationalSkin(faction,i))
- const [hp,atk,range,speed]=profiles[faction][i]
- if(!blood())b.title=v+' × '+n+' · '+nationTraits[faction]+' · HP '+hp+' · Attack '+atk+' · Range '+range+' · Speed '+speed
- b.title+=' · '+classes[nativeRoles[faction][i]]+' · '+counters[nativeRoles[faction][i]]
- b.can=()=>site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
- })
+ const icon=engine?140+faction:blood()?12+blood():nationalSkin(faction,i)
+ const b=card(v,locked?'Unlock · Lv '+i:'● '+price+' · ×'+n,()=>levy(i),icon)
+ const [hp,atk,range]=engine?siegeStats[faction]:profiles[faction][i]
+ const boost=1+.12*(site.tier-1)
+ b.title=v+' × '+n+' · HP '+Math.round(hp*boost)+' · Attack '+(atk*boost).toFixed(1)+' · Range '+range+' · '+(engine?'Siege · Strong against walls':counters[nativeRoles[faction][i]])
+ b.classList.toggle('locked',locked)
+ b.can=()=>allows(site,i,true)&&site.o===1&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
+ }
+ }
  if(mode==='Build'&&site){
  const a=site,slot=selectedSlot(a)
  for(const i of [5,0,3]){
@@ -54,7 +61,7 @@ function ui(){
  const a=nodes[sel],u=selected
  statsLine.textContent=u?(u.title||roster[u.i]||'Guard')+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+a.plots.filter(v=>v>=0).length+'/'+a.plots.length+' plots':'Select a site'
  hint.textContent=mode=='Build'?'Choose an empty plot. Build a House to field one more squad.':u?'Soldier selected. Tap terrain to move or a site to attack / reinforce.':a?'Recruit or select a garrison. Drag to pan.':'Select a friendly site or soldier. Capture every hostile site and claim all settlements.'
- baseKind.hidden=run||time>0;tabs.querySelectorAll('button').forEach(b=>{if(b.textContent=='Realm')b.disabled=!!a?.tower});if(a?.tower&&mode=='Realm'){mode='Recruit';dirty=true}
+ baseKind.hidden=run||time>0;tabs.querySelectorAll('button').forEach(b=>{if(b.textContent=='Realm')b.disabled=!!a?.tower&&a.tier<2});if(a?.tower&&a.tier<2&&mode=='Realm'){mode='Recruit';dirty=true}
  if(marketSite&&(marketSite!==a||a.o!==1||end||casting))closeMarket()
  if(dirty)panel()
  if(marketSite)refreshMarket()
@@ -174,6 +181,7 @@ radarToggle.onclick=()=>{
 const dismissMarket=market.querySelector('button')
 dismissMarket.onclick=closeMarket
 dismissMarket.before(tabs)
+market.insertBefore(upgradeBtn,market.lastChild)
 market.insertBefore(shop,market.lastChild)
 market.insertBefore(stationed,market.lastChild)
 const marketButtons=[...tabs.children]
@@ -201,7 +209,14 @@ function openMarket(a){
 }
 function refreshMarket(){
  market.classList.toggle('building',mode==='Build')
- marketButtons[1].hidden=marketSite.tower
+ const tier=marketSite.tier
+ marketButtons[1].hidden=marketSite.tower&&tier<2
+ market.querySelector('strong').textContent=marketSite.place+' · '+['','I','II','III'][tier]
+ upgradeBtn.disabled=tier>=3||stock[0]<tierCost(marketSite)||paused||end||!operational(marketSite)
+ upgradeBtn.textContent=tier===3?'◆ Level III · Fully upgraded':'↑ Level '+(tier+1)+' · '+(tier===1?units[faction][2]:'Catapult')+' · ● '+tierCost(marketSite)
+ upgradeBtn.title='Stronger walls · +12% base HP and attack per tier for garrisoned units'
+ upgradeBtn.hidden=session==='Tutorial'
+
  for(const b of marketButtons)b.classList.toggle('active',b.textContent===mode)
  market.lastChild.textContent=siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'+'+Number(yieldAt(marketSite,0).toFixed(2))+' gold/s · +'+Number(yieldAt(marketSite,1).toFixed(2))+' mana/s')
 }
