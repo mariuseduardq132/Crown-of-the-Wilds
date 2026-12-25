@@ -50,7 +50,7 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise){
  c.save();c.translate(x,y)
  // Two offset support phases keep one boot planted under the hips.
  const vertical=u.heading==='north'||u.heading==='south'
- const legs=u.guard||![0,2,6].includes(u.i)
+ const legs=u.guard?u.skin!==26:![0,2,6].includes(u.i)
  if(walk&&legs&&quality.value!=='Low'){
  c.lineCap='round'
  for(const sign of [-1,1]){
@@ -59,16 +59,25 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise){
  const knee=foot*.48+z*.09+lift*.5
  c.strokeStyle=sign<0?'#281d19':'#50362a';c.lineWidth=z*.115
  c.beginPath();c.moveTo(sign*.07*z,-z*.32)
- if(vertical){c.lineTo(sign*z*.115,rise-lift+foot*.23);c.stroke();continue}
+ if(vertical){
+ const depth=foot*(u.heading==='north'?-.33:.33)
+ c.lineTo(sign*z*.11,-z*.18-lift*.45)
+ c.lineTo(sign*z*.135,rise-lift+depth-.36);c.stroke()
+ c.fillStyle='#63402c';c.fillRect(sign*z*.135-.48,rise-lift+depth-.66,.96,.53)
+ continue
+ }
  c.lineTo(u.face*knee,-z*.17-lift*.45);c.lineTo(u.face*foot,rise-lift-.28)
  c.lineTo(u.face*(foot+z*.075),rise-lift-.28);c.stroke()
  }
  }
- c.rotate(u.face*lean)
- const crop=walk&&legs&&quality.value!=='Low'?pace*.13:0
+ if(vertical){
+ c.rotate(swing*pace*.047)
+ c.translate(0,(u.heading==='north'?-1:1)*(thrust*.36-wind*.22))
+ }else c.rotate(u.face*lean)
+ const crop=walk&&legs&&quality.value!=='Low'?pace*.105:0
  c.drawImage(img,0,0,img.width,img.height*(1-crop),-z*.5,-h,z,h*(1-crop))
  if(u.veterancy){c.fillStyle=u.veterancy===3?'#ffcd47':'#fae7ad';c.fillRect(-1,-h-1,2,.52)}
- if(!vertical&&quality.value!=='Low'&&(thrust||wind||defend||view.z>1.3)){
+ if(!vertical&&quality.value!=='Low'&&(thrust||wind||defend)){
  c.scale(u.face*z/8,z/8);c.translate(1.7-swing*pace*.43+(role===2?thrust*1.6:0),-3.3-wind*.43)
  c.lineCap='round'
  if((defend&&!thrust)||role===3){

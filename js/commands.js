@@ -41,10 +41,7 @@ function panel(){
  run=true;dirty=true;ui()
  })
  const icon=document.createElement('canvas');icon.width=icon.height=96
- if(i===0)mineArt(icon.getContext("2d"),0,0,96)
- else if(i===3)tile(icon.getContext('2d'),i,0,0,0,96)
- else if(i===5)houseArt(icon.getContext('2d'),0,0,96)
-
+ plotArt(icon.getContext('2d'),a,i,0,0,96)
  b.prepend(icon)
  b.can=()=>a.o===1&&operational(a)&&pay(cost)&&!!slot&&a.plots[slot.slot]<0
  }

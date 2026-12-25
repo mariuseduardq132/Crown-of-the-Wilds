@@ -107,6 +107,16 @@ function yardFrame(realm){
  yardFrames.set(realm,img)
  return img
 }
+// Six rows, four nations per row. Reuse the same atlas in the build menu.
+function plotArt(g,a,id,x,y,w){
+ const n=architecture(a),row=(n>=4?3:0)+(id===5?0:id===0?1:2)
+ if(realmPlots.naturalWidth&&Number.isInteger(n)&&n>=0&&n<8){
+ const cuts=[0,255,500,764,1016,1256,1536]
+ g.drawImage(realmPlots,n%4*256,cuts[row],256,cuts[row+1]-cuts[row],x,y,w,w)
+ }else if(id===5)houseArt(g,x,y,w)
+ else if(id===0)mineArt(g,x,y,w)
+ else tile(g,id,0,x,y,w)
+}
 function drawPlots(){
  const moving=!quieterMotion.matches,now=moving?performance.now()/1000:0
  for(const p of lots){
@@ -135,15 +145,14 @@ function drawPlots(){
  for(let j=0;j<9;j++)oval((j-4)*3*t,-Math.sin(Math.PI*t)*(2+j%3),2*(1-t),1.6*(1-t),'#f4cb85aa')
  c.scale(.8+.2*t,.3+.7*t+.22*Math.sin(Math.PI*t))
  }
- if(id===5)houseArt(c,-12,-19,24)
- else if(id===0)mineArt(c,-14,-21,28)
- else tile(c,id,0,-13,-21,26)
+ const width=id===0?27:id===3?25:23
+ plotArt(c,a,id,-width/2,5-width,width)
  if(moving&&t===1){
  for(let j=0;j<3;j++){
  const f=(now*.55+j/3+x)%1
  c.globalAlpha=Math.sin(f*Math.PI)*.68
- if(id===0)oval(5+3*j,-2-5*f,.38,.55,"#ffe28a")
- if(id===5)oval(-6+2*Math.sin(f*4+x),-18-f*10,.6+f*1.6,.8+f*1.3,'#fff2dc')
+ if(id===0)oval(-6+1.6*j,-2-5*f,.38,.55,"#ffe28a")
+ if(id===5)oval(-4+2*Math.sin(f*4+x),-16-f*10,.6+f*1.6,.8+f*1.3,'#fff2dc')
  if(id===3)oval(Math.sin(f*8+x)*5,-15-f*11,.72,.95,'#ffd3ff')
  if(id===2)oval(6+j,-3-f*6,.5,.75,'#fff5b4')
  if(id===1)oval(3+f*7,-6-Math.sin(f*3)*3,.6,.35,'#ffd786')

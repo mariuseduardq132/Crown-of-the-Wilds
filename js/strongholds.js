@@ -47,6 +47,7 @@ function ruin(a,u){
 const occupies=(u,a)=>dist(a,u)<(a.castle?44:37)
 function rebuild(dt){
  for(const a of nodes){
+ a.mending=false
  if(a.attacker===a.o)a.pressure=0
  if(a.pressure>0){
  if(!field.some(u=>u.o===a.attacker&&u.hp>0&&dist(a,u)<=Math.max(60,u.range||0)))a.pressure=0
@@ -74,6 +75,12 @@ function rebuild(dt){
  const amount=dt*(a.o===1&&decree(1)?1.3:1)/(a.castle?12:8)
  a.n=Math.min(a.cap,a.n+(a.cap-1)*amount);a.repair=a.n/a.cap
  if(a.repair>=1){a.rebuilding=false;dirty=true;pulse(a,'Restored',colors[a.o])}
+ }else if(a.o&&a.n<a.cap&&!a.pressure&&!(time-a.hitAt<1.5)&&team.some(u=>u.hp>0&&u.o===a.o&&nodes[u.inside]===a)){
+ // Ordinary repairs preserve the settlement's level, income and build slots.
+ const duration=a.castle?20:a.tower?16:14
+ a.n=Math.min(a.cap,a.n+dt*a.cap*(a.o===1&&decree(1)?1.3:1)/duration)
+ a.mending=a.n<a.cap
+ if(!a.mending){dirty=true;pulse(a,'Restored',colors[a.o])}
  }
  }
 }
@@ -166,7 +173,7 @@ function drawTower(a){
 }
 function scaffolding(a,w){
  c.save();c.translate(a.x,a.y)
- const h=w*(.4+a.repair*.49)
+ const h=w*(a.mending?.15+.28*a.n/a.cap:.4+a.repair*.49)
  c.lineWidth=1.6;c.strokeStyle='#593822'
  for(let i=-1;i<=1;i++){
  c.beginPath();c.moveTo(i*w*.42,2);c.lineTo(i*w*.42,-h);c.stroke()

@@ -24,7 +24,7 @@ with sync_playwright() as pw:
   assert t.evaluate('()=>market.offsetHeight>=shop.offsetHeight+25')
   t.locator('#market').screenshot(path='/tmp/'+kind+'.png')
   t.locator('#market #shop button:enabled').first.click()
-  assert t.evaluate('()=>selected.inside===sel&&defenders(nodes[sel]).length>0')
+  assert t.evaluate('()=>!selected&&!picked.size&&marketSite===nodes[sel]&&defenders(nodes[sel]).length>0')
   t.click('#market [aria-label="Close recruitment"]')
   t.evaluate('()=>selectUnits([])')
  assert t.evaluate("""()=>{

@@ -370,3 +370,11 @@ Each chapter uses eleven consecutive trail segments for twelve flags, ending at 
 Raid targets use the first hostile site along each road. Retreats prefer the closest operational refuge. Difficulty now scales damage half as sharply, with a 30-second minimum between scheduled campaign raids. Emergency defence uses a separate response. Unit prices and production are unchanged.
 
 At sustained pressure, villages fall in 4.5 seconds, towers in 5.5 and keeps in 7 before bonuses. Occupation still takes 2.5 uncontested seconds. The objective ring shows remaining walls, occupation or repair. Approach paving is baked into the terrain. Use python3 tests/fronts.py to check full-range attacks, breach timing and raid routes.
+
+## 0.29.0 — Garrison response and faction buildings
+
+Guards respond out to the ranged attacker's actual reach and deploy toward the threat. Melee fighters close to contact before hitting units. Survivors return to their post. Damaged occupied sites mend when safe, using a full health bar duration of 14 seconds for villages, 16 for towers and 20 for castles before bonuses. A breached site still uses the separate occupation and rebuilding phases.
+
+The realm-plots sprite atlas provides 24 faction-specific structures for the map and build cards. Run tests/realm_plots.py and tests/clash.py with Python and Playwright Chromium for art, garrison, contact and repair regression checks.
+
+Recruitment keeps the active market open without assigning orders or selecting the new squad. Tutorial prompts still close the market. The walking atlases contain front, back and profile illustrations for the 24 national classes and seven creature types. Left uses a mirrored right profile. Creature specialists share species art with a faction badge. The renderer caches each direction at miniature resolution. Run tests/market.py and tests/directions.py for the updated purchase and facing checks.

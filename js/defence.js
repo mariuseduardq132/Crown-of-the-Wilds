@@ -1,14 +1,21 @@
 // A sortie remembers its settlement by index so it survives a save/load cycle.
+function threatensSite(v,a){
+ if(v.o===a.o||v.hp<=0||sheltered(v))return false
+ const d=dist(v,a)
+ if(d<36)return true
+ if(v.dest===a&&d<=Math.max(55,v.range+2))return true
+ return v.range>=28&&d<=v.range&&(!v.path.length||v.dest===a)&&straight(v,a)
+}
 function respondToSieges(){
  if(state.peace>time)return
  for(let i=0;i<nodes.length;i++){
  const a=nodes[i]
  if(!a.o)continue
- const threat=field.some(v=>v.o!==a.o&&v.hp>0&&dist(v,a)<(v.dest===a?55:36))
+ const threat=field.find(v=>threatensSite(v,a))
  if(!threat)continue
  const guards=defenders(a)
  if(!guards.length)continue
- deploy(guards,a)
+ deploy(guards,a,straight(a,threat)?[threat]:astar(a,threat))
  for(const u of guards){
  u.post=i;u.returnAfter=time+1;u.company=0;u.reinforce=false;u.detour=0
  }
@@ -19,16 +26,17 @@ function defendPost(u,dt){
  const a=nodes[u.post]
  if(!a||a.o!==u.o){u.post=null;u.home=null;return false}
  let t=nearest(u,u.range)
- if(!t&&dist(u,a)<78){
+ if(!t||dist(t,a)>Math.max(72,t.range+8)){
+ t=null
  let best=Infinity
  for(const v of field){
- if(v.o===u.o||v.hp<=0||sheltered(v)||dist(v,a)>64)continue
+ if(v.o===u.o||v.hp<=0||sheltered(v)||dist(v,a)>Math.max(64,v.range+6))continue
  const d=dist(u,v)
  if(d<best){best=d;t=v}
  }
  }
  let goal=a
- if(t&&dist(t,a)<72){
+ if(t&&dist(t,a)<=Math.max(72,t.range+8)){
  u.returnAfter=time+1
  if(dist(u,t)<=u.range){fight(u,t,dt);return true}
  goal=t
@@ -43,6 +51,20 @@ function defendPost(u,dt){
 
 // Keep firing while stepping behind a nearby melee screen. Never kite alone.
 function fight(u,t,dt){
+ // Melee detection starts the charge. Only the front ranks can strike.
+ if(u.range<28&&t.hp!=null){
+ const d=dist(u,t),reach=classOf(u)===2?11:8.6
+ if(d>reach||!straight(u,t)){
+ const p=straight(u,t)?t:passage(u,t)
+ const gap=dist(u,p)
+ if(gap){
+ const step=Math.min(gap,p===t?d-7.1:gap,u.speed*dt*marchRate*(u.slow>0?.48:1)*(u.haste>time?1.55:1)*(u.stance===1?.85:1.16))
+ u.x+=(p.x-u.x)*step/gap;u.y+=(p.y-u.y)*step/gap
+ }
+ u.closingAt=time
+ return
+ }
+ }
  readyStrike(u,t)
  if(u.range<28||t.hp==null||t.hp<=0)return
  const d=dist(u,t)

@@ -15,8 +15,8 @@ function nameSettlements(){
 }
 // Ground-level objective ring. The gap points toward the gate.
 function objectiveRing(a,w){
- const taking=a.ruin,building=a.rebuilding,blocked=taking&&a.contested
- const ratio=clamp(taking?a.occupation/2.5:building?a.repair:a.n/a.cap,0,1)
+ const taking=a.ruin,building=a.rebuilding||a.mending,blocked=taking&&a.contested
+ const ratio=clamp(taking?a.occupation/2.5:a.rebuilding?a.repair:a.n/a.cap,0,1)
  const ink=blocked?'#ffbf43':taking?colors[a.claim]:building?'#86ffb6':'#ff7749'
  const first=Math.PI*.64,last=Math.PI*2.36
  c.save();c.translate(a.x,a.y+1);c.scale(1,.48);c.lineCap='round'
@@ -62,7 +62,7 @@ function drawSettlement(a,i){
  }
  c.restore()
  const siege=a.pressure>0||time-a.hitAt<1.2
- if(siege||a.ruin||a.rebuilding)objectiveRing(a,w)
+ if(siege||a.ruin||a.rebuilding||a.mending)objectiveRing(a,w)
  const damage=a.ruin||a.rebuilding?0:1-a.n/a.cap
  c.save()
  if(damage>.08||a.rebuilding){
@@ -83,7 +83,7 @@ function drawSettlement(a,i){
  const lip=aprons.get(a)
  if(lip)c.drawImage(lip,x-45,y-28,90,50)
  pennant(a,w);settlementLights(a,w)
- if(a.rebuilding)scaffolding(a,w)
+ if(a.rebuilding||a.mending)scaffolding(a,w)
  if(damage>.12){
  c.save();c.translate(x,y)
  for(let j=0;j<damage*28;j++){
@@ -104,7 +104,7 @@ function drawSettlement(a,i){
  }
  }
  }
- for(let j=0;j<damage*18;j++){
+ for(let j=0;!a.mending&&j<damage*18;j++){
  const t=(time*.68+j*.619)%1,dx=Math.sin(j%4*11+i)*w*.28+t*t*7,dy=-h*(.46-.31*damage)-t*23
  c.globalAlpha=.92*(1-t)
  c.fillStyle=t>.32?'#302e35':j%2?'#ff8224':'#ffce53'
@@ -133,7 +133,7 @@ function drawSettlement(a,i){
  c.beginPath();c.moveTo(x-width/2+1,ty-size+.57);c.lineTo(x+width/2-1,ty-size+.57);c.stroke()
  c.fillStyle=active?'#321b09':'#fff1c8';c.fillText(label,x,ty)
  if(!a.ruin)bar(x,ty+3,a.n/a.cap,damage>.6?'#ff764d':k)
- if(!a.ruin&&(active||a.pressure>0||a.rebuilding)){
+ if(!a.ruin&&(active||a.pressure>0||a.rebuilding||a.mending)){
  c.font='bold 6px Georgia';c.lineWidth=1.6;c.strokeStyle='#14191d';c.fillStyle='#fff3cf'
  const hp=Math.ceil(a.n)+' / '+a.cap
  c.strokeText(hp,x,ty+12);c.fillText(hp,x,ty+12)

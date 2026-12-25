@@ -66,8 +66,8 @@ function purchase(i,realm=false){
  organise(recruits)
  for(const u of recruits){u.assigned=true;enter(u,a)}
  if(!realm)chosen=i
- if(session==='Tutorial'){closeMarket();selectUnits([])}
- else selectUnits(recruits)
+ if(session==='Tutorial')closeMarket()
+ selectUnits([])
  run=true;dirty=true;ui()
 }
 function recruit(i){purchase(i)}
@@ -297,7 +297,7 @@ function separate(dt){
  let b=bins[cellOf(u.x,u.y)];b.splice(b.indexOf(u),1)
  let dx=u.wantX-u.x,dy=u.wantY-u.y
  const march=formations.get(u.company)
- const stay=march?.road&&march.path.length&&onRoadAt(u.x,u.y)&&dist(u,march.goal)>56&&dist(u,march)<36
+ const stay=u.closingAt!==time&&march?.road&&march.path.length&&onRoadAt(u.x,u.y)&&dist(u,march.goal)>56&&dist(u,march)<36
  if((!stay||onRoadAt(u.wantX,u.wantY))&&freeSpot(u.wantX,u.wantY)){u.x=u.wantX;u.y=u.wantY}
  else{
  const sign=u.id%2?1:-1

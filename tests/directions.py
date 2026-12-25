@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  t.click('#start');t.locator('.flag').first.click()
  t.click('.pin.active')
  t.wait_for_function('()=>ground&&worksite.naturalWidth&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
- t.wait_for_function('()=>nationals.naturalWidth&&sheet.naturalWidth')
+ t.wait_for_function('()=>nationals.naturalWidth&&sheet.naturalWidth&&marchArt.every(i=>i.naturalWidth)')
  print(t.evaluate("""()=>{
  const u=enlist(nodes[0],0,0),images=new Set()
  field=[u];u.inside=-1
@@ -37,6 +37,15 @@ with sync_playwright() as pw:
  u.cd=.1;readyStrike(u,{x:u.x-x,y:u.y-y})
  if(u.heading===h)throw Error('target '+h)
  u.aimTime=-1
+ }
+ for(let id=0;id<31;id++){
+ const v=id<24?enlist(nodes[0],Math.floor(id/3),id%3):spawn(nodes[0],id-24)
+ const frames=new Set()
+ for(const [x,y] of [[0,-1],[0,1],[-1,0],[1,0]]){
+ faceAlong(v,x,y)
+ frames.add(miniature(v).toDataURL())
+ }
+ if(frames.size!==4)throw Error('views '+id)
  }
  if(images.size!==4)throw Error('duplicate views')
  window.proof=canvas.toDataURL()

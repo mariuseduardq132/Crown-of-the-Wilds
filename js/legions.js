@@ -1,4 +1,30 @@
 const atlasCache=new Map()
+const marchArt=['wilds','shores','hosts'].map(name=>{
+ const img=new Image()
+ img.onload=()=>{atlasCache.clear();dirty=true;loop.still=false}
+ img.src='assets/models/units/march-'+name+'.png'
+ return img
+})
+function uniform(g,u,axis,nation){
+ const native=u.guard&&u.skin>=18&&u.skin<42
+ const id=native?u.skin-18:u.i
+ const page=native?Math.floor(id/12):2
+ const sheet=marchArt[page]
+ if(!sheet?.naturalWidth||!Number.isInteger(id)||id<0||(!native&&(u.guard||id>6&&id!==12)))return false
+ const index=native?id%12:id===12?11:id
+ const row=Math.floor(index/2),col=index%2*3+(axis===3?0:axis===2?1:2)
+ const cuts=[[0,207,421,626,836,1023,1254],[0,202,415,625,832,1032,1254],[0,201,414,626,828,1046,1254]][page]
+ const left=page===2&&row===1&&col===2?394:col*209
+ const right=page===2&&row===1&&col===1?394:(col+1)*209
+ if(axis===0)g.scale(-1,1)
+ g.imageSmoothingQuality='high'
+ g.drawImage(sheet,left+1,cuts[row]+1,right-left-2,cuts[row+1]-cuts[row]-2,-37,-37,74,74)
+ if(!native&&u.skin>=74){
+ g.fillStyle=tones[nation];g.strokeStyle='#352313';g.lineWidth=1.5
+ g.beginPath();g.moveTo(-20,5);g.lineTo(-10,5);g.lineTo(-10,14);g.lineTo(-15,19);g.lineTo(-20,14);g.closePath();g.fill();g.stroke()
+ }
+ return true
+}
 function miniature(u){
  const nation=u.nation??u.banner??(u.o===1?faction:enemy)
  const axis=u.heading==='north'?2:u.heading==='south'?3:Number(u.face>0)
@@ -7,6 +33,7 @@ function miniature(u){
  const im=document.createElement('canvas');im.width=im.height=76
  const g=im.getContext('2d')
  g.translate(38,38)
+ if(uniform(g,u,axis,nation)){atlasCache.set(key,im);return im}
  if(u.heading==='north'||u.heading==='south'){
  drawAxial(g,u,nation,u.heading==='north')
  atlasCache.set(key,im);return im
@@ -36,7 +63,10 @@ function drawRanks(){
  const thrust=age<.34?Math.sin(Math.PI*(.28+.72*age/.34))**2:0
  const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
  const impact=clamp(u.hit/.15,0,1)
- let x=u.x+(u.aimX??u.face)*reach-u.face*impact*.58,y=u.y-rise+(u.aimY||0)*reach*.65
+ const aimX=u.aimX??u.face,aimY=u.aimY||0
+ const sway=walking?Math.sin(beat)*pace*.16:0
+ let x=u.x+aimX*(reach-impact*.58)-(u.dirY||0)*sway
+ let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
  if(walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
  const puff=(time*2.2+u.phase)%1

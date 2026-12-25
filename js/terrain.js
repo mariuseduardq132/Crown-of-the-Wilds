@@ -428,3 +428,6 @@ function river(g){
  }
  g.restore()
 }
+const realmPlots=new Image()
+realmPlots.onload=()=>{dirty=true;loop.still=false}
+realmPlots.src='assets/models/buildings/realm-plots.png'
