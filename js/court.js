@@ -13,7 +13,7 @@ function openCourt(){
  const f=faction,m=medals[f],cash=balance(f)
  courtTitle.textContent=factions[f]
  courtGold.textContent=cash+' ★ available'
- courtLedger.textContent=m.scores.reduce((a,b)=>a+b,0)+' / 42 stars earned    ·    '+courtCost(m)+' / 21 spent on decrees'
+ courtLedger.textContent=m.scores.reduce((a,b)=>a+b,0)+' / 72 stars earned    ·    '+courtCost(m)+' / 21 spent on decrees'
  courtCards.replaceChildren()
  decrees.forEach(([cost,title,detail],i)=>{
  const owned=m.edicts.includes(i)

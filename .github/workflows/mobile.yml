@@ -1,7 +1,8 @@
 name: Mobile game
 on:
+  # GitHub Pages also serves the main branch directly.
   push:
-    branches: [main]
+    branches: [mobile-release]
   workflow_dispatch:
 permissions:
   contents: read

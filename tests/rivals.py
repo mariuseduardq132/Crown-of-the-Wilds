@@ -40,7 +40,7 @@ with sync_playwright() as pw:
  house.o=2
  for(let j=0;j<12;j++)developRealm()
  check(sites.every(a=>a.plots.length===parcelCount(a)),'plots')
- check([0,1,2,3,5].every(i=>sites.some(a=>built(a,i)))&&fort.tier===2,'industry')
+ check([0,3,5].every(i=>sites.some(a=>built(a,i)))&&fort.tier===1&&sites.every(a=>a.plots.every(i=>[-1,0,3,5].includes(i))),'industry')
  check(built(house,5)>0,'house not replaced')
  time=2;draw()
  return sites.map(a=>[a.place,a.plots])

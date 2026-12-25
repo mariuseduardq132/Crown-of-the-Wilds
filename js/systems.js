@@ -2,7 +2,7 @@ const regions=['Primordial Forest','Frozen Kingdom','Spirit Desert','Dark Marsh'
 const wardens=['Thornheart','Winter Maw','Glass Fang','Mire King','Ash Titan','Leviathan','Ruby Talon','The Last Oracle']
 const climate=['Rain','Snow','Dust','Mist','Embers','Squall','Leaves','Starlight']
 const elements=['Water','Earth','Frost','Earth','Venom','Arcane','Fire','Iron','Venom','Iron','Water','Fire','Arcane']
-const sitesList=['Barracks','Academy','Forge','Mine','Warehouse','Magic tower','Training hall','Altar','Portal']
+const sitesList=['Barracks','Academy','Forge','Treasury','Warehouse','Magic tower','Training hall','Altar','Portal']
 const rarities=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Divine']
 
 const styles=['Greenwatch','Glacial lore','Dune steel','Soul drain','Molten core','Ocean song','Skycraft','Star charts']
@@ -61,7 +61,7 @@ const mageIncome=a=>operational(a)?2*Number(!!a.tower)+Number(a.extra.includes(5
 function yieldAt(a,i){
  if(!operational(a))return 0
  const base=i===0?(a.castle?3:a.tower?1:2):Number(a.castle)+mageIncome(a)
- const plots=2*built(a,i===0?0:3)+built(a,2)
+ const plots=2*built(a,i===0?0:3)
  const extra=i===0?Number(a.extra.includes(3)):(a.extra.includes(7)?.8:0)
  const multiplier=(i===0&&a.o===1&&decree(2)?1.15:1)*(1+(a.tier-1)*.65)
  return (base+plots+extra)*multiplier

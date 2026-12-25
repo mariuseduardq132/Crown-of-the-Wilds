@@ -21,11 +21,11 @@ with sync_playwright() as pw:
  const keep=nodes[0],fort=nodes.find(a=>a.o===2&&a.castle)
  for(const a of [keep,fort]){
  check(yieldAt(a,0)===3&&yieldAt(a,1)===1,'keep production')
- a.plots=[0,3,2]
- check(yieldAt(a,0)===6&&yieldAt(a,1)===4,'plots')
- a.plots=[1,-1,-1]
- check(priceAt(0,true,a)===90,'discount')
- a.plots.fill(-1)
+ a.plots=[0,3,-1]
+ check(yieldAt(a,0)===5&&yieldAt(a,1)===3,'plots')
+ a.extra.push(0)
+ check(priceAt(0,true,a)===80,'discount')
+ a.extra.pop();a.plots.fill(-1)
  }
  for(let role=0;role<3;role++){
  const price=[100,120,180][role]

@@ -20,7 +20,7 @@ with sync_playwright() as pw:
  def plot(i):
   p=t.evaluate("i=>{const a=lots.filter(p=>p.a===nodes[0])[i],r=map.getBoundingClientRect();return [r.x+a.x*r.width/640,r.y+(a.y-6)*r.height/332]}",i)
   t.mouse.click(*p)
- for i,name in enumerate(['House','Mint','Sanctum']):
+ for i,name in enumerate(['House','Mine','Sanctum']):
   plot(i);t.click('#shop button:has-text("'+name+'")')
  t.screenshot(path='/tmp/built17.png')
  assert t.evaluate("""()=>{

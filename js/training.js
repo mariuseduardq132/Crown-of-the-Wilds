@@ -32,7 +32,7 @@ function lessonTarget(){
  if(target.ruin)return [7,'Secure the ruins','The walls have fallen. Keep your squad nearby until the village changes hands.']
  if(team.some(u=>u.o===1&&u.dest===target))return [6,'March and siege','Your soldiers follow the road and attack automatically. Watch the wall bar beneath Frostford. Use the speed button to march faster.']
  if(!built(homeBase,5)){
- if(marketSite===homeBase&&mode==='Build')return [1,'Build a House','Click House. It costs ' + plotCosts[5][0] + ' coins and increases your limit from four squads to five. Mints produce coins and Sanctums produce mana.',findCard('House')]
+ if(marketSite===homeBase&&mode==='Build')return [1,'Build a House','Click House. It costs ' + plotCosts[5][0] + ' coins and increases your limit from four squads to five. Mines produce coins and Sanctums produce mana.',findCard('House')]
  return [0,'Prepare your keep','Click the glowing + beside Crown Keep. Castles have three plots. Villages and mage towers have two.']
  }
  if(!team.some(u=>u.o===1)){

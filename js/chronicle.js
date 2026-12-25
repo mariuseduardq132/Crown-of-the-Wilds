@@ -7,10 +7,10 @@ const contracts=[
  ['The gilded key','Save coins','coin',350],
  ['Camp at the ford','Build training halls','train',1],
  ['Take the harbor','Control castles','fort',2],
- ['Icebound','Build a market','farm',1],
+ ['Icebound','Build a house','housing',1],
  ['Storm lanterns','Scout the entire valley','scout',1],
- ['The winter mint','Build a mint','mint',1],
- ['Longboats','Build two sawmills','wood',2],
+ ['Winter gold','Build a mine','mine',1],
+ ['Longboats','Build two houses','housing',2],
  ['North wind','Win with high morale','morale',85],
  ['Whispering glacier','Craft equipment pieces','gear',2],
  ['Oath of the watch','Build an academy','academy',1],
@@ -34,7 +34,7 @@ function contract(){
  const entry=contracts[(faction*14+level)%contracts.length]
  const count=n=>owned().filter(v=>v.extra.includes(n)).length
  const building=n=>owned().reduce((s,v)=>s+built(v,n),0)
- const current={scout:Number(visited.filter(Boolean).length==nodes.length),trade:+state.trade,mana:stock[1],tier:Math.max(0,...owned().map(v=>v.tier)),loss:state.loss,coin:stock[0],train:count(6),fort:owned().filter(v=>v.castle).length,farm:building(2),mint:building(0),wood:building(1),morale:state.morale,gear:state.gear.filter(Boolean).length,academy:count(1),rep:state.rep,time,peace:+!!state.pact,mine:count(3),sanctum:building(3),tech:state.tech,tower:count(5),friends:+state.allies,land:owned().length,relic:state.gear[3],portal:count(8),veteran:+team.some(u=>u.o===1&&u.veterancy),altar:count(7)}
+ const current={scout:Number(visited.filter(Boolean).length==nodes.length),trade:+state.trade,mana:stock[1],tier:Math.max(0,...owned().map(v=>v.tier)),loss:state.loss,coin:stock[0],train:count(6),fort:owned().filter(v=>v.castle).length,housing:building(5),morale:state.morale,gear:state.gear.filter(Boolean).length,academy:count(1),rep:state.rep,time,peace:+!!state.pact,mine:building(0),sanctum:building(3),tech:state.tech,tower:count(5),friends:+state.allies,land:owned().length,relic:state.gear[3],portal:count(8),veteran:+team.some(u=>u.o===1&&u.veterancy),altar:count(7)}
  const [name,label,key,n]=entry,v=current[key],done=['loss','time'].includes(key)?v<n:v>=n
  return {done,name,atVictory:['loss','time','morale'].includes(key),text:name+' — '+label+' ('+Math.floor(v)+' / '+n+')'}
 }
@@ -87,11 +87,11 @@ function campaignJournal(){
  notes.textContent='Capture every site to win. Earn 3 stars within the first time limit, 2 within the second, or 1 for finishing. Larger maps allow more time.'
  const history=readRecord('wilds.notes'+faction,{})
  choices.style.display='block'
- for(let i=0;i<14;i++){
+ for(let i=0;i<24;i++){
   const row=document.createElement('div'),stars=medals[faction].scores[i]
   const best=history[i]?.best
   row.className='record'
-  const name=places[route[i+1]][(i+1)%2]
+  const name=missionLabel(i+1)
   const title=document.createElement('b'),result=document.createElement('span')
   title.textContent=(i+1)+' · '+name+(history[i]?.order?' ✓':'')
   result.textContent=i>progress[faction]?'Locked':!stars?'Available':(Number.isFinite(best)?clockText(best)+'  ':'')+'★'.repeat(stars)+'☆'.repeat(3-stars)

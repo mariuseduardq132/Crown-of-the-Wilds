@@ -66,3 +66,62 @@ function walkablePoint(p){
 function siteAt(p){
  return nodes.find(n=>(n.tower&&Math.abs(n.x-p.x)<16&&n.y-p.y>=0&&n.y-p.y<47)||dist({x:n.x,y:n.y-9},p)<(n.castle?24:18))
 }
+
+// Prefer short, authored roads. Joining different components first preserves
+// access to every site, including the optional mage tower.
+function thinRoads(){
+ const group=nodes.map((_,i)=>i),degree=nodes.map(()=>0),edges=[],chosen=[]
+ for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+ const a=nodes[i],b=nodes[j],length=dist(a,b)
+ const existing=links.some(([x,y])=>x===i&&y===j||x===j&&y===i)
+ const bank=(a.y-waterY(a.x))*(b.y-waterY(b.x))<0
+ const bypass=nodes.some(p=>p!==a&&p!==b&&dist(a,p)+dist(p,b)<length+13)
+ edges.push({i,j,cost:length+(bank?34:0)+(existing?0:52)+(bypass?300:0)})
+ }
+ edges.sort((a,b)=>a.cost-b.cost)
+ const room=i=>degree[i]<(nodes[i].castle||i===0?2:3)
+ function add(i,j){
+ chosen.push([i,j]);degree[i]++;degree[j]++
+ const old=group[j]
+ for(let k=0;k<group.length;k++)if(group[k]===old)group[k]=group[i]
+ }
+ for(const {i,j} of edges)if(group[i]!==group[j]&&room(i)&&room(j))add(i,j)
+ // One optional flank on larger maps, away from existing junctions.
+ if(nodes.length>=8)for(const {i,j,cost} of edges){
+ if(cost>265)break
+ if(degree[i]===1&&degree[j]===1&&!chosen.some(([x,y])=>x===i&&y===j)){
+ add(i,j);break
+ }
+ }
+ links=chosen
+}
+
+// Gilded route with a dark edge, direction chevrons and a destination ring.
+function marchLine(start,points,hostile,alpha=1){
+ if(!points.length)return
+ const size=1/Math.sqrt(view.z),tone=hostile?'#ff9b66':'#ffdf89'
+ c.save();c.globalAlpha=alpha;c.lineCap=c.lineJoin='round'
+ c.beginPath();c.moveTo(start.x,start.y)
+ for(let i=0;i<points.length-1;i++){
+ const a=points[i],b=points[i+1]
+ c.quadraticCurveTo(a.x,a.y,(a.x+b.x)/2,(a.y+b.y)/2)
+ }
+ const end=points.at(-1)
+ c.lineTo(end.x,end.y)
+ c.strokeStyle='#27180eda';c.lineWidth=3.1*size;c.stroke()
+ c.strokeStyle=tone;c.lineWidth=1.28*size;c.stroke()
+ let next=(quieterMotion.matches?10:performance.now()*.012%20)*size,prev=start
+ for(const p of points){
+ const len=dist(prev,p)
+ while(len>0&&next<len){
+ const dx=p.x-prev.x,dy=p.y-prev.y
+ c.save();c.translate(prev.x+dx*next/len,prev.y+dy*next/len);c.rotate(Math.atan2(dy,dx));c.scale(size,size)
+ c.beginPath();c.moveTo(-2,-2.1);c.lineTo(1,0);c.lineTo(-2,2.1)
+ c.lineWidth=2.8;c.strokeStyle='#422310';c.stroke();c.lineWidth=1.5;c.strokeStyle='#fff3c0';c.stroke();c.restore()
+ next+=20*size
+ }
+ next-=len;prev=p
+ }
+ c.beginPath();c.arc(end.x,end.y,5*size,0,Math.PI*2);c.strokeStyle='#261509';c.lineWidth=3*size;c.stroke();c.lineWidth=1.5*size;c.strokeStyle=tone;c.stroke()
+ c.restore()
+}

@@ -16,7 +16,7 @@ function readRecord(key,otherwise){
 const medals=factions.map((_,f)=>{
  const history=readRecord('wilds.notes'+f,{})
  const saved=readRecord('wilds.medals'+f,null)
- const scores=Array.from({length:14},(_,j)=>Math.max(saved?.scores[j]||0,history[j]?.stars||0,j<progress[f]?1:0))
+ const scores=Array.from({length:24},(_,j)=>Math.max(saved?.scores[j]||0,history[j]?.stars||0,j<progress[f]?1:0))
  const gifts=saved?.gifts||gates.map(g=>progress[f]>=g)
  return {scores,gifts,paid:saved?.paid||[],edicts:saved?.edicts||[]}
 })
@@ -56,7 +56,7 @@ function importMedals(d){
  })
 }
 function validMedals(v){
- return Array.isArray(v)&&v.length===8&&v.every(m=>Array.isArray(m?.scores)&&m.scores.length===14&&m.scores.every(n=>Number.isInteger(n)&&n>=0&&n<=3)&&Array.isArray(m.gifts)&&m.gifts.length===7&&m.gifts.every(x=>typeof x==='boolean')&&Array.isArray(m.paid)&&m.paid.every(i=>Number.isInteger(i)&&i>=2&&i<=6)&&new Set(m.paid).size===m.paid.length&&validCourt(m)&&courtCost(m)+m.paid.reduce((n,i)=>n+starPrices[i],0)<=m.scores.reduce((a,b)=>a+b,0))
+ return Array.isArray(v)&&v.length===8&&v.every(m=>Array.isArray(m?.scores)&&[14,24].includes(m.scores.length)&&m.scores.every(n=>Number.isInteger(n)&&n>=0&&n<=3)&&Array.isArray(m.gifts)&&m.gifts.length===7&&m.gifts.every(x=>typeof x==='boolean')&&Array.isArray(m.paid)&&m.paid.every(i=>Number.isInteger(i)&&i>=2&&i<=6)&&new Set(m.paid).size===m.paid.length&&validCourt(m)&&courtCost(m)+m.paid.reduce((n,i)=>n+starPrices[i],0)<=m.scores.reduce((a,b)=>a+b,0))
 }
 function refreshGuild(){
  const f=faction

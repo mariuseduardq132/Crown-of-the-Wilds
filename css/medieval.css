@@ -177,3 +177,39 @@ body:has(#game.training) #manageBtn{display:none}
  #game.training #fieldTools #stanceBtn{min-height:40px;font-size:15px!important}
  #game.training #lesson button{min-height:30px}
 }
+#game #clockBar,#game #score{border-radius:1.4em;background:linear-gradient(#352418ee,#1a120def);box-shadow:0 2px 6px #160a0577;padding:.32em .85em;font:600 max(11px,1.05cqw) Georgia}
+#game #clockBar{pointer-events:auto}
+#game #market.building #shop{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6cqw}
+#game #market.building #shop button{max-width:none}
+@media(min-width:751px){
+ #game #market.building{width:46cqw}
+ #game #market.building #shop small{font-size:.92cqw}
+}
+#map{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+@media(pointer:coarse) and (orientation:landscape){
+ #game{width:min(97vw,183dvh)}
+ #game #fieldTools button,#game #fieldTools #baseKind{min-height:26px;font-size:max(11px,1.15cqw)!important}
+ #game #market #tabs button{min-height:23px;font-size:12px}
+ #game #market #shop button,#game #market #shop small,#game #market.building #shop small{font-size:11px}
+ #game #market #shop{height:auto;min-height:75px}
+}
+#atlas .pin{width:5.2cqw;height:5.5cqw;min-height:0;min-width:0}
+#atlas .pin:before{left:10%;width:7%;height:100%;top:0;background:linear-gradient(90deg,#78501d,#ffe59a,#965c1c);border-radius:1cqw}
+#atlas .pin i,#atlas .pin:disabled:not(:first-of-type) i{
+ position:absolute;left:15%;top:4%;width:83%;height:71%;padding:0 12% 0 0;
+ background:linear-gradient(105deg,#150c0844,#fff6b04a 38%,#26140944 68%,#fff5bf55),var(--tone);
+ clip-path:polygon(0 0,40% 4%,70% 12%,100% 5%,81% 52%,100% 94%,65% 100%,30% 92%,0 96%);
+ font:bold 1.92cqw Georgia;color:#fff4bb;border:0
+}
+#atlas .pin:disabled{--tone:#685f4d!important}
+#atlas .pin.active i{--tone:#b32f17}
+#atlas .pin.finale i{font-size:2.55cqw}
+#atlas .pin em{position:absolute;top:-2.1cqw;left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1;font:bold 1.45cqw Georgia;color:#ffd659;letter-spacing:.1cqw;background:#271604df;padding:.06cqw .38cqw;border:1px solid #c9974e;border-radius:1cqw;text-shadow:0 1px 2px #351709}
+#atlas .pin.active:after{bottom:147%}
+#atlas .pin span{top:92%;font-size:max(10px,1.25cqw)}
+#atlas .pin.finale span{display:block!important}
+@media(max-width:600px) and (orientation:portrait){
+ #atlas .pin{width:7cqw;height:7cqw}
+ #atlas .pin em{font-size:2cqw;top:-3cqw}
+ #atlas .pin:not(.active):not(:hover) span{display:none!important}
+}

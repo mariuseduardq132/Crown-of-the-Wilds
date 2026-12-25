@@ -106,49 +106,67 @@ function selectRealm(){
  factions.forEach((f,i)=>{if((i>>2)!=pageRealm)return
  let b=document.createElement('button');b.className='flag'
  b.style.cssText='--tone:'+tones[i]+';--shade:'+shades[i]+';--offset:'+(i%4)*100/3+'%'
- b.innerHTML='<div class=portrait></div><span>0'+(i+1)+' · '+['HUMANS','ICE ELVES','SCORPIONS','MONSTERS','DWARVES','SIRENS','EAGLES','OWLS'][i]+'</span><b>'+f+'</b><p>'+['Northwest','Northeast','Southwest','Southeast'][i%4]+'　◆　'+progress[i]+' / 14</p>'
+ b.innerHTML='<div class=portrait></div><span>0'+(i+1)+' · '+['HUMANS','ICE ELVES','SCORPIONS','MONSTERS','DWARVES','SIRENS','EAGLES','OWLS'][i]+'</span><b>'+f+'</b><p>'+['Northwest','Northeast','Southwest','Southeast'][i%4]+'　◆　'+progress[i]+' / 24 levels</p>'
  b.onclick=()=>{faction=i;showWorld()};flags.append(b)
  })
 }
-function showWorld(ch=progress[faction]>=6?1:0){
- if(typeof ch!='number')ch=progress[faction]>=6?1:0
+const campaignStops=[
+ [[17,22],[34,33],[50,19],[68,31],[84,20],[90,49],[81,75],[64,66],[48,81],[31,66],[15,76],[50,50]],
+ [[14,22],[26,42],[13,69],[32,81],[42,62],[60,78],[83,73],[89,46],[80,21],[59,29],[40,16],[50,50]]
+]
+function missionLabel(j){
+ const k=(j-1)%12
+ if(!k&&j===1)return places[faction][0]
+ if(k===11)return j===12?'The Four Roads':'Crown of the Realms'
+ const local=['Landing Point','Borderwatch','Dawn Ridge','Silver Ford','Stone Gate','Windward','Red Vale','Glass Creek','High Pass','Cinderwatch','Last Crossing']
+ if([4,6,10].includes(k))return places[route[j]][0]
+ return local[k]
+}
+function showWorld(ch=progress[faction]>=12?1:0){
+ if(typeof ch!='number')ch=progress[faction]>=12?1:0
  screenOf(world);chapter=ch
  const circle=[0,1,3,2],startIdx=circle.indexOf(faction%4),homeBase=faction<4?0:4
  const rivals=[1,2,3,4,5,6,7].map(d=>circle[(startIdx+d)%4]+(d<4?homeBase:4-homeBase))
- route=[faction,...rivals.flatMap(n=>[n,n])]
+ route=[faction,...[0,0,0,0,0,1,1,1,2,2,2,2,3,3,3,4,4,5,5,5,6,6,6,6].map(i=>rivals[i])]
  const done=progress[faction]
- realmTitle.textContent=factions[faction]+' · '+(done==14?'Complete':done+' / 14')
- march.textContent=done==14?'Replay 1':'Mission '+(done+1)+' ›'
- march.onclick=()=>battle(done%14)
+ realmTitle.textContent=factions[faction]+' · '+(done==24?'Complete':done+' / 24 levels')
+ march.textContent=done==24?'Replay':'Continue ›'
+ march.onclick=()=>battle(done%24)
  atlas.classList.toggle('distant',!!homeBase!==!!ch)
  chapters.replaceChildren()
  for(let i=0;i<2;i++){
  let b=document.createElement('button')
- b.textContent=(i?'II · ':'I · ')+((!!homeBase!==!!i)?'The Far Shores':'The Wilds')+(i&&done<6?' · Win 6':'')
- b.disabled=i==1&&done<6;b.classList.toggle('current',ch==i)
+ b.textContent=(i?'II · ':'I · ')+((!!homeBase!==!!i)?'The Far Shores':'The Wilds')+(i&&done<12?' · Win 12':'')
+ b.disabled=i==1&&done<12;b.classList.toggle('current',ch==i)
  b.onclick=()=>showWorld(i);chapters.append(b)
  }
  const shopLink=document.createElement('button')
  shopLink.id='openGuildBtn';shopLink.textContent='Unlock recruits · '+balance(faction)+' ★';shopLink.onclick=openGuild;chapters.append(shopLink)
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
  button(chapters,'Journal',campaignJournal).id='journalBtn'
- const nums=ch?[7,8,9,10,11,12,13,14]:[0,1,2,3,4,5,6]
- const locate=j=>sites[route[j]%4][j%2]
- // Rounded trails with a dark underlay for legibility on snow and sand.
- const trail=nums.map((j,i)=>{
-  const [x,y]=locate(j)
-  if(!i)return 'M'+x+' '+y
-  const [px,py]=locate(nums[i-1])
-  const bend=(i%2?1:-1)*Math.min(5,Math.hypot(x-px,y-py)*.12)
-  return 'Q'+((x+px)/2+bend)+' '+((y+py)/2-bend*1.6)+' '+x+' '+y
- }).join(' ')
- atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+trail+'" fill="none" stroke="#351f11aa" stroke-width=".92"/><path d="'+trail+'" fill="none" stroke="#ffda86" stroke-width=".53" stroke-linecap="round" stroke-dasharray=".32 1.22"/></svg>'
- for(let j of nums){
- let b=document.createElement('button'),[x,y]=locate(j),f=route[j]
- b.className='pin'+(j==done+1?' active':'');b.disabled=!j||j>done+1
- b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+tones[j<=done?faction:f]
- const best=j?medals[faction].scores[j-1]:0
- b.title=places[f][j%2];b.innerHTML='<i>'+(!j?'♛':j)+'</i><span>'+places[f][j%2]+(j?'<em>'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em>':'')+'</span>'
+ const nums=Array.from({length:12},(_,i)=>ch*12+i+1)
+ const locate=j=>{
+ const [x,y]=campaignStops[ch][(j-1)%12]
+ return [faction%2?100-x:x,faction%4>1?100-y:y]
+ }
+ const ribbons=[]
+ function trail(a,b,lit,branch=false){
+ const [x,y]=a,[xx,yy]=b,dx=xx-x,dy=yy-y
+ const d='M'+x+' '+y+' c'+[dx*.35-dy*.18,dy*.35+dx*.22,dx*.68+dy*.11,dy*.68-dx*.18,dx,dy].join(' ')
+ ribbons.push('<g opacity="'+(branch?.57:1)+'" fill="none" stroke-linecap="round"><path d="'+d+'" stroke="#422712" stroke-width="1.25"/><path d="'+d+'" stroke="#ba854d" stroke-width=".92"/><path d="'+d+'" stroke="'+(lit?'#fff5b1':'#efd4a1')+'" stroke-width=".53" stroke-dasharray=".22 1.08"/></g>')
+ }
+ for(const k of [1,3,7])trail(locate(nums[k]),locate(nums[11]),done>=nums[10],true)
+ for(let i=1;i<nums.length;i++)trail(locate(nums[i-1]),locate(nums[i]),nums[i]<=done+1)
+ atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
+ for(const j of nums){
+ const b=document.createElement('button'),[x,y]=locate(j)
+ const best=medals[faction].scores[j-1],active=j===done+1
+ b.className='pin'+(active?' active':'')+(j%12===0?' finale':'')
+ b.disabled=j>done+1
+ b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+shades[faction]
+ b.title=missionLabel(j)
+ b.setAttribute('aria-label',b.title+' · '+best+' of 3 stars')
+ b.innerHTML='<em aria-hidden="true">'+'★'.repeat(best)+'☆'.repeat(3-best)+'</em><i aria-hidden="true">'+(j%12===0?'♛':active?'✦':b.disabled?'◆':'⚔')+'</i><span>'+b.title+'</span>'
  b.onclick=()=>battle(j-1);atlas.append(b)
  }
 }
@@ -157,9 +175,19 @@ function expedition(){
  const coords=[[58,73],[420,209],[60,203],[421,69],[242,135],[157,69],[318,198],[143,186],[345,78],[247,57],[240,214],[60,139],[420,137]]
  const configs=[
  [0,1,2,3,4,5,6],[0,1,2,3,4,7,8,9],[0,1,2,3,4,5,6,7,8],[0,1,2,3,4,9,10,11,12],
- [0,1,2,3,4,5,6,7,8,9],[0,1,2,3,4,5,6,7,8,10,11],[0,1,2,3,4,5,6,7,8,9,10,12],[0,1,2,3,4,5,6,7,8,9,10,11,12]]
+ [0,1,2,3,4,5,6,7,8,9],[0,1,2,3,4,5,6,7,8,10,11],[0,1,2,3,4,5,6,7,8,9,10,12],[0,1,2,3,4,5,6,7,8,9,10,11,12],
+ [0,1,3,4,6,7,9,11],[0,1,2,4,5,8,10,12],[0,1,3,2,5,6,8,10,11],
+ [0,1,2,3,4,7,8,10,12],[0,1,2,4,5,6,7,9,11,12],
+ [0,1,3,4,5,6,7,8,10,11],[0,1,2,3,4,5,6,8,9,10,12],
+ [0,1,3,2,4,5,6,7,8,9,11,12],[0,1,2,3,4,5,6,7,8,10,11,12],
+ [0,4,2,3,1,5,6,7,8,9,10,11,12]]
  nodes=configs[layout].map((k,i)=>{
- let [x,y]=coords[k];x+=9*Math.sin(i+level);y+=5*Math.cos(i*2+level)
+ let [x,y]=coords[k]
+ if(level>=14&&level<23){
+ x+=17*Math.sin(k*2+level);y+=14*Math.cos(k*3-level)
+ if(level%2)y=274-y
+ }
+ x+=9*Math.sin(i+level);y+=5*Math.cos(i*2+level)
  return {x:faction%2?480-x:x,y:faction%4>1?274-y:y,o:0,n:0,castle:i<2||i==4||level>=10&&i==3}
  })
  links=[]
@@ -178,7 +206,7 @@ function expedition(){
 }
 function battle(j){
  level=j;enemy=route[j+1];colors[1]=tones[faction];colors[2]=tones[enemy]
- game.querySelector("strong").textContent=(j+1)+' · '+places[enemy][(j+1)%2]
+ game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]
  screenOf(game);init()
  if(session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9)game.querySelector('strong').textContent=(level+1)+' · '+frontierOrders[(faction-2)*8+level-2][0]
@@ -187,13 +215,13 @@ function finish(won){queueMicrotask(ambience);
  victory=won;end=true
  if(session!='Story'){overlay(won?'Victory!':'Defeat','War Table');return}
  if(won){progress[faction]=Math.max(progress[faction],level+1);try{localStorage.setItem('wilds.quest'+faction,progress[faction])}catch{}}
- overlay(won?(level==13?'Campaign complete!':level%2?factions[enemy]+' conquered!':'Victory!')+report():'Defeat',won?'Campaign Map':'Try Again')
+ overlay(won?(level==23?'Campaign complete!':level%2?factions[enemy]+' conquered!':'Victory!')+report():'Defeat',won?'Campaign Map':'Try Again')
 }
 start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}
 function exitBattle(toMap){
  run=false;drag=null;closeMarket();options.close()
  if(trainingContext){leaveLesson();screenOf(home);return}
- if(toMap&&session==='Story')showWorld(level>=6?1:0)
+ if(toMap&&session==='Story')showWorld(level>=12?1:0)
  else screenOf(home)
 }
 back.onclick=()=>exitBattle(true)

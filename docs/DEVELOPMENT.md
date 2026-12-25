@@ -343,3 +343,12 @@ Movement uses accepted distance after collision resolution. Attack preparation r
 
 ## 0.25.1 — Combat visibility
 Field badges prefer free space above the melee. The 3× zoom test in tests/economy_motion.py checks ten adjacent squads. In dense battles badges fall back to a free badge slot if all nearby positions are occupied.
+
+## 0.26.0 — Campaigns, roads and mobile
+Each nation has two chapters of twelve missions. Each finale is central. The first flag starts in home territory. Campaign saves keep ordinal progress, best ratings, purchases and unlocks. The second map opens after twelve wins. Older Market and Sawmill plots become Mines. House, Mine and Sanctum are the only plot choices. City still offers settlement improvements.
+
+Settlement orders from garrisons use the reduced road graph. Field orders still allow free movement. A company slows for its rear ranks, compresses at bridges and temporarily accelerates stragglers. Tap to order, pinch to zoom, hold for 360 ms and drag to select. Shorter HUD labels put season and star thresholds in the clock tooltip and Orders.
+
+Run node build/mobile.cjs after changing client files. Commit the generated sw.js for Pages on main. The mobile-dist directory is a standalone alternative for the Mobile game workflow. Install from Safari Share → Add to Home Screen or Chrome Install app. Open the installed app online until Offline ready. Saves are local to the device and browser profile. Close all game windows and reopen to activate a downloaded update.
+
+Verification: ALL=1 node tests/roads.cjs checks the graph and a 16-soldier crossing on each of 192 layouts. Python Playwright tests/campaign24.py opens every mission and simulates sequential victories. tests/mobile_offline.py checks a local offline reload, touch gestures and construction. Physical iOS and Android devices and full-length balance playthroughs are unverified.

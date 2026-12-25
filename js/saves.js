@@ -1,8 +1,8 @@
-const baseSites=j=>[4,6,8,9,9,11,7,8,9,9,10,11,12,13][j]
+const baseSites=j=>[4,6,8,9,9,11,7,8,9,9,10,11,12,13,8,8,9,9,10,10,11,12,12,13][j]
 const keyOf=s=>'wilds.v5.'+s
 function capture(){
  const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y}
- return {version:7,roads:2,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
+ return {version:7,roads:3,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
  team:team.map(({path,dest,home,...u})=>({...u,path:path.map(ref),dest:ref(dest),home:ref(home)})),
  records:factions.map((_,i)=>['quest','skills','notes'].map(k=>localStorage.getItem('wilds.'+k+i)))}
 }
@@ -14,7 +14,7 @@ function validateSave(d){
  const int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n
  const list=(a,n)=>Array.isArray(a)&&a.length==n
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)
- if(![5,6,7].includes(d?.version)||!int(d.faction,8)||!int(d.enemy,8)||!int(d.level,14)||!list(d.stock,d.version===7?2:6)||!d.stock.every(Number.isFinite)||!list(d.route,15)||!d.route.every(i=>int(i,8))||!list(d.progress,8)||!d.progress.every(i=>int(i,15))||!list(d.learn,7)||!d.learn.every(l=>int(l.rank,10)&&Number.isFinite(l.xp))||!d.state||!list(d.state.gear,4)||!point(d.view)||!Number.isFinite(d.time)||!Array.isArray(d.nodes)||d.nodes.length>16||d.nodes.length<4||!d.nodes.every(n=>point(n)&&Array.isArray(n.extra))||!Array.isArray(d.team)||d.team.length>1250||!d.team.every(u=>point(u)&&Array.isArray(u.path)&&u.path.length<3000&&int(u.i,13))||!['Story',...modes].includes(d.session))throw Error('Invalid save')
+ if(![5,6,7].includes(d?.version)||!int(d.faction,8)||!int(d.enemy,8)||!int(d.level,24)||!list(d.stock,d.version===7?2:6)||!d.stock.every(Number.isFinite)||(!list(d.route,15)&&!list(d.route,25))||!d.route.every(i=>int(i,8))||!list(d.progress,8)||!d.progress.every(i=>int(i,25))||!list(d.learn,7)||!d.learn.every(l=>int(l.rank,10)&&Number.isFinite(l.xp))||!d.state||!list(d.state.gear,4)||!point(d.view)||!Number.isFinite(d.time)||!Array.isArray(d.nodes)||d.nodes.length>16||d.nodes.length<4||!d.nodes.every(n=>point(n)&&Array.isArray(n.extra))||!Array.isArray(d.team)||d.team.length>1250||!d.team.every(u=>point(u)&&Array.isArray(u.path)&&u.path.length<3000&&int(u.i,13))||!['Story',...modes].includes(d.session))throw Error('Invalid save')
  if(d.nodes.length!==baseSites(d.level)+Number(!!d.nodes.at(-1).tower)||!int(d.ratings,5)||!int(d.custom?.land,8)||!int(d.custom?.house||0,6)||!Array.isArray(d.visited)||!d.journal||!Number.isFinite(d.view.z)||d.view.z<1||d.view.z>3||!Number.isFinite(d.ai)||!Number.isFinite(d.held)||d.team.some(u=>!Number.isFinite(u.hp+u.atk+u.max+u.speed+u.range))||d.nodes.some(a=>!int(a.o,3)||!Number.isFinite(a.n+a.cap+a.tier)))throw Error('Malformed state')
  if(!Array.isArray(d.records)||!list(d.records,8)||d.records.some(v=>!list(v,3))||d.route[d.level+1]!==d.enemy||!(d.sel==null||int(d.sel,d.nodes.length))||!Number.isFinite(d.state.morale)||!Number.isFinite(d.state.rep)||!Number.isFinite(d.state.foe)||!Number.isFinite(d.readyAt))throw Error('Invalid campaign')
  for(const record of d.records){
@@ -43,7 +43,7 @@ function restore(raw){
  if(Array.isArray(d.nodes[nodes.indexOf(a)].plots)){
   slots.forEach((_,i)=>{if([0,1,2,3,5].includes(a.plots[i]))slots[i]=a.plots[i]})
  }else if(a.build>=0)slots[0]=a.build
- a.plots=slots
+ a.plots=slots.map(id=>id===1||id===2?0:id)
  }
  layoutPlots()
  const resolve=r=>r==null?null:r.node!=null?nodes[r.node]:r.unit!=null?team[r.unit]:r
@@ -55,7 +55,7 @@ function restore(raw){
  for(const u of team)u.assigned=true
  field=team.filter(v=>!sheltered(v))
  for(let u of team){u.dest=resolve(u.dest);u.home=resolve(u.home);u.path=u.path.map(resolve).filter(Boolean)}
- if(d.roads!==2){
+ if(d.roads!==3){
  for(const u of field){
  if(blocked[indexAt(u)])Object.assign(u,walkablePoint(u))
  if(!formations.has(u.company)&&u.dest)u.path=astar(u,u.dest)

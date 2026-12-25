@@ -45,7 +45,7 @@ function resetArmy(){
 }
 function priceAt(i,realm=false,a=nodes[sel]){
  const price=realm?realmPrice[i]:prices[i]
- return Math.max(1,Math.round(price*(a?.extra?.includes(0)?.8:1)*(a&&built(a,1)?.9:1)))
+ return Math.max(1,Math.round(price*(a?.extra?.includes(0)?.8:1)))
 }
 function spawn(a,i,hp=0){
  const s=stats(i,a.o),id=++serial
@@ -144,8 +144,8 @@ function marchUnits(list,dest){
  const group=list.filter(u=>sheltered(u)&&nodes[u.inside]===a)
  if(group.length)deploy(group,a)
  }
- for(const u of list)u.post=null
- if(list.length==1){order(list[0],dest);return}
+ for(const u of list){u.post=null;u.orderedAt=time}
+ if(list.length==1){order(list[0],dest);if(source)list[0].path=astar(source,dest);return}
  const id=++company
  let center={x:0,y:0}
  for(let u of list){center.x+=u.x/list.length;center.y+=u.y/list.length}
@@ -171,10 +171,22 @@ function updateRanks(dt){
  unitsHere.sort((a,b)=>a.range-b.range||a.squad-b.squad||a.id-b.id)
  const stance=unitsHere[0].stance||0
  let n=unitsHere.length,cols=Math.ceil(Math.sqrt(n*[1.35,2.1,1.3,3][stance]))
- const river=Math.abs(f.y-waterY(f.x)),choke=river<34||forest[indexAt(f)]
- if(choke)cols=Math.min(cols,3)
+ const river=Math.abs(f.y-waterY(f.x)),choke=river<42||forest[indexAt(f)]
+ if(choke)cols=Math.min(cols,2)
  else if(!stance&&f.target>=0&&f.path.length)cols=Math.min(cols,Math.max(4,Math.ceil(n/10)))
  let dz=Math.min(...unitsHere.map(u=>u.speed*(u.stance===1?.8:1)*(u.haste>time?1.5:1)))*dt*marchRate*.88*(typeof seasonSpeed==="function"?seasonSpeed():1)
+ // Ease the front when the rear falls behind, without waiting forever
+ // for a unit in combat. Measure along the route, not across the ranks.
+ if(f.path.length){
+ const tx=Math.cos(f.angle),ty=Math.sin(f.angle)
+ let lag=0
+ for(const u of unitsHere){
+ if(u.frozen>time||time-u.lastAttack<1)continue
+ lag=Math.max(lag,(f.x-u.x)*tx+(f.y-u.y)*ty)
+ }
+ const gap=lag-STEP*(Math.ceil(n/cols)*.5+1.6)
+ dz*=clamp(1-gap/28,.33,1)
+ }
  const point=f.path[0]
  if(point){
  let next=f.path[Math.min(4,f.path.length-1)]
@@ -186,7 +198,7 @@ function updateRanks(dt){
  if(d>dz){f.x+=(p.x-f.x)*dz/d;f.y+=(p.y-f.y)*dz/d;break}
  f.x=p.x;f.y=p.y;dz-=d;f.path.shift()
  }
- const cx=Math.cos(f.angle),cy=Math.sin(f.angle),depth=ranksFor(unitsHere,cols),stride=choke?7:STEP
+ const cx=Math.cos(f.angle),cy=Math.sin(f.angle),depth=ranksFor(unitsHere,cols),stride=choke?8.2:STEP
  const mixedLine=unitsHere[0].range<28&&unitsHere[n-1].range>=28
  const rally=!f.path.length&&f.target<0
  if(rally)rallyRanks(f,unitsHere,cols,cx,cy)
@@ -207,7 +219,9 @@ function updateRanks(dt){
  if(rally)p=u.slot||f.goal
  if(blocked[indexAt(p)])p={x:f.x,y:f.y}
  if(rally&&dist(u,p)>1)finished=false
- if((!f.path.length||river<42||Math.abs(u.y-waterY(u.x))<28)&&dist(u,p)>6){u.path=[straight(u,p)?p:passage(u,p)];continue}
+ const error=dist(u,p)
+ u.catchup=f.path.length?clamp((error-9)/24,0,1):0
+ if(error>6&&(!f.path.length||river<42||Math.abs(u.y-waterY(u.x))<28||error>16)){u.path=[straight(u,p)?p:passage(u,p)];continue}
  if(f.path.length&&u.detour>time&&u.path.length)continue
  u.path=dist(u,p)>1?[p]:[]
  }
@@ -219,9 +233,9 @@ const neighborOffsets=[0,-1,1,-84,84,83,-83,85,-85]
 const cellOf=(x,y)=>(x>>3)+1+84*((y>>3)+1)
 function freeSpot(x,y){
  if(x<5||x>635||y<9||y>327||blocked[indexAt({x,y})])return false
- let k=cellOf(x,y)
+ let k=cellOf(x,y),gap=42
  for(let off of neighborOffsets)for(let v of bins[k+off]){
- if((v.x-x)**2+(v.y-y)**2<49)return false
+ if((v.x-x)**2+(v.y-y)**2<gap)return false
  }
  return true
 }
@@ -272,7 +286,7 @@ function soldierStep(u,dt){
  if(!p)return
  let d=dist(u,p)
  if(d<.1){u.path.shift();return}
- let t=Math.min(1,u.speed*dt*marchRate*(typeof seasonSpeed==="function"?seasonSpeed():1)*(u.stance===1?.8:1)*(u.haste>time?1.55:1)*(u.slow>0?.48:1)/d)
+ let t=Math.min(1,u.speed*dt*marchRate*(formations.has(u.company)?1+.28*(u.catchup||0):1)*(typeof seasonSpeed==="function"?seasonSpeed():1)*(u.stance===1?.8:1)*(u.haste>time?1.55:1)*(u.slow>0?.48:1)/d)
  let x=u.x+(p.x-u.x)*t,y=u.y+(p.y-u.y)*t
  if(blocked[indexAt({x,y})]){
  if(!(u.routeAfter>time)){

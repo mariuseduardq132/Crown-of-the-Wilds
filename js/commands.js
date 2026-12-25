@@ -1,6 +1,6 @@
 const icons=['Coins','Mana'], symbols=['●','✦']
 const costText=v=>v.map((n,i)=>n?symbols[i]+n:'').filter(Boolean).join(' ')
-const buildings=['Mint','Sawmill','Market','Sanctum','Fortify','House']
+const buildings={0:'Mine',3:'Sanctum',5:'House'}
 function panel(){
  dirty=false;shop.replaceChildren()
  function card(label,sub,action,idx){
@@ -31,21 +31,22 @@ function panel(){
  })
  if(mode==='Build'&&site){
  const a=site,slot=selectedSlot(a)
- for(const i of [0,3,5,1,2,4]){
+ for(const i of [5,0,3]){
  const cost=plotCosts[i]
- const b=card(buildings[i],['+2 coins/s','−10% recruits','+1 coin & mana/s','+2 mana/s','+65% yield · 2× walls','+1 squad'][i]+' · '+costText(cost),()=>{
+ const b=card(buildings[i],({0:'+2 coins/s',3:'+2 mana/s',5:'+1 squad'})[i]+' · '+costText(cost),()=>{
  if(!b.can())return
  cue(2);charge(cost)
  placeBuilding(a,i,slot)
- if(i!==4){chosenLot=null;closeMarket()}
+ chosenLot=null;closeMarket()
  run=true;dirty=true;ui()
  })
  const icon=document.createElement('canvas');icon.width=icon.height=96
- if(i<4)tile(icon.getContext('2d'),i,0,0,0,96)
+ if(i===0)mineArt(icon.getContext("2d"),0,0,96)
+ else if(i===3)tile(icon.getContext('2d'),i,0,0,0,96)
  else if(i===5)houseArt(icon.getContext('2d'),0,0,96)
- else if(scenery.naturalWidth)icon.getContext('2d').drawImage(faction<4?scenery:newArt,faction%4*443.5,0,443,440,0,0,96,96)
+
  b.prepend(icon)
- b.can=()=>a.o===1&&operational(a)&&pay(cost)&&(i===4?a.tier<2:!!slot&&a.plots[slot.slot]<0&&(i!==1||!built(a,1)))
+ b.can=()=>a.o===1&&operational(a)&&pay(cost)&&!!slot&&a.plots[slot.slot]<0
  }
  }
 }
@@ -63,14 +64,15 @@ function ui(){
  for(let b of shop.children)b.disabled=paused||end||!!b.can&&!b.can()
  for(let b of tabs.children)b.classList.toggle('on',b.textContent==mode)
  squadUI();stanceUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
- clockBar.textContent=seasons[seasonIndex()]+' · '+clockText(time)+(session==='Story'?' · '+'★'.repeat(missionScore())+' · '+starGuide():' · '+session)
+ clockBar.textContent=clockText(time)+(session==='Story'?'  '+'★'.repeat(missionScore()):'')
+ clockBar.title=seasons[seasonIndex()]+' · '+(session==='Story'?starGuide():session)
  if(mode==='Realm'&&!blood()&&!selected&&!casting&&!a?.rebuilding)hint.textContent=factions[faction]+' · '+nationTraits[faction]
  if(state.until>time)hint.textContent=state.alert
  hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
  if(waveMode())objective.textContent='Wave '+state.wave+' · Next raid in '+Math.ceil(state.nextWave-time)+'s'
  if(session==='Tutorial')coach()
  if(session=='Sandbox')objective.textContent='Sandbox · Training grounds'
- if(team.some(v=>v.boss))objective.textContent+=' · '+wardens[enemy]+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP' 
+ if(team.some(v=>v.boss))objective.textContent+=' · '+wardens[enemy]+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP'
 }
 for(let b of tabs.querySelectorAll('button'))b.onclick=()=>{
  if(b==musterBtn){closeMarket();muster();return}
@@ -99,14 +101,31 @@ mini.onpointerdown=e=>{
  cameraTarget={z,x:clamp(e.offsetX/mini.clientWidth*640-320/z,0,640-640/z),y:clamp(e.offsetY/mini.clientHeight*332-166/z,0,332-332/z)}
 }
 let drag
+const fingers=new Map()
+let holdTimer
 map.onpointerdown=e=>{
  if(trainingContext&&e.button!==0)return
  if(e.button!==0&&e.button!==2)return
  cameraTarget=null
  map.setPointerCapture(e.pointerId)
+ if(e.pointerType==='touch'&&!trainingContext){
+ clearTimeout(holdTimer)
+ fingers.set(e.pointerId,local(e))
+ if(fingers.size>1){drag=null;return}
+ holdTimer=setTimeout(()=>{if(drag&&!drag.pan){drag.box=true;closeMarket()}},360)
+ }
  drag={p:local(e),x:view.x,y:view.y,box:e.button===2,start:cursor(e),end:cursor(e)}
 }
 map.onpointermove=e=>{
+ if(fingers.has(e.pointerId)){
+ const [a,b]=fingers.values()
+ fingers.set(e.pointerId,local(e))
+ if(fingers.size>1){
+ const [x,y]=fingers.values()
+ zoomBy(dist(x,y)/Math.max(1,dist(a,b)),(x.x+y.x)/2,(x.y+y.y)/2)
+ return
+ }
+ }
  if(!drag){hoverLot=lotAt(cursor(e));return}
  const p=local(e)
  if(dist(drag.p,p)>3)drag.pan=true
@@ -114,8 +133,9 @@ map.onpointermove=e=>{
  if(drag.pan&&!trainingContext)aim(drag.x+(drag.p.x-p.x)/view.z,drag.y+(drag.p.y-p.y)/view.z)
 }
 map.onpointerleave=()=>hoverLot=null
-map.onpointercancel=()=>drag=null
+map.onpointercancel=e=>{clearTimeout(holdTimer);fingers.delete(e.pointerId);drag=null}
 map.onpointerup=e=>{
+ clearTimeout(holdTimer);fingers.delete(e.pointerId)
  const d=drag;drag=null
  if(!d||paused||end)return
  const p=cursor(e)
@@ -183,7 +203,8 @@ function openMarket(a){
  if(sheet.naturalWidth)g.drawImage(keepFrame(sheet,faction,a.castle,a.tower),0,0,128,128)
 }
 function refreshMarket(){
+ market.classList.toggle('building',mode==='Build')
  marketButtons[1].hidden=marketSite.tower
  for(const b of marketButtons)b.classList.toggle('active',b.textContent===mode)
- market.lastChild.textContent=siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'Squads '+squadCount()+' / '+squadLimit())
+ market.lastChild.textContent=siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'+'+Number(yieldAt(marketSite,0).toFixed(2))+' gold/s · +'+Number(yieldAt(marketSite,1).toFixed(2))+' mana/s')
 }

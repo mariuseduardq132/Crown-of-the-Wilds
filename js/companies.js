@@ -47,13 +47,9 @@ function developRealm(nation=null,budget=state,key='foe'){
  const free=sites.filter(emptySlot)
  const room=squadLimit(2,nation)-squadCount(2,nation)
  const hasBuilding=id=>sites.some(a=>built(a,id))
- const fort=sites.find(a=>a.castle&&a.tier<2)
  let site=free.find(a=>!a.tower&&!a.castle)||free[0],id
  if(room<=1&&site)id=5
  else if(site&&!hasBuilding(0)&&free.reduce((n,a)=>n+a.plots.filter(v=>v<0).length,0)>1)id=0
- else if(fort&&hasBuilding(5)){id=4;site=fort}
- else if(site&&hasBuilding(5)&&!hasBuilding(1)&&free.some(a=>a.castle)){id=1;site=free.find(a=>a.castle)}
- else if(site&&hasBuilding(5)&&!hasBuilding(2))id=2
  else if(site&&hasBuilding(5)&&!hasBuilding(3)){id=3;site=free.find(a=>a.tower)||site}
  else return
  const [coins,mana=0]=plotCosts[id]

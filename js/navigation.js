@@ -24,6 +24,11 @@ function makeGrid(){
 function indexAt(p){return clamp(Math.floor(p.x/8),0,79)+80*clamp(Math.floor(p.y/8),0,41)}
 function center(i){return {x:i%80*8+4,y:Math.floor(i/80)*8+4}}
 function astar(a,b){
+ const from=nodes.indexOf(a),to=nodes.indexOf(b)
+ if(from>=0&&to>=0&&from!==to){
+ const route=paths[from][to].p
+ if(route.length>1&&route.every(p=>!blocked[indexAt(p)]))return route.slice(1).map(({x,y})=>({x,y}))
+ }
  if(blocked[indexAt(b)])b=walkablePoint(b)
  const start=indexAt(a),goal=indexAt(b),front=[start],score=new Float32Array(3360).fill(Infinity),prev=new Int16Array(3360).fill(-1)
  score[start]=0

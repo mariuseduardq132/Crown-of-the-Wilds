@@ -2,7 +2,7 @@
 let lots=[],chosenLot=null
 const parcelCount=a=>a.castle?3:2
 const built=(a,id)=>a.plots?a.plots.reduce((n,v)=>n+Number(v===id),0):Number(a.build===id)
-const plotCosts=[[100],[100],[150],[100],[350],[100]]
+const plotCosts={0:[100],3:[100],5:[100]}
 const squadLimit=(side=1,nation=null)=>4+nodes.reduce((n,a)=>n+(a.o===side&&operational(a)&&(nation==null||architecture(a)===nation)?built(a,5):0),0)
 function squadCount(side=1,nation=null){
  const ids=new Set()
@@ -136,12 +136,14 @@ function drawPlots(){
  c.scale(.8+.2*t,.3+.7*t+.22*Math.sin(Math.PI*t))
  }
  if(id===5)houseArt(c,-12,-19,24)
+ else if(id===0)mineArt(c,-14,-21,28)
  else tile(c,id,0,-13,-21,26)
  if(moving&&t===1){
  for(let j=0;j<3;j++){
  const f=(now*.55+j/3+x)%1
  c.globalAlpha=Math.sin(f*Math.PI)*.68
- if(id===5||id===0)oval((id===5?-6:-5)+2*Math.sin(f*4+x),-18-f*10,.6+f*1.6,.8+f*1.3,'#fff2dc')
+ if(id===0)oval(5+3*j,-2-5*f,.38,.55,"#ffe28a")
+ if(id===5)oval(-6+2*Math.sin(f*4+x),-18-f*10,.6+f*1.6,.8+f*1.3,'#fff2dc')
  if(id===3)oval(Math.sin(f*8+x)*5,-15-f*11,.72,.95,'#ffd3ff')
  if(id===2)oval(6+j,-3-f*6,.5,.75,'#fff5b4')
  if(id===1)oval(3+f*7,-6-Math.sin(f*3)*3,.6,.35,'#ffd786')
@@ -153,7 +155,42 @@ function drawPlots(){
 }
 
 function placeBuilding(a,id,slot){
- if(id===4){a.tier=2;a.n+=a.cap;a.cap*=2}
- else{a.plots[slot.slot]=id;slot.placed=time}
+ if(!plotCosts[id]||!slot)return
+ a.plots[slot.slot]=id;slot.placed=time
  a.rebuilt=time+2
+}
+
+// A cached timber adit, ore cart and rails, shared by plot and builder card.
+let adit
+function mineArt(g,x,y,w){
+ if(!adit){
+ adit=document.createElement('canvas');adit.width=adit.height=192
+ const h=adit.getContext('2d');h.scale(6,6);h.lineJoin=h.lineCap='round'
+ const poly=(fill,d,edge='#30221e',width=.35)=>{
+ const path=new Path2D(d);h.fillStyle=fill;h.fill(path);h.strokeStyle=edge;h.lineWidth=width;h.stroke(path)
+ }
+ const line=(color,width,d)=>{h.strokeStyle=color;h.lineWidth=width;h.stroke(new Path2D(d))}
+ softSpot(h,16,24,16,6,'#28180be6')
+ poly('#73604c','M1 22L5 12 10 10 14 4 21 5 25 10 27 11 31 22 24 26 6 25Z')
+ poly('#a28a69','M3 19L6 12 11 10 15 5 21 5 17 10 10 15Z')
+ poly('#51463e','M21 5L25 11 29 18 24 17 18 12Z')
+ poly('#d4be93','M7 12L11 10 15 5 19 5 15 7 12 12Z')
+ poly('#241610','M7 24L9 14 15 11 21 14 23 24Z')
+ poly('#080a0d','M11 23V17Q15 11 19 17V23Z')
+ for(const d of ['M8 24L9 13','M21 24L20 13','M7 13L15 10 23 13','M9 18L13 12','M20 18L17 12']){
+ line('#361b10',2.5,d);line('#9e5221',1.8,d);line('#f2b756',.54,d)
+ }
+ for(let i=0;i<5;i++)line('#663817',1.15,'M'+(11-i)+' '+(21+i*2)+'h'+(7+i))
+ for(const d of ['M13 20L8 30','M16 20L17 30']){
+ line('#271d18',1.1,d);line('#d5b993',.46,d)
+ }
+ for(const [a,b] of [[4,22],[6,24],[26,18],[28,21],[25,23],[21,23],[23,22],[26,22],[17,7]]){
+ h.save();h.translate(a,b);poly('#dc7c13','M-2 0L-1 -2 1 -2 2 0 0 1Z');line('#fff39b',.8,'M-1 -1L0 -1.6 1 -1');h.restore()
+ }
+ poly('#a55b26','M19 23L28 22 27 26 20 27Z')
+ line('#edb35f',.55,'M20 24L27 23M21 25L26 24')
+ for(const a of [21,26]){h.fillStyle='#241915';h.beginPath();h.arc(a,27,1.35,0,7);h.fill();h.fillStyle='#dbb775';h.fillRect(a-.5,26.5,1,1)}
+ softSpot(h,10,17,4,4,'#ffb024ec');h.fillStyle='#fffabc';h.fillRect(9.4,16,1.2,2)
+ }
+ g.drawImage(adit,x,y,w,w)
 }

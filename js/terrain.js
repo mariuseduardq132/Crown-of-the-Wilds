@@ -41,7 +41,7 @@ function plan(){
  frontierLayout()
  expandMap()
  for(const a of nodes){a.x*=4/3;a.y*=4/3}
- surveyRiver()
+ surveyRiver();thinRoads()
  paths=nodes.map((a,i)=>nodes.map((b,j)=>({d:i==j?0:Infinity,p:[a]})))
  lanes=links.map(([i,j],index)=>{
  const a=nodes[i],b=nodes[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)
@@ -281,17 +281,25 @@ let previewPath
 function movePreview(source,p){
  const start=indexAt(source)
  if(previewPath?.map===lanes&&previewPath.start===start&&previewPath.p===p)return previewPath.line
- const line=astar(source,walkablePoint(p))
+ const line=astar(source,nodes.includes(p)?p:walkablePoint(p))
  previewPath={map:lanes,start,p,line}
  return line
 }
 function tactics(){
  c.save()
- const source=selected||nodes[sel]
- if(pointer&&source&&selected&&!casting&&!drag&&mode!='Build'){
- const route=movePreview(source,siteAt(pointer)||pointer)
- c.beginPath();c.moveTo(source.x,source.y);for(let p of route)c.lineTo(p.x,p.y)
- c.lineWidth=2.5;c.strokeStyle='#211529aa';c.stroke();c.lineWidth=1.5;c.setLineDash([4,3]);c.lineDashOffset=-time*10;c.strokeStyle='#ffe695';c.stroke();c.setLineDash([])
+ const source=selected&&(nodes[selected.inside]||selected)
+ if(pointer&&source&&!casting&&!drag&&mode!='Build'){
+ const site=siteAt(pointer)
+ marchLine(source,movePreview(source,site||pointer),site&&site.o!==1)
+ }else if(!casting){
+ const marked=new Set()
+ for(const u of field){
+ if(u.o!==1||!u.dest||marked.has(u.company)||(!picked.has(u.id)&&time-u.orderedAt>2.8)||u.orderedAt==null)continue
+ const f=formations.get(u.company)
+ if(!f)continue
+ marked.add(u.company)
+ marchLine(f,f.path,u.dest.o!=null&&u.dest.o!==1,.76)
+ }
  }
  if(selected&&!grouping){c.strokeStyle='#fff9';c.beginPath();c.arc(selected.x,selected.y,selected.range,0,7);c.stroke()}
  const p=casting?pointer:wave
