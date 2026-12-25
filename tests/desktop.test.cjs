@@ -46,3 +46,18 @@ test('normal exit installs silently after backup without restarting',async()=>{
  assert.deepEqual(args,[true,false])
  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'before-update.json')))['wilds.quest0'],'7')
 })
+test('feed failure uses stable release manifest and automatic restart backs up first',async()=>{
+ const {up,dir,start,info}=fixture(),u=start()
+ let feed,args
+ up.setFeedURL=f=>feed=f
+ up.checkForUpdates=async()=>{
+  if(feed.provider==='github')throw Error('Feed unavailable')
+  return {isUpdateAvailable:true,updateInfo:info}
+ }
+ up.quitAndInstall=(...a)=>{args=a}
+ assert.equal((await u.check()).status,'ready')
+ assert.equal(feed.url,'https://github.com/games/wilds/releases/latest/download/')
+ await u.install({'wilds.quest0':'2'},false,true)
+ assert.deepEqual(args,[true,true])
+ assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'before-update.json')))['wilds.quest0'],'2')
+})

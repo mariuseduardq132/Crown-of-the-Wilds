@@ -2,20 +2,20 @@
 .sunrise{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
 .sunrise:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 83% 19%,#ffb44855,transparent 36%);animation:glow 8s ease-in-out infinite alternate}
 .wyrm{position:absolute;width:5%;top:12%;left:0;animation:crossSky 34s linear infinite -19s;fill:#241d1c}
-.wyrm:nth-child(2){width:3%;top:25%;animation-duration:39s;animation-delay:-22s;opacity:.73}
-.wyrm:nth-child(3){width:2.4%;top:16%;animation-duration:44s;animation-delay:-24s;opacity:.61}
+.wyrm:nth-of-type(2){width:3%;top:25%;animation-duration:39s;animation-delay:-26s;opacity:.73}
+.wyrm:nth-of-type(3){width:2.4%;top:16%;animation-duration:44s;animation-delay:-21s;opacity:.61}
 .wyrm svg{width:100%;overflow:visible;animation:soar 3.7s ease-in-out alternate infinite}
 .wyrm path:is(.far,.near){transform-origin:52% 52%;animation:beat 1.65s ease-in-out infinite}
 .wyrm path.far{opacity:.86;animation-delay:-.1s;translate:5% -2%;scale:.68 .9}
-.wyrm:nth-child(2) path{animation-duration:1.28s}
-.wyrm:nth-child(3) path{animation-duration:1.45s}
+.wyrm:nth-of-type(2) path{animation-duration:1.28s}
+.wyrm:nth-of-type(3) path{animation-duration:1.45s}
 .sunrise i{position:absolute;bottom:-5%;width:3px;height:3px;border-radius:50%;background:#ffe895;box-shadow:0 0 7px 2px #ffc443a6;animation:drift 9s linear infinite}
 @keyframes crossSky{0%{left:-7%;opacity:0}25%{opacity:0}42%,74%{opacity:1}90%,100%{left:100%;opacity:0}}
 @keyframes beat{0%,55%,100%{transform:scaleY(.9) skewX(8deg)}26%{transform:scaleY(-.67) skewX(-24deg)}}
 @keyframes soar{to{transform:translateY(-46%) rotate(-7deg)}}
 @keyframes glow{to{opacity:.3}}
 @keyframes drift{0%,100%{opacity:0}35%{opacity:.84}100%{transform:translate(50px,-45vmin)}}
-@media(prefers-reduced-motion:no-preference){
+@media all{
  #home nav button,.flag,#world .bar,#chapters,dialog[open]{animation:arrive .32s ease-out backwards}
  #home nav button:nth-child(2),.flag:nth-child(2),#chapters{animation-delay:.045s}
  #home nav button:nth-child(3),.flag:nth-child(3){animation-delay:.09s}
@@ -87,8 +87,8 @@
 @media(pointer:coarse) and (orientation:portrait){
  body{--edge:max(env(safe-area-inset-top),env(safe-area-inset-bottom));--foot:env(safe-area-inset-left)}
 }
-@media(prefers-reduced-motion:reduce){
- #home *,#campaigns *,#world *,dialog[open],dialog[open]::backdrop{animation:none!important;transition:none!important}
+@media all{
+.stillMenus :is(#home *,#campaigns *,#world *,dialog[open]),.stillMenus dialog[open]::backdrop{animation:none!important;transition:none!important}
 }
 #game.loadingLand:after{content:"Preparing battlefield…";position:absolute;inset:0;display:grid;place-items:center;z-index:10;background:linear-gradient(#101921bb,#0e1219ed),url(../assets/textures/ui/title.webp) center/cover;color:#ffdf95;font: bold max(15px,2.4cqw) Georgia}
 body #expansionDialog.activation>:is(p,small,button,label){display:none}

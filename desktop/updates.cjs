@@ -28,7 +28,14 @@ function updates({up,dir,version,repo,send,write,confirm}){
    show({status:'checking',error:'',notes:'',next:'',total:0,percent:0,bytes:0,speed:0})
    const [owner,name]=repo.split('/')
    up.setFeedURL({provider:'github',owner,repo:name})
-   const result=await up.checkForUpdates()
+   let result
+   try{result=await up.checkForUpdates()}
+   catch(e){
+    // Published stable releases also expose latest.yml without Atom or API calls.
+    if(!repository(repo))throw e
+    up.setFeedURL({provider:'generic',url:'https://github.com/'+repo+'/releases/latest/download/',useMultipleRangeRequest:false})
+    result=await up.checkForUpdates()
+   }
    if(!result)throw Error('Updates require an installed Windows build.')
    if(!result.isUpdateAvailable)show({status:'current'})
    else{
@@ -39,16 +46,16 @@ function updates({up,dir,version,repo,send,write,confirm}){
   }catch(e){fail(e)}finally{busy=false}
   return state
  }
- async function install(profile,onExit=false){
+ async function install(profile,onExit=false,automatic=false){
   if(busy||state.status!=='ready')return
   busy=true
   try{
-   if(!onExit&&!await confirm(state.next))return
+   if(!automatic&&!onExit&&!await confirm(state.next))return
    if(!profile||typeof profile!=='object'||!Object.keys(profile).every(k=>k.startsWith('wilds.')))throw Error('Backup failed')
    write('before-update.json',profile)
    write('pending.json',{version,next:state.next})
    show({status:'installing'})
-   up.quitAndInstall(onExit,!onExit)
+   up.quitAndInstall(onExit||automatic,!onExit)
   }catch(e){fail(e)}finally{busy=false}
  }
  return {check,install,get:()=>state}

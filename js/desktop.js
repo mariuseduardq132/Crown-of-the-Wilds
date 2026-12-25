@@ -22,7 +22,25 @@ if(window.crownDesktop){
   dlg.querySelector('form button').textContent='Later'
   dlg.showModal()
  }
+ let countdown
+ function scheduleRestart(){
+  if(countdown||!config.locked||config.status!=='ready'||!dlg.open||!dlg.classList.contains('startup'))return
+  let seconds=15
+  countdown=setInterval(()=>{
+   if(!dlg.open||config.status!=='ready'||home.hidden){
+    clearInterval(countdown);countdown=null;return
+   }
+   if(!document.hasFocus()||document.hidden)return
+   dlg.querySelector('output').textContent='Installing and restarting in '+seconds+'s · Later postpones until exit.'
+   if(--seconds<0){
+    clearInterval(countdown);countdown=null
+    api.call('autoInstall',profile()).then(render)
+   }
+  },1000)
+ }
+ dlg.addEventListener('toggle',scheduleRestart)
  dlg.onclose=()=>{
+  clearInterval(countdown);countdown=null
   dlg.classList.remove('startup')
   dlg.querySelector('form button').textContent='Close'
  }
@@ -43,6 +61,7 @@ if(window.crownDesktop){
   dlg.querySelector('pre').textContent=next?'Version '+next+' · '+mb(total)+'\n'+notes:''
   dlg.querySelector('h2').textContent=next&&['downloading','ready'].includes(status)?'Update available · '+next:'Game updates'
   offerUpdate()
+  scheduleRestart()
   btn('updates').textContent=status==='ready'?'Update ready':status==='downloading'?'Updating '+Math.floor(percent)+'%':'Updates'
  }
  btn('updates').onclick=async()=>{render(await api.call('status'));if(!dlg.open)dlg.showModal()}

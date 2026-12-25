@@ -36,7 +36,12 @@ else app.whenReady().then(async()=>{
  const updater=installed?updates({up:require('electron-updater').autoUpdater,dir,version:app.getVersion(),repo,send:data=>{if(!wc.isDestroyed())wc.send('update',data)},write,confirm:v=>yes('Install '+v+' and restart?', 'Your campaign progress and settings will be backed up.') }):null
  let closing=false
  if(updater&&meta.releaseRepo)win.on('close',async event=>{
-  if(updater.get().status!=='ready'||wc.isDestroyed()||wc.isCrashed())return
+  if(wc.isDestroyed()||wc.isCrashed())return
+  if(updater.get().status==='downloading'){
+   if(dialog.showMessageBoxSync(win,{message:'Update in progress',detail:'Keep the game open to finish updating, or exit and retry next time.',buttons:['Keep updating','Exit now'],cancelId:0})===0)event.preventDefault()
+   return
+  }
+  if(updater.get().status!=='ready')return
   event.preventDefault()
   if(closing)return
   closing=true
@@ -55,6 +60,7 @@ else app.whenReady().then(async()=>{
    prefs.repo=value;write('desktop.json',prefs);app.relaunch();app.quit()
   }
   if(action==='check')await updater?.check()
+  if(action==='autoInstall'&&meta.releaseRepo&&win.isFocused())await updater?.install(value,false,true)
   if(action==='install')await updater?.install(value)
   if(action==='restore'&&await yes('Restore the pre-update profile?', 'The current profile will be backed up first.'))return read('before-update.json',null)
   return {...updater?.get(),version:app.getVersion(),repo,installed,locked:!!meta.releaseRepo,backup:fs.existsSync(path.join(dir,'before-update.json'))}
