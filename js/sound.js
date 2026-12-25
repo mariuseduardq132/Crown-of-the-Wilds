@@ -14,8 +14,13 @@ function ambience(){
 }
 effects.addEventListener('change',ambience)
 const pool=Array.from({length:110},()=>({ttl:0}))
-function ray(x,y,tx,ty,k,ranged=true,arrow=false){let f=pool.find(v=>v.ttl<=0);if(!f)return
- Object.assign(f,{x,y,tx,ty,k,ttl:.35,ranged,arrow});fx.push(f)}
+function ray(x,y,tx,ty,k,ranged=true,arrow=false,engine=false){let f=pool.find(v=>v.ttl<=0);if(!f)return
+ const distance=Math.hypot(tx-x,ty-y)
+ const flight=!ranged?0:engine?.32:arrow?clamp(distance*.0036,.11,.29):.21
+ const duration=ranged?flight+.14:.35
+ Object.assign(f,{x,y,tx,ty,k,ttl:duration,duration,flight,ranged,arrow,engine:!!engine})
+ fx.push(f)
+}
 function weather(){
  if(quality.value=='Low')return
  c.save()

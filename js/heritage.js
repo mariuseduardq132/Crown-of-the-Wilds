@@ -59,9 +59,9 @@ function activeSkill(){
  const near=team.filter(v=>dist(v,u)<55)
  if(u.i==0)u.regen=time+10
  if(u.i==1)stock[0]+=18
- if(u.i==2)near.filter(v=>v.o==2).forEach(v=>v.frozen=time+4)
+ if(u.i==2)near.filter(v=>v.o>1).forEach(v=>v.frozen=time+4)
  if(u.i==3){u.protect=time+7;u.haste=time+6}
- if(u.i==4)near.filter(v=>v.o==2).forEach(v=>v.poison=10)
- if(u.i==5||u.i==6)near.filter(v=>v.o==2).forEach(v=>v.hp-=u.i==5?6:9)
+ if(u.i==4)near.filter(v=>v.o>1).forEach(v=>v.poison=10)
+ if(u.i==5||u.i==6)near.filter(v=>v.o>1).forEach(v=>v.hp-=u.i==5?6:9)
  stock[1]-=8;u.cool=time+16;wave={x:u.x,y:u.y,start:time};run=true
 }

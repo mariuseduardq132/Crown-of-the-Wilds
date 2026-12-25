@@ -15,6 +15,25 @@ const patterns=[
 [[75,130],[135,65],[128,210],[230,144],[375,80],[355,209],[408,148],[251,57],[265,214]],
 [[163,157],[65,83],[71,209],[254,117],[393,66],[412,203],[339,156],[166,63],[248,213]],
 [[53,139],[118,69],[113,211],[238,143],[363,67],[361,212],[423,140],[228,61],[242,215],[147,141],[333,140]]]
+// Two rival domains meet at the ford. The player can choose either approach.
+function smallFront(){
+ return session==='Story'&&[8,10,16,13].includes(level)
+}
+function fiveSites(){
+ const kind=[8,10,16,13].indexOf(level)
+ const points=[
+  [[68,136],[417,71],[410,212],[224,63],[248,205]],
+  [[243,63],[71,210],[412,210],[103,83],[356,97]],
+  [[61,77],[413,62],[342,213],[256,86],[113,205]],
+  [[67,207],[243,60],[414,203],[76,77],[244,199]]
+ ][kind]
+ nodes=points.map(([x,y],i)=>({
+  x:faction%2?480-x:x,y:faction%4>1?274-y:y,
+  o:i===0?1:2,n:0,castle:i===1||i===2||i===0&&kind===0,
+  tower:i===0&&kind===1||i===3&&kind!==1||i===4&&kind===1
+ }))
+ links=[[0,3],[3,1],[1,2],[2,4],[4,0]]
+}
 function plan(){
  region=session==='Story'?regionAt(level,faction):{flow:1}
  pilotBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
@@ -43,9 +62,10 @@ function plan(){
  }
  if(level>=6)expedition()
  frontierLayout()
- expandMap()
+ if(smallFront())fiveSites()
+ else expandMap()
  for(const a of nodes){a.x*=4/3;a.y*=4/3}
- surveyRiver();thinRoads()
+ surveyRiver();if(!smallFront())thinRoads()
  paths=nodes.map((a,i)=>nodes.map((b,j)=>({d:i==j?0:Infinity,p:[a]})))
  lanes=links.map(([i,j],index)=>{
  const a=nodes[i],b=nodes[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)
@@ -119,6 +139,7 @@ function roadPaint(g){
  }
  }
  }
+ // Press local chips into the road margins, baked once per terrain change.
  const nearJoin=(p,lane)=>lanes.some(other=>other!==lane&&other.some(q=>Math.abs(p.x-q.x)<ROAD&&dist(p,q)<ROAD))
  for(const lane of lanes){
  // Wear along the curved road, painted once into the terrain cache.
@@ -134,6 +155,14 @@ function roadPaint(g){
  g.beginPath();g.ellipse(xx,yy,.3+rand()*1.7,.2+rand()*.63,rand()*.5,0,7);g.fill()
  }
  if(join)continue
+ if(j%3===0){
+  const verge=geology[landAt(a.x,a.y)]
+  const edge=side*(ROAD*.45+rand()*1.8)
+  const width=1+rand()*2.2
+  g.fillStyle=verge[1]+'74'
+  g.beginPath();g.ellipse(0,edge,width,.62,.18*side,0,7);g.fill()
+  g.fillStyle=verge[2]+'ae';g.fillRect(-width*.8,edge-.5,width*1.35,.46)
+ }
  const rut=side*4+.3*Math.sin(j*.5)
  g.fillStyle='#77432228';g.fillRect(0,rut,d+.2,1.1)
  g.fillStyle='#fff4c044';g.fillRect(0,rut+1,d,.4)
@@ -206,25 +235,41 @@ function overlays(){
  c.restore()
 }
 function strikeArt(f){
- let t=Math.min(1,1-f.ttl/.35)
+ const duration=f.duration||.35,flight=f.ranged?(f.flight||.21):0
+ const age=clamp(duration-f.ttl,0,duration),t=age/duration
+ const endY=f.ty-(f.arrow?4:6)
  c.save();c.lineCap='round';c.strokeStyle=f.k;c.fillStyle='#ffeca3';c.lineWidth=1.5
  if(f.ranged){
- let r=Math.min(1,t*1.6)
- if(f.arrow){
- const dx=f.tx-f.x,dy=f.ty-f.y
+ const r=age/flight
+ if(r<1){
+ const dx=f.tx-f.x,startY=f.y-(f.arrow?4:6),dy=endY-startY
+ const lift=f.engine?59:clamp(Math.hypot(dx,dy)*.44,6,36)
+ if(f.arrow||f.engine){
  c.save()
- c.translate(f.x+dx*r,f.y-4+dy*r-30*r*(1-r))
- c.rotate(Math.atan2(dy-30+60*r,dx))
+ c.translate(f.x+dx*r,startY+dy*r-lift*r*(1-r))
+ c.rotate(Math.atan2(dy+lift*(2*r-1),dx))
  if(quality.value!=='Low'){
- c.strokeStyle='#ffedb670';c.lineWidth=.65;c.beginPath();c.moveTo(-6,0);c.lineTo(-11,0);c.stroke()
+ c.lineWidth=f.engine?2:.78;c.strokeStyle=f.engine?'#bb98777a':'#ffe6a697'
+ c.beginPath();c.moveTo(-2,0);c.lineTo(-Math.min(r*90,f.engine?9:13),0);c.stroke()
  }
- c.strokeStyle='#4e2d17';c.lineWidth=.85
- c.beginPath();c.moveTo(-6,0);c.lineTo(0,0);c.stroke()
- c.fillStyle='#fff4c8';c.beginPath();c.moveTo(1,0);c.lineTo(-1,-.8);c.lineTo(-1,.8);c.fill()
- c.fillRect(-6,-.54,1.4,1.08);c.restore()
+ if(f.engine){
+ c.fillStyle='#392d28';c.beginPath();c.arc(0,0,2.1,0,7);c.fill()
+ c.fillStyle='#bc9565';c.fillRect(-1.35,-1.2,1.9,.8)
+ }else{
+ c.strokeStyle='#321e15';c.lineWidth=1.18
+ c.beginPath();c.moveTo(-7,0);c.lineTo(0,0);c.stroke()
+ c.strokeStyle='#f6cc83';c.lineWidth=.46;c.stroke()
+ c.fillStyle='#fff7d6';c.beginPath();c.moveTo(.4,0);c.lineTo(-2,-1.08);c.lineTo(-1.6,0);c.lineTo(-2,1.08);c.fill()
+ c.fillStyle=f.k
+ for(const sign of [-1,1]){
+ c.beginPath();c.moveTo(-5,0);c.lineTo(-7,sign*1.1);c.lineTo(-8,sign*.91);c.lineTo(-7,0);c.fill()
+ }
+ }
+ c.restore()
  }else for(let i=0;i<6;i++){
- let s=Math.max(0,r-i*.038)
- c.globalAlpha=1-i/6;c.beginPath();c.arc(f.x+(f.tx-f.x)*s,f.y-8+(f.ty-f.y)*s-30*s*(1-s),2-i*.26,0,7);c.fillStyle=i?f.k:'#fff2a1';c.fill()
+ const s=Math.max(0,r-i*.038)
+ c.globalAlpha=1-i/6;c.beginPath();c.arc(f.x+dx*s,startY+dy*s-lift*s*(1-s),2-i*.26,0,7);c.fillStyle=i?f.k:'#fff2a1';c.fill()
+ }
  }
  }else{
  const angle=Math.atan2(f.y-f.ty,f.x-f.tx)
@@ -234,14 +279,14 @@ function strikeArt(f){
  c.fillStyle='#fff5cd';c.fill()
  c.rotate(-angle-t*1.6+.8);c.translate(-f.tx,6-f.ty)
  }
- let r=f.ranged?(t-.6)*2.5:t
- if(r>0&&quality.value!=='Low'){
+ const r=(age-flight)/(duration-flight)
+ if(r>=0&&quality.value!=='Low'){
  c.globalAlpha=(1-r)*.58;c.fillStyle=f.k
- c.beginPath();c.arc(f.tx,f.ty-7,1+3*r,0,7);c.fill()
- c.fillStyle='#fff9dc';c.beginPath();c.arc(f.tx,f.ty-7,1.75*(1-r),0,7);c.fill()
+ c.beginPath();c.arc(f.tx,endY,1+3*r,0,7);c.fill()
+ c.fillStyle='#fff9dc';c.beginPath();c.arc(f.tx,endY,1.75*(1-r),0,7);c.fill()
  }
- if(r>0){c.globalAlpha=1-r;c.strokeStyle='#ffe593';c.lineWidth=.68
- for(let i=0;i<5;i++){let x=Math.cos(i*2.7+f.tx),y=Math.sin(i*2.7+f.tx);c.beginPath();c.moveTo(f.tx+x*r*8,f.ty-7+y*r*8);c.lineTo(f.tx+x*(r*8+3),f.ty-7+y*(r*8+3));c.stroke()}}
+ if(r>=0){c.globalAlpha=1-r;c.strokeStyle='#ffe593';c.lineWidth=.68
+ for(let i=0;i<5;i++){let x=Math.cos(i*2.7+f.tx),y=Math.sin(i*2.7+f.tx);c.beginPath();c.moveTo(f.tx+x*r*8,endY+y*r*8);c.lineTo(f.tx+x*(r*8+3),endY+y*(r*8+3));c.stroke()}}
  c.restore()
 }
 map.addEventListener('contextmenu',e=>e.preventDefault())
@@ -307,7 +352,7 @@ function spellUI(){
 magic.onclick=()=>{transfer=false;casting=!casting;ui()}
 function cast(p){
  if(time<readyAt||stock[1]<18||paused||end)return
- const targets=[...team,...nodes].filter(a=>dist(a,p)<=48&&a.o==([0,5,6].includes(faction)?1:2))
+ const targets=[...team,...nodes].filter(a=>dist(a,p)<=48&&([0,5,6].includes(faction)?a.o===1:a.o>1))
  if(!targets.some(a=>faction==4?a.castle!=null:[1,6,7].includes(faction)?a.hp!=null:true)){hint.textContent='No valid targets here. '+spellTips[faction];return}
  run=true;cue(1);stock[1]-=18;readyAt=time+(state.branch==2&&state.mastery?16:22);wave={...p,start:time};casting=false
  for(let a of targets){

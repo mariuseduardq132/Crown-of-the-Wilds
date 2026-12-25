@@ -43,11 +43,11 @@ function prepareSiege(){
 function goalText(){
  objective.textContent='Capture all sites · '+owned().length+'/'+nodes.length
 }
-function commander(){
+function commander(side=2,budget=state){
  ai=time+14
- const forts=nodes.filter(n=>n.o==2)
+ const forts=nodes.filter(n=>n.o===side)
  if(!forts.length)return
- const pressure=n=>team.reduce((s,u)=>s+(u.o==1&&(u.dest===n||dist(u,n)<52)?u.hp:0),0)
+ const pressure=n=>team.reduce((s,u)=>s+(u.o!==side&&(u.dest===n||dist(u,n)<52)?u.hp:0),0)
  const strength=n=>n.n+defenders(n).reduce((s,u)=>s+u.hp,0)
  const risk=n=>pressure(n)-strength(n)
  const danger=forts.slice().sort((a,b)=>risk(b)-risk(a))[0]
@@ -60,24 +60,31 @@ function commander(){
  const routes=paths[nodes.indexOf(source)]
  const frontier=new Set()
  for(const path of routes){
- const gate=path.p.find(p=>p.o!=null&&p.o!==2&&nodes.includes(p))
+ const gate=path.p.find(p=>p.o!=null&&p.o!==side&&nodes.includes(p))
  if(gate)frontier.add(gate)
  }
- const rank=n=>strength(n)+routes[nodes.indexOf(n)].d/9+enemyPriority(plan,n,team)
+ const rank=n=>strength(n)+routes[nodes.indexOf(n)].d/9+enemyPriority(plan,n,team,side)
  const target=urgency?danger:[...frontier].sort((a,b)=>rank(a)-rank(b))[0]
  if(!target)return
- const ranged=team.filter(u=>u.o===1&&u.range>22).length
+ const ranged=team.filter(u=>u.o!==side&&u.range>22).length
  const nation=architecture(source)
  const ready=readyCompanies(source)
- if(ready.length<3)raiseReserve(source,nation,ranged)
- if(target===source||(!urgency&&time<state.nextRaid))return
+ if(ready.length<3)raiseReserve(source,nation,ranged,budget)
+ if(target===source||(!urgency&&time<budget.nextRaid))return
  const columns=readyCompanies(source)
- if(!columns.length)return
+ if(!columns.length){
+ // A depleted company must not wait forever for a full muster.
+ if(squadCount(side)>=squadLimit(side)){
+  const survivors=defenders(source).filter(u=>!u.boss)
+  if(survivors.length)marchUnits(survivors,target)
+ }
+ return
+ }
  const count=urgency?2:level>=9&&columns.length>=3?2:1
  const march=columns.slice(0,count).flat()
  for(const u of march)u.stance=urgency||ranged>=6?1:[1,3,2,2,1,3,2,0][plan]
  marchUnits(march,target)
- if(!urgency)state.nextRaid=time+Math.max(30,(49-level*.75)/mod())
+ if(!urgency)budget.nextRaid=time+Math.max(30,(49-level*.75)/mod())
 
 }
 function siegeTick(dt){

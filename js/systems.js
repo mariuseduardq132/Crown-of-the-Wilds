@@ -34,6 +34,7 @@ function worldStart(){
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:100,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
  // Unassigned campaign sites wear the defending realm's colors from turn one.
  if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}
+ if(session==="Story")frontierCourts()
  for(let a of nodes){a.extra=[];a.heat=0}
  try{journal=JSON.parse(campaignStore.getItem('wilds.notes'+faction))||{}}catch{}
  if(session!='Story'){
@@ -77,7 +78,7 @@ function upkeep(dt){
  if(u.regen>time)u.hp=Math.min(u.max,u.hp+dt*1.6)
  if(state.peace<=time&&u.boss&&time>=u.ability&&u.hp>0){
  u.ability=time+9
- for(let v of team)if(v.o==1&&!sheltered(v)&&dist(u,v)<46){v.hp-=3;v.slow=3}
+ for(let v of team)if(v.o!==u.o&&!sheltered(v)&&dist(u,v)<46){v.hp-=3;v.slow=3}
  if(u.hp<u.max*.5&&!u.rage){u.atk*=1.5;u.rage=true;u.protect=time+5}
  pulse(u,'Shockwave','#ff8762')
  }
@@ -85,7 +86,7 @@ function upkeep(dt){
  const cap=capacity()
  if(session!='Sandbox'){
  state.morale=clamp(state.morale+dt*.6,15,100)
- state.enemyMorale=clamp((state.enemyMorale??80)+dt*.6,15,100)
+ for(const b of Object.values(state.realms||[state]))b.enemyMorale=clamp((b.enemyMorale??80)+dt*.6,15,100)
  }
  for(let i=0;i<2;i++){
   stock[i]+=dt*passiveBonus(i)
@@ -131,14 +132,16 @@ function damageOf(u,t){
 function strategy(){
  if(session=='Sandbox'||waveMode()||state.peace>time){ai=time+1;return}
  if(session=='Custom Battle'){councilAI();return}
- developRealm()
- commander()
+ for(const [id,budget] of Object.entries(state.realms||{2:state})){
+  developRealm(null,budget,'foe',+id)
+  commander(+id,budget)
+ }
  ai=time+(ai-time)/mod()
 
 }
 function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function starLimits(){
- const fast=180+Math.max(0,nodes.length-5)*20
+ const fast=180+Math.max(0,nodes.length-5)*20+(session==="Story"?nodes.filter(a=>a.castle&&a.o!==1).length*6+Object.keys(state.realms||{}).length*10:0)
  return [fast,fast+120]
 }
 function starGuide(){
@@ -156,4 +159,30 @@ function report(){
  journal[level]={order:!!(sideOrder||journal[level]?.order),stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
  try{campaignStore.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
  return (sideOrder?' · Order fulfilled':'')+' · '+clockText(time)+' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★'
+}
+
+// A bit per army lets occupation and first-capture rewards share the same IDs.
+function frontierCourts(){
+ const [x,y]=atlasPoint(level,faction)
+ const final=level%12===11
+ if(!final&&Math.abs(x-50)>5&&Math.abs(y-50)>6)return
+ const offset=(level>=12)!==(faction>=4)?4:0
+ const distance=n=>Math.hypot(x-(n%2?82:18),y-(n%4>=2?75:22))+(n>>2===offset/4?0:150)
+ const rivals=factions.map((_,n)=>n).filter(n=>n!==enemy&&n!==faction).sort((a,b)=>distance(a)-distance(b))
+ const nations=[faction,enemy,...rivals.slice(0,final?6:1)]
+ const seats=smallFront()?[0,1,2]:campaignBases()
+ while(seats.length<nations.length){
+  const gap=i=>Math.min(...seats.map(j=>paths[i][j].d))
+  seats.push(nodes.map((_,i)=>i).filter(i=>!seats.includes(i)).sort((i,j)=>gap(j)-gap(i))[0])
+ }
+ state.realms={}
+ seats.forEach((s,i)=>{
+  const side=1<<i
+  colors[side]=tones[nations[i]]
+  if(i)state.realms[side]={nation:nations[i],foe:100,foeMana:25,nextRaid:state.nextRaid+i*2,enemyMorale:80}
+ })
+ nodes.forEach((a,i)=>{
+  const k=smallFront()?[0,1,2,1,2][i]:seats.reduce((best,s,j)=>paths[i][s].d<paths[i][seats[best]].d?j:best,0)
+  a.o=1<<k;a.realm=nations[k]
+ })
 }
