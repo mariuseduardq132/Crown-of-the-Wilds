@@ -21,10 +21,24 @@ with sync_playwright() as pw:
  t.wait_for_function('expansion.owned()')
  t.click('#start');t.locator('.flag').first.click()
  for f in [4,0,1,2,3,5,6,7]:
+  t.evaluate("f=>{faction=f;progress[f]=11;showWorld()}",f)
+  assert t.locator('#chapters button').count()==3
+  t.click('.pin.active')
+  assert t.evaluate("level===11")
+  t.evaluate("finish(true);go.click()")
+  assert t.evaluate("progress[faction]===12 && !atlas.querySelector('.campaignTrails .locked')")
+  t.click('.pin.active')
+  assert t.evaluate("level===12")
+  t.evaluate("finish(true);go.click()")
+  t.click('#journalBtn')
+  t.locator('.record').first.click()
+  assert t.evaluate("level===0 && !game.hidden")
+  t.evaluate("finish(true);go.click()")
+  assert t.evaluate("progress[faction]===13")
   for chapter in range(2):
    wild=f<4
    t.evaluate("""([f,ch])=>{
-    faction=f;progress[f]=24;menuMotion.value='off';showWorld(ch)
+    faction=f;progress[f]=ch?24:12;menuMotion.value='off';showWorld()
    }""",[f,chapter])
    t.wait_for_function('atlasLayer?.count===12')
    if chapter==0:t.evaluate('window.firstSurface=atlasLayer.surface')
@@ -32,7 +46,7 @@ with sync_playwright() as pw:
    assert t.locator('.pin').count()==(16 if wild else 12)
    assert t.locator('.campaignTrails g').count()==(15 if wild else 11)
    assert t.evaluate("atlas.classList.contains('distant')")== (not wild)
-   if wild:
+   if wild and chapter:
     assert t.evaluate("""()=>{
      const prev=JSON.stringify(medals[faction])
      for(let i=0;i<4;i++){

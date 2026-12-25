@@ -83,13 +83,15 @@ function campaignJournal(){
  const history=readRecord('wilds.notes'+faction,{})
  choices.style.display='block'
  for(let i=0;i<24;i++){
-  const row=document.createElement('div'),stars=medals[faction].scores[i]
+  const row=document.createElement('button'),stars=medals[faction].scores[i]
   const best=history[i]?.best
   row.className='record'
+  row.disabled=!expansion.testing()&&i>progress[faction]
+  row.onclick=()=>{book.close();battle(i)}
   const name=missionLabel(i+1)
   const title=document.createElement('b'),result=document.createElement('span')
   title.textContent=(i+1)+' · '+name+(history[i]?.order?' ✓':'')
-  result.textContent=!expansion.testing()&&i>progress[faction]?'Locked':!stars?'Available':(Number.isFinite(best)?clockText(best)+'  ':'')+'★'.repeat(stars)+'☆'.repeat(3-stars)
+  result.textContent=row.disabled?'Locked':needsShores(faction,i)?'DLC':!stars?'Available':(Number.isFinite(best)?clockText(best)+'  ':'')+'★'.repeat(stars)+'☆'.repeat(3-stars)
   row.append(title,result);choices.append(row)
  }
  book.showModal()

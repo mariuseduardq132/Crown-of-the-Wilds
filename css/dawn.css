@@ -161,3 +161,6 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
 #atlas .pin.sidePin:not(:disabled) em{color:#fff3bc}
 #atlas .pin.sidePin:not(:disabled) .silk{animation:pennantWind 3s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){#atlas .pin.sidePin .silk{animation:none}}
+#atlasFrame{touch-action:none}
+#atlasFrame.enlarged{overflow:clip}
+#atlas{transform-origin:0 0}

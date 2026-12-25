@@ -8,6 +8,7 @@ const available=i=>session!='Story'||licensed(faction,i)
 const pay=cost=>cost.every((v,i)=>stock[i]>=v)
 function charge(cost){cost.forEach((v,i)=>stock[i]-=v)}
 function begin(){
+ fingers.clear();clearTimeout(holdTimer);drag=null
  cameraTarget=orderMark=null
  closeMarket();radar.hidden=true;radarToggle.setAttribute("aria-expanded","false")
  resetArmy();grouping=false;signals=[];transfer=false;readyAt=0;casting=false;wave=pointer=null

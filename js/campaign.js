@@ -119,7 +119,7 @@ const campaignStore=(()=>{
  return {getItem:k=>localStorage.getItem(prefix+k),setItem:(k,v)=>localStorage.setItem(prefix+k,v)}
 })()
 let progress=factions.map((_,i)=>{try{return Number(campaignStore.getItem('wilds.quest'+i))||0}catch{return 0}})
-function screenOf(el){queueMicrotask(ambience);for(let e of [home,campaigns,world,game])e.hidden=e!==el}
+function screenOf(el){resetAtlasZoom();queueMicrotask(ambience);for(let e of [home,campaigns,world,game])e.hidden=e!==el}
 function selectRealm(){
  warmRealm(pageRealm)
  if(!expansion.owned())pageRealm=0
@@ -382,7 +382,7 @@ function sideScores(f){
 }
 function dottedRoads(f,ch,done,testing){
  const wild=isWilds(f,ch),order=wildOrders[f%4]
- const pins=campaignPins(f,ch),won=clamp(done-12*ch,0,12)
+ const pins=campaignPins(f,ch),won=clamp(done,0,12)
  const paths=wild?wildPaths:pins.slice(1).map((p,i)=>{
   const [x,y]=pins[i]
   return [i,i+1,atlasCurve([x,y],p)]
@@ -428,31 +428,25 @@ function optionalFlags(f,ch,done,testing){
   atlas.append(b)
  })
 }
-function showWorld(ch){
+function showWorld(){
  if(needsShores(faction,0))return expansion.open()
  const unlocked=secondChapter(faction)
- if(typeof ch!='number')ch=unlocked&&progress[faction]>=12?1:0
- if(!unlocked)ch=0
+ const ch=unlocked&&progress[faction]>12?1:0
  screenOf(world);chapter=ch
  const homeBase=faction<4?0:4
  route=[faction,...Array.from({length:24},(_,n)=>campaignEnemy(n,faction))]
  const done=progress[faction],testing=expansion.testing()
  realmTitle.textContent=factions[faction]+' · '+(testing?'Test mode':done==24?'Complete':done+' / 24 levels')
- march.textContent=done==24?'Replay':done>=12&&!unlocked?'Chapter II · DLC':'Continue ›'
+ march.textContent=done==24?'Replay':done>=12&&!unlocked?'DLC ›':'Continue ›'
  march.onclick=()=>battle(done%24)
  atlas.classList.toggle('distant',!!homeBase)
  chapters.replaceChildren()
- for(let i=0;i<2;i++){
- let b=document.createElement('button')
- b.textContent=(i?'II · ':'I · ')+(homeBase?'The Far Shores':'The Wilds')+(i&&!expansion.owned()?' · DLC':i&&!unlocked&&done<12?' · Win 12':'')
- b.disabled=i==1&&!unlocked&&done<12&&expansion.owned();b.classList.toggle('current',ch==i)
- b.onclick=()=>i&&!unlocked?expansion.open():showWorld(i);chapters.append(b)
- }
  const shopLink=document.createElement('button')
  shopLink.id='openGuildBtn';shopLink.textContent='Unlock recruits · '+balance(faction)+' ★';shopLink.onclick=openGuild;chapters.append(shopLink)
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
  button(chapters,'Journal',campaignJournal).id='journalBtn'
- const nums=Array.from({length:12},(_,i)=>ch*12+i+1)
+ // Each location exposes its next mission. Earlier victories remain playable in the journal.
+ const nums=Array.from({length:12},(_,i)=>unlocked&&done>=12+i?13+i:1+i)
  const pins=campaignPins(faction,ch),locate=j=>pins[(j-1)%12]
  dottedRoads(faction,ch,done,testing)
  paintConquests(faction,ch,done).catch(e=>console.warn("Atlas terrain unavailable",e))
@@ -462,7 +456,7 @@ function showWorld(ch){
  b.className='pin'+(active?' active':'')+(j%12===0?' finale':'')
  b.disabled=!testing&&j>done+1
  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+shades[faction]
- const label=missionLabel(j)
+ const label=j+' · '+missionLabel(j)
  const neighbours=landmark(j-1,faction).realms
  b.title=neighbours.length===2?label+' · '+neighbours.map(i=>factions[i]).join(' / '):label
  b.setAttribute('aria-label',b.title+' · '+best+' of 3 stars')
@@ -508,7 +502,7 @@ function expedition(){
 function battle(j,side=-1){
  sideMission=side
  if(session==='Story'&&needsShores(faction,j))return expansion.open()
- if(session==='Story'&&j>=12&&!secondChapter(faction))return showWorld(0)
+ if(session==='Story'&&j>=12&&!secondChapter(faction))return showWorld()
  level=j;enemy=route[j+1];if(side>=0&&sideRealms[side]!==faction)enemy=sideRealms[side];colors[1]=tones[faction];colors[2]=tones[enemy]
  game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]
@@ -530,7 +524,7 @@ function finish(won){queueMicrotask(ambience);
   }else overlay('Defeat','Try Again')
   return
  }
- if(won&&progress[faction]===level)arrival={f:faction,ch:Math.floor(level/12),won:level%12+1,turn:level%12+1}
+ if(won&&level<12&&progress[faction]===level)arrival={f:faction,ch:Math.floor(level/12),won:level%12+1,turn:level%12+1}
  if(won){progress[faction]=Math.max(progress[faction],level+1);try{campaignStore.setItem('wilds.quest'+faction,progress[faction])}catch{}}
  overlay(won?(level==23?'Campaign complete!':level%2?factions[enemy]+' conquered!':'Victory!')+report():'Defeat',won?'Campaign Map':'Try Again')
 }
@@ -538,12 +532,49 @@ start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}
 function exitBattle(toMap){
  run=false;drag=null;closeMarket();options.close()
  if(trainingContext){leaveLesson();screenOf(home);return}
- if(toMap&&session==='Story')showWorld(sideMission>=0?chapter:level>=12?1:0)
+ if(toMap&&session==='Story')showWorld()
  else screenOf(home)
 }
 back.onclick=()=>exitBattle(true)
 leaveBattle.onclick=()=>exitBattle(false)
-go.onclick=()=>end&&session!='Story'?(screenOf(home),showBook('Battle')):end?(victory?showWorld(sideMission>=0?chapter:Math.floor(level/12)):init()):pause.click()
+go.onclick=()=>end&&session!='Story'?(screenOf(home),showBook('Battle')):end?(victory?showWorld():init()):pause.click()
 const sheet=new Image()
 sheet.onload=()=>{dirty=true;if(!game.hidden)ui()}
 sheet.src='assets/models/units/species.webp'
+
+// Keep pinch and pan on the illustrated map, independent of the page and battle camera.
+const resetAtlasZoom=(()=>{
+ const frame=document.getElementById('atlasFrame')
+ let z=1,x=0,y=0,last=null
+ function reset(){
+  z=1;x=y=0;last=null
+  atlas.style.removeProperty('transform')
+  frame.classList.remove('enlarged')
+ }
+ function sample(touches){
+  const [a,b=a]=touches,r=frame.getBoundingClientRect()
+  const u=(a.clientX+b.clientX)/2-r.left,v=(a.clientY+b.clientY)/2-r.top
+  const portrait=matchMedia('(pointer:coarse) and (orientation:portrait)').matches
+  return {x:portrait?v:u,y:portrait?r.width-u:v,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+ }
+ function start(e){last=e.touches.length?sample(e.touches):null}
+ frame.addEventListener('touchstart',start,{passive:true})
+ frame.addEventListener('touchend',start)
+ frame.addEventListener('touchcancel',reset)
+ frame.addEventListener('touchmove',e=>{
+  if(!last||!e.touches.length)return
+  const p=sample(e.touches)
+  if(e.touches.length>1||z>1){
+   if(e.cancelable)e.preventDefault()
+   const next=last.d?clamp(z*p.d/last.d,1,3):z
+   x=clamp(p.x-(last.x-x)*next/z,frame.clientWidth*(1-next),0)
+   y=clamp(p.y-(last.y-y)*next/z,frame.clientHeight*(1-next),0)
+   z=next
+   frame.classList.toggle('enlarged',z>1)
+   atlas.style.transform=z>1?'translate('+x+'px,'+y+'px) scale('+z+')':''
+  }
+  last=p
+ },{passive:false})
+ window.addEventListener('resize',reset)
+ return reset
+})()
