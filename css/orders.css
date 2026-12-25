@@ -13,7 +13,7 @@
 #book p:empty{display:none}
 #pages button{font-weight:bold}
 #choices button:enabled:hover,#pages button:hover{border-color:#ffedab}
-@media(max-width:750px) and (orientation:portrait){
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
 #game{width:98vw}#orders{font-size:3vw;flex-wrap:wrap;justify-content:center;gap:1vw}
 #orders input{width:16vw;height:34px}#game #orders button{min-width:10vw}
 #orders #troopStatus{margin:0 auto;text-align:center}

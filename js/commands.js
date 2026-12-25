@@ -97,12 +97,17 @@ function zoomBy(f,x=320,y=166){
  const base=cameraTarget||view,z=clamp(base.z*f,1,3)
  cameraTarget={z,x:clamp(base.x+x/base.z-x/z,0,640-640/z),y:clamp(base.y+y/base.z-y/z,0,332-332/z)}
 }
-function local(e){let r=map.getBoundingClientRect();return {x:(e.clientX-r.left)*640/r.width,y:(e.clientY-r.top)*332/r.height}}
+function local(e,canvas=map){
+ const r=canvas.getBoundingClientRect()
+ const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
+ return matchMedia('(pointer:coarse) and (orientation:portrait)').matches?
+  {x:y*640,y:(1-x)*332}:{x:x*640,y:y*332}
+}
 map.onwheel=e=>{e.preventDefault();if(trainingContext)return;let p=local(e);zoomBy(e.deltaY<0?1.15:1/1.15,p.x,p.y)}
 mini.onpointerdown=e=>{
  closeMarket()
- const z=Math.max(2,view.z)
- cameraTarget={z,x:clamp(e.offsetX/mini.clientWidth*640-320/z,0,640-640/z),y:clamp(e.offsetY/mini.clientHeight*332-166/z,0,332-332/z)}
+ const z=Math.max(2,view.z),p=local(e,mini)
+ cameraTarget={z,x:clamp(p.x-320/z,0,640-640/z),y:clamp(p.y-166/z,0,332-332/z)}
 }
 let drag
 const fingers=new Map()
@@ -136,7 +141,7 @@ map.onpointermove=e=>{
  if(drag.box){drag.end=cursor(e);return}
  if(drag.pan&&!trainingContext)aim(drag.x+(drag.p.x-p.x)/view.z,drag.y+(drag.p.y-p.y)/view.z)
 }
-map.onpointerleave=()=>hoverLot=null
+map.addEventListener("pointerleave",()=>{hoverLot=null})
 map.onpointercancel=e=>{clearTimeout(holdTimer);fingers.delete(e.pointerId);drag=null}
 map.onpointerup=e=>{
  clearTimeout(holdTimer);fingers.delete(e.pointerId)

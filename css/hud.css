@@ -33,7 +33,7 @@
 #game #shop small canvas{width:1.12cqw}
 #game #shop button.locked{opacity:.59}
 #game #clockBar{font-size:.96cqw}
-@media(max-width:750px) and (orientation:portrait){
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
 #game{width:98vw}#game header{height:auto;gap:1vw;padding:1.5vw 0}
 #game header strong{font-size:3.5vw}#game header button{font-size:2.8vw;padding:.8vw 1.8vw}
 #game header #gold b{font-size:2.7vw;min-width:15vw;gap:.6vw}

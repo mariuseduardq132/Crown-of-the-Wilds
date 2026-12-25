@@ -1,4 +1,4 @@
 
 #game #pause{font-size:0}
 #game #pause:before{content:'';display:block;width:.42cqw;height:1.15cqw;border:solid #ffe5b6;border-width:0 .29cqw}
-@media(max-width:750px) and (orientation:portrait){#game #pause:before{width:1.2vw;height:3.3vw;border-width:0 .8vw}}
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){#game #pause:before{width:1.2vw;height:3.3vw;border-width:0 .8vw}}

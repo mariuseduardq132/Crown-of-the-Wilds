@@ -14,7 +14,7 @@
 #game #clockBar{position:absolute;bottom:1%;left:1%;background:#13141dd9;border-left:3px solid #d6ad61;color:wheat;padding:.45cqw .8cqw;font:600 1.17cqw system-ui;pointer-events:none}
 #gold canvas.mineral{filter:grayscale(1)}
 #home nav{gap:1vh}
-@media(max-width:750px) and (orientation:portrait){
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
 #game header #gold b{min-width:15vw;font-size:3vw}#gold em{font-size:1.6vw}#gold canvas{width:4vw}#game header button,#game header strong{font-size:2.8vw}
 #game #clockBar{font-size:2.2vw}#book{padding:10px}#book button{font-size:13px}
 }

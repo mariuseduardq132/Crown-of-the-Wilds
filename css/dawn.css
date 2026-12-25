@@ -1,0 +1,92 @@
+#home{isolation:isolate;overflow:hidden}
+.sunrise{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.sunrise:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 83% 19%,#ffb44855,transparent 36%);animation:glow 8s ease-in-out infinite alternate}
+.wyrm{position:absolute;width:5%;top:12%;left:0;animation:crossSky 34s linear infinite -19s;fill:#241d1c}
+.wyrm:nth-child(2){width:3%;top:25%;animation-duration:39s;animation-delay:-22s;opacity:.73}
+.wyrm:nth-child(3){width:2.4%;top:16%;animation-duration:44s;animation-delay:-24s;opacity:.61}
+.wyrm svg{width:100%;overflow:visible;animation:soar 3.7s ease-in-out alternate infinite}
+.wyrm path:is(.far,.near){transform-origin:52% 52%;animation:beat 1.65s ease-in-out infinite}
+.wyrm path.far{opacity:.86;animation-delay:-.1s;translate:5% -2%;scale:.68 .9}
+.wyrm:nth-child(2) path{animation-duration:1.28s}
+.wyrm:nth-child(3) path{animation-duration:1.45s}
+.sunrise i{position:absolute;bottom:-5%;width:3px;height:3px;border-radius:50%;background:#ffe895;box-shadow:0 0 7px 2px #ffc443a6;animation:drift 9s linear infinite}
+@keyframes crossSky{0%{left:-7%;opacity:0}25%{opacity:0}42%,74%{opacity:1}90%,100%{left:100%;opacity:0}}
+@keyframes beat{0%,55%,100%{transform:scaleY(.9) skewX(8deg)}26%{transform:scaleY(-.67) skewX(-24deg)}}
+@keyframes soar{to{transform:translateY(-46%) rotate(-7deg)}}
+@keyframes glow{to{opacity:.3}}
+@keyframes drift{0%,100%{opacity:0}35%{opacity:.84}100%{transform:translate(50px,-45vmin)}}
+@media(prefers-reduced-motion:no-preference){
+ #home nav button,.flag,#world .bar,#chapters,dialog[open]{animation:arrive .32s ease-out backwards}
+ #home nav button:nth-child(2),.flag:nth-child(2),#chapters{animation-delay:.045s}
+ #home nav button:nth-child(3),.flag:nth-child(3){animation-delay:.09s}
+ #home nav button:nth-child(n+4),.flag:nth-child(4){animation-delay:.135s}
+ button{transition:filter .15s,scale .14s}
+ button:active:not(:disabled){scale:.96}
+}
+@keyframes arrive{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+@media(pointer:coarse){
+ html{overflow:hidden;background:#10171e;overscroll-behavior:none}
+ body{--w:100dvw;--h:100dvh;min-height:0;width:var(--w);height:var(--h);overflow:hidden;position:fixed;inset:0;touch-action:manipulation;-webkit-text-size-adjust:100%}
+ #home{padding:0;align-content:center;justify-items:center;grid-template-columns:42% 52%;background-position:center}
+ #home #brand{font-size:min(calc(var(--h)*.12),calc(var(--w)*.07));margin:0}
+ #home nav{position:static;transform:none;width:min(260px,86%);gap:5px;margin:0 0 28px}
+ #home nav button{min-height:clamp(29px,calc(var(--h)*.104),50px);font-size:clamp(14px,calc(var(--h)*.045),21px);padding:3px}
+ #home #musicBar{bottom:2%;right:5%;max-width:49%;gap:3px}
+ #home #musicBar button{font:12px Georgia;min-height:27px;padding:4px 8px}
+ #home #nowPlaying{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}
+ #home small{bottom:3%!important;left:5%!important}
+ #world,#campaigns{width:min(calc(var(--w)*.9),calc(var(--h)*1.31))}
+ #world #chapters button,#campaigns #continents button,.realm .bar button{font-size:clamp(10px,1.9cqw,15px);padding:4px 6px;min-height:24px}
+ #chapters{gap:.65cqw}
+ #atlas .pin{min-width:28px;min-height:28px}
+ #game{width:min(calc(var(--w)*.94),calc(var(--h)*1.83))}
+ #game #fieldTools button,#game #market #tabs button{min-height:28px;font-size:max(11px,1.25cqw)!important}
+ #game #market #shop button,#game #market #shop small{font-size:11px}
+ #game #market #shop{height:auto;min-height:75px}
+ #game header button{min-height:28px;min-width:28px}
+ body dialog[open]{overflow:auto;max-height:90dvh;overscroll-behavior:contain}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ body{--w:100dvh;--h:100dvw;transform-origin:0 0;transform:translateX(100dvw) rotate(90deg)}
+ body dialog[open],body #book[open],body #expansionDialog[open]{position:fixed;inset:50% auto auto 50%;margin:0;translate:-50% -50%;rotate:90deg;max-height:90dvw!important;max-width:90dvh;animation:none}
+}
+@media(pointer:coarse){
+ #home{grid-template-columns:52% 48%;grid-template-rows:auto auto;align-content:center;row-gap:calc(var(--h)*.03)}
+ #home #brand{font-size:min(calc(var(--h)*.1),calc(var(--w)*.061));grid-column:1}
+ #home nav{grid-column:1;grid-template-columns:1fr 1fr;width:min(78%,360px);margin:0}
+ #home nav button{min-height:clamp(29px,calc(var(--h)*.105),52px);font-size:clamp(12px,calc(var(--h)*.04),20px)}
+ #home small{left:auto!important;right:5%!important;bottom:calc(3% + 33px)!important}
+ #home #nowPlaying{max-width:calc(var(--w)*.28)}
+ #game #radar{width:min(36cqw,208px);bottom:11%;left:30%}
+ #game #radar #zoom button,#game .marketHead button,#game #market #upgradeSite{min-height:27px;font-size:12px;padding:3px 7px}
+ #game #market{max-height:42cqw;overflow:auto;touch-action:pan-y}
+ #game #market .marketHead strong{font-size:max(12px,1.5cqw)}
+ #game #market #shop{margin-left:0}
+ #game #market #stationed{max-height:40px}
+ #game #market #stationed canvas{width:26px}
+ #game #score,#game #clockBar{font-size:clamp(8px,1.5cqw,12px)}
+ #game #objective{font-size:max(10px,1.35cqw)}
+ #game #gold b{font-size:max(12px,1.5cqw)}
+ .realm .bar{margin:.5cqw auto}
+ #world #chapters{margin:.45cqw auto}
+ .flag span,.flag p{font-size:max(9px,1.4cqw)}
+ #world #chapters button{padding:3px 4px;line-height:1.05}
+}
+#brand div{text-shadow:0 1px 3px #000,0 0 6px #000}
+@media(pointer:coarse){
+ body{--edge:max(env(safe-area-inset-left),env(safe-area-inset-right));--foot:env(safe-area-inset-bottom)}
+ #game{width:min(calc(var(--w) - 2 * var(--edge) - 6px),calc((var(--h) - var(--foot)) * 1.83))}
+ #home #musicBar{bottom:max(2%,var(--foot));right:max(5%,var(--edge))}
+ #home small{bottom:calc(max(2%,var(--foot)) + 33px)!important}
+ #home #brand div{font-size:.28em;color:#fff4cd}
+ #home nav button{white-space:nowrap}
+ #game .marketHead button:last-child{min-width:28px}
+ #game #market #shop button{min-width:0}
+ #game #market #shop{flex-wrap:wrap}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ body{--edge:max(env(safe-area-inset-top),env(safe-area-inset-bottom));--foot:env(safe-area-inset-left)}
+}
+@media(prefers-reduced-motion:reduce){
+ #home *,#campaigns *,#world *,dialog[open],dialog[open]::backdrop{animation:none!important;transition:none!important}
+}

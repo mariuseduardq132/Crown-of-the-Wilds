@@ -23,7 +23,7 @@
 #statsLine{font-size:1.15cqw;text-align:right}
 #game #mini{image-rendering:auto;border:2px ridge #dfae64}
 #game #radar{display:flex;flex-direction:column;justify-content:space-between}
-@media(max-width:750px) and (orientation:portrait){
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
 #game header{height:auto;gap:1vw;padding:1vw}
 #game header strong{font-size:4vw}
 #game header #gold{width:100%;order:5;justify-content:space-evenly}

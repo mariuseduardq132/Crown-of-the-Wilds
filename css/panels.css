@@ -1,5 +1,5 @@
 
-@media(max-width:750px) and (orientation:portrait){
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
 #game #tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 #game #tabs button{height:auto;min-height:36px;font-size:12px}
 #game #tabs #magic{grid-column:span 2}

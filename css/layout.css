@@ -11,4 +11,4 @@ body{background:radial-gradient(ellipse at center,#203536,#080e14 85%)}
 #shop button{background:radial-gradient(ellipse at top,#364950,#111d24);border-color:#a68852;box-shadow:inset 0 0 0 2px #131719}
 #shop button:enabled:hover{border-color:#ffe69a;transform:translateY(-2px)}
 #game #tabs button.on{background:linear-gradient(#75602a,#423418);color:#fff3c9}
-@media(max-width:750px) and (orientation:portrait){#game{width:98vw}#tabs{justify-content:center}#game #hint{height:10cqw}}
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){#game{width:98vw}#tabs{justify-content:center}#game #hint{height:10cqw}}

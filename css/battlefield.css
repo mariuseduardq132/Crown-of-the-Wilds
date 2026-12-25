@@ -14,7 +14,7 @@
 #shop canvas{width:4cqw}#shop small{font-size:1.03cqw;color:#e3daca}
 #zoom button{flex:1}#game section{height:3.3cqw;font-size:1.36cqw}
 #game aside button{font-size:2cqw}
-@media(max-width:750px) and (orientation:portrait){
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
 #game{width:98vw;font-size:2.6cqw}#game header{flex-wrap:wrap}#game strong,#game button{font-size:2.9cqw}#game button{min-height:32px}#game header{justify-content:center}#game strong{margin-right:0}#gold{gap:2cqw}#gold b{min-width:9cqw}
 #dock{grid-template-columns:1fr}#radar{display:flex;gap:2cqw}#mini{width:32%}#zoom{flex:1}#shop{display:grid;grid-template-columns:repeat(3,1fr)}#shop canvas{width:8cqw}#shop small{font-size:2cqw}#tabs{flex-wrap:wrap}#game section{font-size:2.5cqw;height:8cqw;text-align:center}#tabs span{width:100%}
 }
