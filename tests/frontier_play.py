@@ -32,3 +32,27 @@ with sync_playwright() as pw:
  }"""))
  t.wait_for_function('()=>ground&&pendingArt.length===0')
  assert not errors,errors
+ assert t.evaluate("""()=>{
+  battle(8);paused=true
+  for(let n=0;n<8;n++){
+   const dragon=spawn(nodes[0],6)
+   trainSpecialist(dragon,n)
+   if(badgeRole(dragon)!==9||badgeRole({i:6,engine:true,nation:n})!==6)return false
+  }
+  team=[]
+  const a=nodes[3],u=enlist(nodes[1],architecture(nodes[1]),0),v=enlist(nodes[2],architecture(nodes[2]),0)
+  field=team
+  for(const s of field)Object.assign(s,{x:a.x+5,y:a.y})
+  ruin(a,v);rebuild(3)
+  if(!a.ruin||!a.contested)return false
+  u.hp=0;rebuild(3)
+  if(a.o!==v.o||!a.rebuilding)return false
+  time=4
+  const w=enlist(nodes[1],architecture(nodes[1]),0)
+  Object.assign(w,{x:a.x+11,y:a.y});v.hp=0
+  strike(w,a)
+  for(let i=0;i<100;i++){time+=.05;rebuild(.05)}
+  return a.o===w.o&&a.rebuilding
+ }""")
+ print('PASS dragon seals, contested capture and recapture during repairs')
+ assert not errors,errors

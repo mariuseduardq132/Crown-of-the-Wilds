@@ -1,14 +1,14 @@
 // Earn only improvements to the best result. The wallet survives older battle saves.
 const starPrices=[0,0,2,3,4,5,7]
 const recruitsByRealm=[
- ['Abbey Slime','Page Goblin','Crown Wolf','Gate Orc','River Warden','Royal Mage','Lion Drake'],
- ['Snow Slime','Frost Goblin','Ice Wolf','Glacier Orc','Ice Newt','Winter Seer','Frost Wyrm'],
- ['Dune Slime','Dust Goblin','Sun Wolf','Sand Orc','Dune Viper','Mirage Mage','Sand Drake'],
- ['Mire Slime','Cave Goblin','Shade Wolf','Oath Orc','Bog Hunter','Hex Weaver','Void Drake'],
- ['Ore Slime','Pit Goblin','Steel Wolf','Forge Orc','Stone Scale','Rune Smith','Iron Wyrm'],
- ['Foam Slime','Reef Goblin','Tide Wolf','Deck Orc','Pearl Diver','Tide Caller','Sea Drake'],
- ['Ash Slime','Coal Goblin','Fire Wolf','Cinder Orc','Lava Skink','Pyromancer','Ember Wyrm'],
- ['Star Slime','Sky Goblin','Moon Wolf','Halo Orc','Dawn Scale','Astral Sage','Sun Drake']
+ ['Abbey Ooze','Briar Goblin','Crown Wolf','Gatebreaker','River Warden','Royal Mage','Lion Drake'],
+ ['Rimeheart','Ice Runner','Ice Wolf','Glacier Giant','Ice Newt','Winter Seer','Frost Wyrm'],
+ ['Oasis Spirit','Dune Thief','Sun Wolf','Sand Titan','Dune Viper','Mirage Mage','Sand Drake'],
+ ['Mireling','Cave Reaver','Shade Wolf','Oathbreaker','Bog Hunter','Hex Weaver','Void Drake'],
+ ['Oreling','Pit Runner','Steel Wolf','Forge Brute','Stone Scale','Rune Smith','Iron Wyrm'],
+ ['Foam Spirit','Reef Raider','Tide Wolf','Deckhand','Pearl Diver','Tide Caller','Sea Drake'],
+ ['Ashling','Coal Imp','Fire Wolf','Cinder Giant','Lava Skink','Pyromancer','Ember Wyrm'],
+ ['Star Wisp','Sky Herald','Moon Wolf','Halo Sentinel','Dawn Scale','Astral Sage','Sun Drake']
 ]
 function readRecord(key,otherwise){
  try{return JSON.parse(campaignStore.getItem(key))||otherwise}catch{return otherwise}
@@ -66,7 +66,7 @@ function refreshGuild(){
  const b=document.createElement('button'),pic=document.createElement('canvas'),desc=document.createElement('small')
  pic.width=pic.height=110;portrait(pic.getContext('2d'),74+f*7+i,0,0,110)
  const owned=licensed(f,i)
- desc.textContent=roster[i]+' · '+(owned?'Unlocked':'Unlock · '+starPrices[i]+' ★')
+ desc.textContent=powers[i]+' · '+(owned?'Unlocked':'Unlock · '+starPrices[i]+' ★')
  b.append(pic,document.createTextNode(name),desc)
  b.disabled=owned||balance(f)<starPrices[i];b.classList.toggle('owned',owned)
  b.onclick=()=>spendStar(i);guildList.append(b)

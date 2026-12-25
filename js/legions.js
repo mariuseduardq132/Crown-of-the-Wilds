@@ -7,6 +7,7 @@ const marchArt=['wilds','shores','hosts'].map(name=>{
  return img
 })
 function uniform(g,u,axis,nation){
+ if(!u.engine&&u.skin>=74&&axis<2&&hosts.naturalWidth)return false
  const native=u.guard&&u.skin>=18&&u.skin<42
  const id=native?u.skin-18:u.i
  const page=native?Math.floor(id/12):2
@@ -59,15 +60,15 @@ function drawRanks(){
  const list=team.filter(u=>u.x>=view.x-14&&u.x<=right&&u.y>=view.y-5&&u.y<=bottom&&!sheltered(u)&&u.hp>0&&seen(u)).sort((a,b)=>a.y-b.y)
  // Interleave sprites by ground contact. Keep original indices for selections.
  const sites=nodes.map((a,i)=>({a,i,foot:a.y+(a.ruin?0:a.castle?8:5)})).sort((a,b)=>a.foot-b.foot)
- const demo=pilot(),animated=demo&&pilotMotion()
+ const demo=pilot(),motion=pilotMotion(),animated=demo&&motion
  if(demo){
-  for(const p of foreground)if(p.x+p.w>view.x&&p.x-p.w<right&&p.foot+p.w*.15>view.y&&p.foot-p.w<bottom)sites.push(p)
+  for(const p of foreground)if(!cachedScenery?.has(p)&&p.x+p.w>view.x&&p.x-p.w<right&&p.foot+p.w*.15>view.y&&p.foot-p.w<bottom)sites.push(p)
   sites.sort((a,b)=>a.foot-b.foot)
  }
  let cursor=0
  function paintUntil(y){
   if(cursor===sites.length||sites[cursor].foot>=y)return
-  c.imageSmoothingQuality=quality.value==='Ultra'?'high':quality.value.toLowerCase()
+  c.imageSmoothingQuality=quality.value.toLowerCase()
   while(cursor<sites.length&&sites[cursor].foot<y){
    const p=sites[cursor++]
    if(!p.a){paintProp(p,list,animated);continue}
@@ -95,7 +96,7 @@ function drawRanks(){
  const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
  const impact=clamp(u.hit/.15,0,1)
  const aimX=u.aimX??u.face,aimY=u.aimY||0
- const sway=walking?Math.sin(beat)*pace*(animated?.32:.16)+(pilotMotion()?(u.laneShift||0):0):0
+ const sway=walking?Math.sin(beat)*pace*(animated?.32:.16)+(motion?(u.laneShift||0):0):0
  let x=u.x+aimX*(reach-impact*.58)-(u.dirY||0)*sway
  let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
@@ -115,7 +116,7 @@ function drawRanks(){
  }
  const im=miniature(u)
  if(u.hit>0)c.globalAlpha=.72
- if(list.length>140&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
+ if(quality.value!=='High'&&list.length>(quality.value==='Low'?42:110)&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
  // Keep a planted foot and a moving foot without rotating hundreds of canvases.
  const step=walking?pace*Math.sin(beat):0
  if(walking&&!u.engine){
@@ -135,7 +136,7 @@ function drawRanks(){
  paintUntil(Infinity)
  eveningLights()
  drawBadges()
- c.imageSmoothingQuality=quality.value==="Ultra"?"high":quality.value.toLowerCase()
+ c.imageSmoothingQuality=quality.value.toLowerCase()
 }
 let badges=[]
 function badgeAt(p){

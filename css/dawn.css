@@ -114,3 +114,22 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
  .lessonTop{font-size:max(9px,.92cqw)}
  #game.training #lesson #graduate{margin-top:.35cqw}
 }
+
+/* Faction enamel on the existing recruitment panel. */
+#game #market .marketHead {
+ background:linear-gradient(100deg,var(--realm,#49341e),#211913 84%);
+ border-bottom:1px solid #e8bf7166;
+}
+#game #market #tabs button.active {
+ color:#fff2bf;
+ border-color:#ffda8b;
+ background:linear-gradient(#ffdf951f,transparent),var(--realm,#593623);
+ box-shadow:inset 0 -2px #efc579;
+}
+#game #market .marketNote {color:#edd9af;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference) {
+ html:not(.stillMenus) #market:not([hidden]) .crest canvas {animation:sealArrive .24s ease-out}
+ html:not(.stillMenus) #shop button canvas {transition:transform .16s ease-out}
+ html:not(.stillMenus) #shop button:enabled:is(:hover,:focus-visible) canvas {transform:translateY(-2px) scale(1.05)}
+}
+@keyframes sealArrive {from{opacity:.35;transform:scale(.88) rotate(-5deg)}}

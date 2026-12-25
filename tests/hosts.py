@@ -55,5 +55,5 @@ with sync_playwright() as pw:
  if(team.some(u=>u.o===2&&u.dest?.o===2&&!u.reinforce))throw Error('friendly siege')
  return 'PASS: live enemy raid'
  }"""))
- assert t.evaluate('()=>{draw();return map.width===1920&&map.height===996}')
+ assert t.evaluate('()=>{draw();return map.width===640*screenRatio()&&map.height===332*screenRatio()&&map.width>=800&&map.width<=2560}')
  assert not errors,errors

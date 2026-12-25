@@ -101,7 +101,7 @@ function siegeTick(dt){
 }
 function atmosphere(){
  c.save()
- if(["High","Ultra"].includes(quality.value)){
+ if(quality.value==='High'){
  const tint=['#ffef87','#fff','#ffe896','#c98aff','#ff9d49','#d7ffff','#ff7427','#fff6b8']
  for(let j=0;j<68;j++){
  const x=(j*127.91+time*8+9*Math.sin(time+j))%650,y=(j*53.5+time*(enemy==1||enemy==6?14:-8)%338+338)%338

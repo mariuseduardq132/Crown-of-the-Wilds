@@ -11,7 +11,9 @@ const sigils=[
  'M-5 2H5M-3 1L0 -3L3 1M-4 0L4 -5M-3 3a1 1 0 1 0 .1 0M3 3a1 1 0 1 0 .1 0M2 -5H5',
  'M-1.6 -5H1.6V-1.6H5V1.6H1.6V5H-1.6V1.6H-5V-1.6H-1.6Z',
  // Great helm with a split visor.
- 'M-4.5 -1V-2Q-4 -5 0 -5Q4 -5 4.5 -2V-1H-4.5Z M-4.5 1H-1V5L-4.5 3Z M4.5 1H1V5L4.5 3Z'
+ 'M-4.5 -1V-2Q-4 -5 0 -5Q4 -5 4.5 -2V-1H-4.5Z M-4.5 1H-1V5L-4.5 3Z M4.5 1H1V5L4.5 3Z',
+ // Dragon profile, with swept horns and a parted jaw.
+ 'M-5 4Q-4 1 -2 0L-5 0L-3 -2L-6 -4L-1 -3L-2 -6L2 -3L3 -1L6 0L5 2L1 1L4 3L1 3L-1 2L-1 4Z'
 ].map(d=>new Path2D(d))
 const seals=new Map()
 const rimColors=[
@@ -37,6 +39,10 @@ function seal(role,n,tier=1){
  g.beginPath();g.arc(0,0,9.12,a,a+.075);g.strokeStyle=j%2?'#ffffff99':'#331a1066';g.lineWidth=.55;g.stroke()
  }
  g.lineCap=g.lineJoin='round';g.strokeStyle='#ffefbc';g.lineWidth=1.2;g.stroke(sigils[role])
+ if(role===9){
+  g.fillStyle='#ffedb1';g.fill(sigils[role])
+  g.fillStyle='#39161b';g.beginPath();g.moveTo(-.8,-2.3);g.lineTo(2,-1.5);g.lineTo(1,-.3);g.closePath();g.fill()
+ }
  if(role===7||role===8){g.fillStyle='#ffefbc';g.fill(sigils[role])}
  g.fillStyle='#160f0c';g.strokeStyle=metal;g.lineWidth=.38
  g.beginPath();g.roundRect(-4.3,4.4,8.6,5.4,1.3);g.fill();g.stroke()
@@ -44,7 +50,7 @@ function seal(role,n,tier=1){
  g.fillText(tierMark[tier],0,8.85,7.5)
  seals.set(key,pic);return pic
 }
-const badgeRole=u=>u.guard&&u.role===2&&(u.nation??u.banner)===0?8:classOf(u)
+const badgeRole=u=>!u.engine&&u.i===6?9:u.guard&&u.role===2&&(u.nation??u.banner)===0?8:classOf(u)
 function insignia(b,u){
  const n=u.nation??u.banner??(u.o===1?faction:enemy)
  if(b.active){

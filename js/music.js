@@ -13,7 +13,7 @@ document.addEventListener('keydown',resumeMusic)
 document.addEventListener('visibilitychange',resumeMusic)
 window.addEventListener('load',resumeMusic)
 for(let el of [volume,effects,limit,quality,counter]){
- try{let v=localStorage.getItem('wilds.'+el.id);if(v!=null){if(el==counter)el.checked=v=='true';else el.value=v}}catch{}
+ try{let v=localStorage.getItem('wilds.'+el.id);if(v!=null){if(el==counter)el.checked=v=='true';else el.value=el===quality&&v==='Ultra'?'High':v}}catch{}
  el.oninput=()=>{player.volume=volume.value/100;percent.value=volume.value+'%';amount.value=effects.value+'%';meter.hidden=!counter.checked;try{localStorage.setItem('wilds.'+el.id,el==counter?el.checked:el.value)}catch{}}
  el.oninput()
 }

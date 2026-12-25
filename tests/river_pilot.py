@@ -11,13 +11,12 @@ os.chdir(Path(__file__).resolve().parents[1])
 dest=Path('/tmp/crown-pilot')
 dest.mkdir(exist_ok=True)
 baseline=tempfile.TemporaryDirectory()
-if version=='before':
- for f in Path('js').glob('*.js'):
-  (Path(baseline.name)/f.name).write_bytes(subprocess.check_output(['git','show','1765017:'+str(f)]))
+for f in Path('js').glob('*.js'):
+ (Path(baseline.name)/f.name).write_bytes(subprocess.check_output(['git','show',('1765017' if version=='before' else '8f0b000')+':'+str(f)]))
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def translate_path(self,path):
   p=super().translate_path(path)
-  return p.replace(str(Path.cwd())+"/js/",baseline.name+"/") if version=="before" else p
+  return p.replace(str(Path.cwd())+"/js/",baseline.name+"/")
  def log_message(self,*a):pass
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),Quiet)
 threading.Thread(target=s.serve_forever,daemon=True).start()

@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  t.goto('http://127.0.0.1:%s/'%s.server_port,wait_until='domcontentloaded')
  t.evaluate("""()=>{session='Sandbox';faction=0;custom={rich:1,land:0,count:1,house:0};route=Array(15).fill(1);battle(0);paused=true;draw()}""")
  def check():
-  assert t.evaluate("""()=>{const p=ctx.getImageData(0,0,1920,996).data;for(let i=0;i<p.length;i+=4*79)if(!p[i+3]||p[i]+p[i+1]+p[i+2]<5)return false;return true}"""),'empty map pixels'
+  assert t.evaluate("""()=>{const p=ctx.getImageData(0,0,map.width,map.height).data;for(let i=0;i<p.length;i+=4*79)if(!p[i+3]||p[i]+p[i+1]+p[i+2]<5)return false;return true}"""),'empty map pixels'
  check()
  t.wait_for_function('()=>art[1].naturalWidth&&keeps.naturalWidth')
  t.evaluate('()=>{window.initialGround=ground}')

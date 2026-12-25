@@ -16,7 +16,7 @@ function panel(){
  const n=squadCaps[i],price=priceAt(i),ok=unlockedAt(site,i)
  const b=card(recruitsByRealm[faction][i],ok?'':'Unlock · '+starPrices[i]+' ★',()=>recruit(i),74+7*faction+i)
  if(ok)showCost(b.lastChild,[price]);else b.classList.add('locked')
- b.title=(ok?v:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+Math.round(Math.ceil(Math.round(stats(i).hp*traits[faction][0])*(decree(3)?1.12:1))*recruitBoost(site.tier))+' · Damage '+(stats(i).atk*traits[faction][1]*recruitBoost(site.tier)).toFixed(1)+' · Range '+stats(i).range
+ b.title=(ok?recruitsByRealm[faction][i]:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+Math.round(Math.ceil(Math.round(stats(i).hp*traits[faction][0])*(decree(3)?1.12:1))*recruitBoost(site.tier))+' · Damage '+(stats(i).atk*traits[faction][1]*recruitBoost(site.tier)).toFixed(1)+' · Range '+stats(i).range
  b.title+=' · '+powers[i]+' · '+counters[classOf({i})]
  b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })
@@ -228,5 +228,5 @@ function refreshMarket(){
  upgradeBtn.hidden=session==='Tutorial'
 
  for(const b of marketButtons)b.classList.toggle('active',b.textContent===mode)
- market.lastChild.textContent='New recruits · '+tierMark[tier]+'  |  '+siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'+'+Number(yieldAt(marketSite,0).toFixed(2))+' gold/s · +'+Number(yieldAt(marketSite,1).toFixed(2))+' mana/s')
+ market.lastChild.textContent=siteName(marketSite)+'  ·  '+Math.ceil(marketSite.n)+' / '+marketSite.cap+' walls  ·  '+(squadCount()>=squadLimit()?'Squad limit reached · Build a House':'+'+Number(yieldAt(marketSite,0).toFixed(2))+' gold/s · +'+Number(yieldAt(marketSite,1).toFixed(2))+' mana/s')
 }

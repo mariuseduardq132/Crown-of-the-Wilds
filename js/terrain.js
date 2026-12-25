@@ -407,20 +407,18 @@ function tactics(){
 }
 function draw(){
  refreshLands()
- // Hysteresis prevents resize churn near the crowd threshold. Zoom and Ultra keep full detail.
- const crowded=field.length>(map.width===1280?135:175)
- const ratio=pilot()?screenRatio():quality.value!=='Ultra'&&crowded&&view.z<1.6?2:3
+ const ratio=screenRatio()
  if(map.width!==640*ratio){map.width=640*ratio;map.height=332*ratio}
  const scale=ratio*view.z
  c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);if(pilot())drawPilotGround(scale)
- else{c.imageSmoothingQuality='low';c.drawImage(ground,0,0,640,332)}
+ else{c.imageSmoothingQuality=quality.value.toLowerCase();c.drawImage(ground,0,0,640,332)}
  revealLand()
  if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
- c.imageSmoothingQuality=quality.value=='Ultra'?'high':quality.value.toLowerCase()
+ c.imageSmoothingQuality=quality.value.toLowerCase()
  for(let {x,y,w} of grove){
  c.save();c.translate(x,y+w*.36);c.rotate(quality.value=='Low'?0:Math.sin(time*1.6+x*.18)*.037)
  treeArt(c,{x,y,w},true);c.restore()}
- sunAndRiver();tactics();destinationArt();drawPlots()
+ cloudPass();sunAndRiver();tactics();destinationArt();drawPlots()
  drawTeam();battlefieldEffects();sceneArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w){
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
@@ -509,27 +507,59 @@ realmPlots.src='assets/models/buildings/realm-plots.webp'
 // Visual pilot: Down, chapter I, fifth mission only. All motion uses simulation time.
 const pilot=()=>session==='Story'&&level===4&&faction===0
 const pilotMotion=()=>!quieterMotion.matches&&!document.documentElement.classList.contains('stillMenus')
+// Resolution, particles and cache policy are visual only. Keep the simulation
+// step and the user's independent frame cap identical on every preset.
 function screenRatio(){
- const limit=touchPlots.matches?2.5:3.5
- return clamp(Math.ceil(map.clientWidth*devicePixelRatio/160)*.25,1.5,limit)
+ const mobile=touchPlots.matches
+ if(quality.value==='Low')return mobile?1.25:1.5
+ if(quality.value==='Medium')return mobile?2:2.25
+ return clamp(Math.ceil(map.clientWidth*devicePixelRatio/160)*.25,3,mobile?3:4)
 }
+quality.addEventListener('change',()=>{
+ propCache.clear();detailTile=null;cachedScenery=null;tracks.length=0
+ if(typeof loop==='function')loop.still=false
+})
+// At overview scale cache distant scenery with the static ground. Fall back
+// to sorted props when a unit actually needs to pass behind one.
+let cachedScenery=null
 function drawPilotGround(scale){
+ cachedScenery=null
  const {x,y,z}=view,w=640/z,h=332/z
  const key=[x,y,scale].join('/')
  if(key!==lastCamera){lastCamera=key;stableAt=performance.now()+120}
  // Only repaint once the camera settles. Never allocate a full 3x world.
- if(scale>2.65&&performance.now()>=stableAt&&detailTile?.key!==key&&pilotBase&&!fadingGround){
+ if(quality.value!=='Low'&&performance.now()>=stableAt&&detailTile?.key!==key&&pilotBase&&!fadingGround){
   const tile=detailTile?.tile||document.createElement('canvas')
   tile.width=map.width;tile.height=map.height
   const g=tile.getContext('2d'),saved=seed
   g.setTransform(scale,0,0,scale,-x*scale,-y*scale)
   g.imageSmoothingQuality='high'
-  g.drawImage(pilotBase,0,0,640,332)
-  try{roadPaint(g);decorate(g,true)}finally{seed=saved}
-  detailTile={key,tile}
+  const staticProps=new Set()
+  if(scale<=2.65)g.drawImage(ground,0,0,640,332)
+  else{
+   g.drawImage(pilotBase,0,0,640,332)
+   try{roadPaint(g);decorate(g,true)}finally{seed=saved}
+  }
+  if(z===1){
+   for(const p of foreground.slice().sort((a,b)=>a.foot-b.foot)){
+    if(p.realm==null&&p.w>=30&&!p.cluster)continue
+    paintProp(p,[],false,g)
+    staticProps.add(p)
+   }
+  }
+  detailTile={key,tile,staticProps}
  }
- c.imageSmoothingQuality='medium'
- if(detailTile?.key===key){
+ c.imageSmoothingQuality=quality.value.toLowerCase()
+ let useTile=detailTile?.key===key
+ if(useTile&&z===1){
+  for(const p of detailTile.staticProps){
+   if(field.some(u=>u.y<=p.foot&&u.y>p.foot-p.w&&Math.abs(u.x-p.x)<p.w*.5)){
+    useTile=false;break
+   }
+  }
+ }
+ if(useTile){
+  cachedScenery=detailTile.staticProps
   c.save();c.resetTransform();c.drawImage(detailTile.tile,0,0);c.restore()
  }else c.drawImage(ground,0,0,640,332)
  for(const p of crossings)if(p.x>x-34&&p.x<x+w+34&&p.y>y-25&&p.y<y+h+25)drawSpan(p)
@@ -554,7 +584,7 @@ function stepMark(u,beat){
  const sign=Math.sign(Math.cos(beat)),prev=lastStep.get(u)
  if(prev===sign)return
  lastStep.set(u,sign)
- if(!prev||tracks.length>=(touchPlots.matches?32:80)||Math.abs(u.y-waterY(u.x))<10)return
+ if(!prev||tracks.length>=(quality.value==='Medium'?18:touchPlots.matches?32:80)||Math.abs(u.y-waterY(u.x))<10)return
  const dx=u.dirX??u.face,dy=u.dirY||0
  tracks.push({x:u.x-dx-dy*sign,y:u.y-dy+dx*sign,angle:Math.atan2(dy,dx),at:time,
   snow:landAt(u.x,u.y)===1,road:onRoadAt(u.x,u.y)})
@@ -573,20 +603,20 @@ function propFrame(id,size,paint){
 }
 function drawSpan(p){
  if(!stoneBridge.naturalWidth)return
- const size=view.z<1.6?192:touchPlots.matches?384:512
+ const size=quality.value==='Low'?128:view.z<1.6?192:touchPlots.matches?384:512
  const span=propFrame('span',size,g=>{
   g.scale(size/80,size/80)
   bridge(g,0,0,p.angle)
  })
  c.drawImage(span,p.x-40,p.y-40,80,80)
 }
-function paintProp(p,list,moving){
+function paintProp(p,list,moving,c=ctx){
  const {x,w,foot}=p
  c.save()
  // Reveal a company through a canopy, keeping its marker fully opaque.
  if(list.some(u=>u.y<=foot&&u.y>foot-w&&Math.abs(u.x-x)<w*.44))c.globalAlpha=.42
  c.imageSmoothingQuality='low'
- const size=view.z<1.6?96:touchPlots.matches?160:240
+ const size=quality.value==='Low'?64:view.z<1.6?96:touchPlots.matches?160:240
  if(p.realm!=null){
   const stone=propFrame('r'+p.realm,size,g=>basalt(g,0,0,size*.68,p.realm))
   c.translate(x,p.y)
@@ -606,7 +636,7 @@ function paintProp(p,list,moving){
  c.restore()
 }
 function currentArt(){
- const small=touchPlots.matches,n=small?32:65
+ const small=touchPlots.matches||quality.value==='Medium',n=quality.value==='Medium'?22:small?40:65
  c.lineCap='round'
  c.strokeStyle='#d5fff9';c.lineWidth=.52
  for(let i=0;i<n;i++){
@@ -632,6 +662,29 @@ function currentArt(){
   c.globalAlpha=.8*Math.sin(t*Math.PI);c.fillStyle=i%4?'#aab545':'#d99b37'
   c.beginPath();c.ellipse(p.x-14+28*t,p.y-8+16*t+2*Math.sin(t*12),1.35,.58,t*7,0,7);c.fill()
  }
- c.globalAlpha=.21
- for(let i=0;i<3;i++)softSpot(c,(time*3+i*293)%900-130,80+i*83,142,58,'#17243cb0')
+
+}
+
+// A single cached, feathered silhouette per layer. Its drift follows the game clock.
+const cloudLevels=new Set([1,4,8,12,16,19,22])
+function cloudPass(){
+ if(session!=='Story'||!cloudLevels.has(level)||quality.value==='Low'||!pilotMotion())return
+ const shape=(key,color)=>propFrame(key,192,g=>{
+  for(const [x,y,r] of [[-48,5,39],[-17,-9,46],[18,4,48],[49,-2,37],[5,-26,29]]){
+   const grad=g.createRadialGradient(x,y,0,x,y,r)
+   grad.addColorStop(0,color+'c0');grad.addColorStop(.52,color+'77');grad.addColorStop(1,color+'00')
+   g.fillStyle=grad;g.fillRect(x-r,y-r,2*r,2*r)
+  }
+ })
+ const shade=shape('cloud-shadow','#18203a'),mist=shape('cloud-light','#fffbec')
+ c.save()
+ for(let i=0;i<(quality.value==="Medium"?2:3);i++){
+  const x=(level*47+i*343+time*(4+i*.86))%1020-190
+  const y=55+i*103+Math.sin(time*.057+i+level)*28
+  const w=265+39*i
+  if(x+w*.6<view.x||x-w*.6>view.x+640/view.z)continue
+  c.globalAlpha=.16;c.drawImage(shade,x-w*.5,y-w*.29,w,w*.58)
+  c.globalAlpha=.056;c.drawImage(mist,x-w*.5-29,y-w*.29-27,w,w*.58)
+ }
+ c.restore()
 }
