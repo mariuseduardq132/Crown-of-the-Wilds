@@ -139,6 +139,7 @@ function missionLabel(j){
  if(!k&&j===1)return places[faction][0]
  if(k===11)return j===12?'The Four Roads':'Crown of the Realms'
  const local=['Landing Point','Borderwatch','Dawn Ridge','Silver Ford','Stone Gate','Windward','Red Vale','Glass Creek','High Pass','Cinderwatch','Last Crossing']
+ if(landmark(j-1,faction).realms.length===2)return local[k]
  if([4,6,10].includes(k))return places[route[j]][0]
  return local[k]
 }
@@ -165,6 +166,33 @@ function campaignPennant(j,active,locked,neighbours){
  <path d="${cloth}" fill="url(#fold${j})" stroke="#ffe085" stroke-width="1.7"/>
  <path d="${crest}" fill="#fff5c2" stroke="#4b2614" stroke-linejoin="round" stroke-width="2.5" paint-order="stroke"/></g></svg>`
 }
+// Rebuild the conquest layer from existing victories. It never changes mission ownership.
+function conqueredLand(f,ch,done){
+ const won=clamp(done-12*ch,0,12)
+ if(!won)return ''
+ const source=f<4?'wilds':'shores'
+ // Sample unoccupied areas of the illustrated homelands, keeping original linework visible.
+ const [sx,sy]=[[32,31],[64,17],[34,73],[71,74],[16,23],[66,28],[35,70],[61,64]][f]
+ const pigment=['#87ac32','#c2efff','#ffc354','#9047ac','#ef5126','#26cdbe','#ed872d','#7368ec'][f]
+ const shapes=[]
+ for(let i=0;i<won;i++){
+  const n=12*ch+i,{point:[x,y],realms}=landmark(n,f)
+  if(realms.length===1&&realms[0]===f)continue
+  const path=[]
+  for(let k=0;k<88;k++){
+   const a=k*Math.PI/44
+   const r=1+.09*Math.sin(5*a+n)+.065*Math.cos(9*a-n)+.04*Math.sin(22*a+f)
+   path.push((x+9*r*Math.cos(a)).toFixed(2)+','+(y+13*r*Math.sin(a)).toFixed(2))
+  }
+  shapes.push(`<polygon points="${path.join(' ')}" fill="white"/>`)
+ }
+ if(!shapes.length)return ''
+ return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="mix-blend-mode:color"><defs>
+ <filter id="inkEdge" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".95 1.65"/></filter>
+ <mask id="conquered" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><g filter="url(#inkEdge)">${shapes.join('')}</g></mask>
+ <pattern id="soil" patternUnits="userSpaceOnUse" width="18" height="26"><image href="assets/textures/maps/${source}.webp" x="${9-sx}" y="${13-sy}" width="100" height="100" preserveAspectRatio="none"/></pattern>
+ </defs><g mask="url(#conquered)"><rect width="100" height="100" fill="${pigment}" opacity=".92"/></g></svg><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" mask="url(#conquered)" fill="url(#soil)" opacity=".26"/></svg>`
+}
 function showWorld(ch){
  if(needsShores(faction,0))return expansion.open()
  const unlocked=secondChapter(faction)
@@ -172,7 +200,7 @@ function showWorld(ch){
  if(!unlocked)ch=0
  screenOf(world);chapter=ch
  const homeBase=faction<4?0:4
- route=[faction,...Array.from({length:24},(_,n)=>localRivals(n,faction)[0]??(faction^1))]
+ route=[faction,...Array.from({length:24},(_,n)=>campaignEnemy(n,faction))]
  const done=progress[faction],testing=expansion.testing()
  realmTitle.textContent=factions[faction]+' · '+(testing?'Test mode':done==24?'Complete':done+' / 24 levels')
  march.textContent=done==24?'Replay':done>=12&&!unlocked?'Chapter II · DLC':'Continue ›'
@@ -198,7 +226,7 @@ function showWorld(ch){
  ribbons.push(`<g fill="none" stroke-linecap="round" opacity="${lit?1:.8}"><path d="${d}" stroke="#42200eb0" stroke-width="1.05" stroke-dasharray=".1 1.24"/><path d="${d}" stroke="${lit?'#fff1a7':'#ead5aa'}" stroke-width=".58" stroke-dasharray=".1 1.24"/></g>`)
  }
  for(let i=1;i<nums.length;i++)trail(locate(nums[i-1]),locate(nums[i]),testing||nums[i]<=done+1)
- atlas.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
+ atlas.innerHTML=conqueredLand(faction,ch,done)+'<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+ribbons.join('')+'</svg>'
  for(const j of nums){
  const b=document.createElement('button'),[x,y]=locate(j)
  const best=medals[faction].scores[j-1],active=j===done+1

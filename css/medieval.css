@@ -251,3 +251,7 @@ body:has(#game.training) #manageBtn{display:none}
  #atlas .pin{width:7.2cqw;height:6.4cqw}
  #atlas .pin em{font-size:1.9cqw;top:-2.2cqw}
 }
+/* Shrink the artwork around its pole foot without shrinking touch targets. */
+#atlas .pin svg{transform-origin:20.833% 90.625%;transform:scale(.78)}
+#atlas .pin em{left:43%;top:-10%;font-size:1.16cqw}
+@media(pointer:coarse){#atlas .pin em{font-size:1.65cqw}}

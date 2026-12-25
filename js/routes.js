@@ -28,7 +28,18 @@ function campaignPins(f,ch){
 function localRivals(n,f){
  return landmark(n,f).realms.filter(id=>id!==f)
 }
-let legacyAtlas=false
+// Home missions defend against the nearest invader on this chapter's trail.
+function campaignEnemy(n,f){
+ for(let d=0;d<12;d++){
+  for(const k of [n+d,n-d]){
+   if(Math.floor(k/12)!==Math.floor(n/12))continue
+   const enemy=localRivals(k,f)[0]
+   if(enemy!=null)return enemy
+  }
+ }
+ throw Error('Missing campaign rival')
+}
+let legacyAtlas=false,oldBorders=false
 // Waterways traced on each illustration, in percent of the atlas.
 const waterways=[
  [[[6,33],[20,35],[35,43],[49,51],[52,68],[40,78],[24,87],[8,90]],
@@ -52,7 +63,7 @@ function regionAt(n,f){
  const lakes=map?[[59,23],[79,38],[37,77]]:[[36,26],[77,39],[31,60]]
  const lake=!legacyAtlas&&lakes.some(([u,v])=>Math.hypot(x-u,y-v)<7)
  if(lake&&!flow)flow=x<50?1:-1
- return {town,woods,ridge,flow,lake,legacy:legacyAtlas}
+ return {town,woods,ridge,flow,lake,legacy:legacyAtlas,oldBorders}
 }
 let region={flow:1}
 // Grow the channel into a pool only where the bank has room on both sides.
@@ -161,7 +172,12 @@ function divideFront(){
  const [home,foe]=campaignBases(),a=nodes[home],b=nodes[foe]
  const bias=p=>dist(p,a)**2-dist(p,b)**2
  const order=nodes.filter(p=>p!==a&&p!==b).sort((p,q)=>bias(p)-bias(q))
- const count=clamp(order.filter(p=>bias(p)<0).length+1,Math.ceil(nodes.length*.33),Math.floor(nodes.length/2))
+ let count=clamp(order.filter(p=>bias(p)<0).length+1,Math.ceil(nodes.length*.33),Math.floor(nodes.length/2))
+ const native=landmark(level,faction).realms
+ if(!oldBorders&&native.length===1){
+  const majority=Math.ceil(nodes.length*.58)
+  count=native[0]===faction?majority:nodes.length-majority
+ }
  a.o=1;b.o=2
  order.forEach((p,i)=>p.o=i<count-1?1:2)
 }
