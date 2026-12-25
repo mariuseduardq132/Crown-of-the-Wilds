@@ -65,12 +65,16 @@ function badgeAt(p){
  return badges.find(b=>b.unit.o===1&&b.unit.hp>0&&team.includes(b.unit)&&b.site===(sheltered(b.unit)?b.unit.inside:null)&&dist(b,p)<10)
 }
 function drawBadges(){
- const groups=new Map(),living=new Map()
+ const groups=new Map(),living=new Map(),bodies=new Set()
  badges=[]
  for(const u of team){
  if(u.hp<=0)continue
  living.set(u.squad,(living.get(u.squad)||0)+1)
  if(!seen(u))continue
+ if(!sheltered(u)){
+ const tile=Math.round(u.x/10)+Math.round((u.y-4)/10)*84
+ bodies.add(tile)
+ }
  const key=u.squad+'/'+u.inside
  let b=groups.get(key)
  if(!b){
@@ -86,13 +90,21 @@ function drawBadges(){
  const left=view.x+10,right=view.x+640/view.z-10,top=view.y+10,bottom=view.y+332/view.z-10
  if(base.x<left-25||base.x>right+25||base.y<top-36||base.y>bottom+14)continue
  b.x=clamp(base.x,left,right);b.y=clamp(base.y,top,bottom)
+ let fallback=null
  for(let n=0;n<40;n++){
  const x=clamp(base.x+(n%5===0?0:(n%5%2?1:-1)*Math.ceil(n%5/2)*21),left,right)
- const y=clamp(base.y+(base.y<166?1:-1)*Math.floor(n/5)*20,top,bottom)
+ const row=Math.floor(n/5)
+ const offset=site?(base.y<166?row:-row):(row%2?-1:1)*Math.ceil(row/2)
+ const y=clamp(base.y+offset*20,top,bottom)
  const k=Math.round(x/10)+Math.round(y/10)*84
  if(occupied.has(k))continue
- for(const d of neighborOffsets)occupied.add(k+d)
- b.x=x;b.y=y;break
+ if(!fallback)fallback={x,y,k}
+ if(!site&&neighborOffsets.some(d=>bodies.has(k+d)))continue
+ fallback={x,y,k};break
+ }
+ if(fallback){
+ b.x=fallback.x;b.y=fallback.y
+ for(const d of neighborOffsets)occupied.add(fallback.k+d)
  }
  b.fraction=Math.min(1,living.get(u.squad)/(u.initialSize||squadSize(u)))
  badges.push(b)

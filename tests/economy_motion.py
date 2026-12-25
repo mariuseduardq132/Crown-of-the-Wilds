@@ -55,6 +55,14 @@ with sync_playwright() as pw:
  a.safeX=a.x;a.safeY=a.y;separate(.05)
  check(a.gait===phase,'stationary feet')
  draw()
+ team=[];view={x:140,y:32,z:3};fog.checked=false
+ for(let i=0;i<5;i++){
+  const u=enlist(keep,0,i%3),v=enlist(fort,1,2)
+  Object.assign(u,{x:180+i*30,y:97})
+  Object.assign(v,{x:u.x+14,y:u.y})
+ }
+ field=team;draw()
+ check(badges.length===10&&badges.every(b=>team.every(u=>dist(b,{x:u.x,y:u.y-4})>13)),'badge over fighter')
  return [rates,stock,drawn]
  }"""))
  assert not errors,errors

@@ -340,3 +340,6 @@ Run python3 tests/woodland.py to check the opening battlefield of each nation fo
 Base rates per game second (coins / mana) are castle 3/1, village 2/0, tower 1/2. Mint adds 2 coins, Sanctum 2 mana and Market 1 of each before upgrades. Recurring income replaces the hidden weather multiplier and periodic 24-resource payout. Campaign opponents start with 100 coins. Squad prices include the entire squad before discounts. National squads cost 100/120/180. Specialist squads cost 100/100/180/180/120/200/300 in roster order. Plots cost 100 coins except Market (150). Fortify costs 350 through either menu. These are tuning choices based on the provided screenshot, not a verified external price list.
 
 Movement uses accepted distance after collision resolution. Attack preparation reads the existing cooldown, with directional lunges, bow release, arrows following a ballistic arc, staff movement and hit recoil. Damage timing is unchanged. Check tests/economy_motion.py, tests/plots.py, tests/rivals.py, tests/garrison.py, tests/training.py, tests/breach.py and tests/royal.py with Python Playwright and Chromium.
+
+## 0.25.1 — Combat visibility
+Field badges prefer free space above the melee. The 3× zoom test in tests/economy_motion.py checks ten adjacent squads. In dense battles badges fall back to a free badge slot if all nearby positions are occupied.
