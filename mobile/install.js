@@ -40,13 +40,16 @@ if(["https:","http:"].includes(location.protocol)&&'serviceWorker' in navigator)
   document.addEventListener('visibilitychange',()=>{refresh();check()})
   window.addEventListener('online',check)
   window.addEventListener('pageshow',e=>{if(e.persisted)check()})
-  setInterval(check,15*60*1000)
+  setInterval(check,5*60*1000)
+  note.style.cursor='pointer'
+  note.title='Check for updates'
+  note.onclick=()=>{activate();check()}
   check()
  }).catch(()=>{note.textContent='Online only'})
 }
 
 // GitHub counts installer transfers, including repeat downloads and updates.
-if(['http:','https:'].includes(location.protocol)){
+if(['http:','https:','wilds:'].includes(location.protocol)){
  const badge=document.createElement('span')
  badge.id='windowsDownloads'
  badge.title='GitHub Releases · Includes repeat downloads and updates'

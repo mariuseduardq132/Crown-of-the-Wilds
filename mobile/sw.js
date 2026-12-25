@@ -1,6 +1,7 @@
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const store=await caches.open(version)
  for(let i=0;i<files.length;i+=3)await store.addAll(files.slice(i,i+3).map(f=>new Request(new URL(f,self.registration.scope),{cache:f.endsWith('.webp')?'no-cache':'reload',priority:'low'})))
+ await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('wilds-')&&key!==version)await caches.delete(key)

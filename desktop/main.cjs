@@ -34,6 +34,19 @@ else app.whenReady().then(async()=>{
  const repo=meta.releaseRepo||prefs.repo||''
  const installed=app.isPackaged&&process.platform==='win32'
  const updater=installed?updates({up:require('electron-updater').autoUpdater,dir,version:app.getVersion(),repo,send:data=>{if(!wc.isDestroyed())wc.send('update',data)},write,confirm:v=>yes('Install '+v+' and restart?', 'Your campaign progress and settings will be backed up.') }):null
+ let closing=false
+ if(updater&&meta.releaseRepo)win.on('close',async event=>{
+  if(updater.get().status!=='ready'||wc.isDestroyed()||wc.isCrashed())return
+  event.preventDefault()
+  if(closing)return
+  closing=true
+  try{
+   const snapshot=await wc.executeJavaScript("Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('wilds.')).map(k=>[k,localStorage.getItem(k)]))")
+   await updater.install(snapshot,true)
+  }catch{dialog.showErrorBox('Update postponed','Could not back up the profile. Try again on next launch.')}
+  finally{closing=false}
+  if(!win.isDestroyed()&&updater.get().status!=='installing')win.destroy()
+ })
  ipcMain.handle('desktop',async(e,action,value)=>{
   if(e.sender!==wc||e.senderFrame!==wc.mainFrame)throw Error('Invalid sender')
   if(action==='fullscreen')toggle()
@@ -48,6 +61,6 @@ else app.whenReady().then(async()=>{
  })
  app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.focus()})
  await win.loadURL('wilds://game/index.html')
- if(updater&&repo){if(updater.get().status!=='failed')updater.check();setInterval(updater.check,6*3600000).unref()}
+ if(updater&&repo){updater.check();setInterval(updater.check,15*60000).unref()}
 })
 app.on('window-all-closed',()=>app.quit())

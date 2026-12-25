@@ -1,6 +1,6 @@
 {
   "name": "crown-of-the-wilds",
-  "version": "0.31.5",
+  "version": "0.31.6",
   "main": "desktop/main.cjs",
   "private": true,
   "author": "Crown of the Wilds",

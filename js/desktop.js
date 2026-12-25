@@ -39,7 +39,7 @@ if(window.crownDesktop){
   btn('restore').hidden=!backup
   const bar=dlg.querySelector('progress')
   bar.hidden=status!=='downloading';bar.value=percent||0
-  dlg.querySelector('output').textContent=!installed?'Updates require the Windows installation.':!repo?'Offline mode. Add your own trusted repository to enable updates.':({checking:'Checking GitHub Releases…',current:'You have the latest version.',ready:'Verified and ready to install.',failed:'Update failed. '+error,downloading:Math.floor(percent)+'% · '+mb(bytes)+' / '+mb(transferTotal||total)+' · '+mb(speed)+'/s',installing:'Restarting…'})[status]||'Automatic checks enabled.'
+  dlg.querySelector('output').textContent=!installed?'Updates require the Windows installation.':!repo?'Offline mode. Add your own trusted repository to enable updates.':({checking:'Checking GitHub Releases…',current:'You have the latest version.',ready:locked?'Verified · Installs automatically when you exit the game.':'Verified and ready to install.',failed:'Update failed. '+error,downloading:Math.floor(percent)+'% · '+mb(bytes)+' / '+mb(transferTotal||total)+' · '+mb(speed)+'/s',installing:'Restarting…'})[status]||'Automatic checks enabled.'
   dlg.querySelector('pre').textContent=next?'Version '+next+' · '+mb(total)+'\n'+notes:''
   dlg.querySelector('h2').textContent=next&&['downloading','ready'].includes(status)?'Update available · '+next:'Game updates'
   offerUpdate()

@@ -39,15 +39,17 @@ function updates({up,dir,version,repo,send,write,confirm}){
   }catch(e){fail(e)}finally{busy=false}
   return state
  }
- async function install(profile){
-  if(busy||state.status!=='ready'||!await confirm(state.next))return
+ async function install(profile,onExit=false){
+  if(busy||state.status!=='ready')return
+  busy=true
   try{
+   if(!onExit&&!await confirm(state.next))return
    if(!profile||typeof profile!=='object'||!Object.keys(profile).every(k=>k.startsWith('wilds.')))throw Error('Backup failed')
    write('before-update.json',profile)
    write('pending.json',{version,next:state.next})
    show({status:'installing'})
-   up.quitAndInstall(false,true)
-  }catch(e){fail(e)}
+   up.quitAndInstall(onExit,!onExit)
+  }catch(e){fail(e)}finally{busy=false}
  }
  return {check,install,get:()=>state}
 }

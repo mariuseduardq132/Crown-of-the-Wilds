@@ -35,3 +35,14 @@ test('missing checksum, failed download, retry and no new version',async()=>{
  up.checkForUpdates=async()=>({isUpdateAvailable:false})
  assert.equal((await u.check()).status,'current')
 })
+test('normal exit installs silently after backup without restarting',async()=>{
+ const {up,dir,start}=fixture(),u=start()
+ let args
+ up.quitAndInstall=(...a)=>{args=a}
+ await u.install({},true)
+ assert.equal(args,undefined)
+ await u.check()
+ await u.install({'wilds.quest0':'7'},true)
+ assert.deepEqual(args,[true,false])
+ assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'before-update.json')))['wilds.quest0'],'7')
+})
