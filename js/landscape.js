@@ -39,11 +39,13 @@ function rushes(g,x,y,r,p){
  }
  g.restore()
 }
-function scatterStone(g){
+function scatterStone(g,trees){
  const placed=[]
  for(let j=0;j<225;j++){
  const x=rand()*640,y=rand()*332,v={x,y},p=geology[landAt(x,y)],r=1.5+rand()**3*6
- if(Math.abs(y-waterY(x))<10||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r+15))||placed.some(q=>dist(q,v)<18))continue
+ if(trees.some(t=>Math.abs(t.x-x)<26&&dist(t,v)<t.w*.4+r*1.35))continue
+ if(Math.abs(y-waterY(x))<12+r||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r*1.75+15))||placed.some(q=>dist(q,v)<18))continue
+ if(r>4&&landAt(x+r,y)!==landAt(x-r,y))continue
  placed.push(v)
  softSpot(g,x,y,r*2,r,p[0]+'bd')
  if(r>3.1&&crags.naturalWidth){
@@ -277,4 +279,85 @@ function eveningLights(){
  softSpot(c,p.x+side*11.7,p.y+end*13.9-2.6,6,6,'#ffac49c0')
  }
  c.restore()
+}
+
+// Local contrast in luminance only, before roads, sprites or labels are painted.
+// The second, wider sampling radius restores relief on half-size atlas regions.
+function soilRelief(g){
+ const {width:w,height:h}=g.canvas
+ let frame
+ try{frame=g.getImageData(0,0,w,h)}catch(e){if(e.name==='SecurityError')return;throw e}
+ const rgba=frame.data,light=new Uint8Array(w*h)
+ for(let i=0,k=0;i<light.length;i++,k+=4)light[i]=(rgba[k]+2*rgba[k+1]+rgba[k+2])>>2
+ let noise=417
+ for(let y=5;y<h-5;y++)for(let i=y*w+5,end=i+w-10;i<end;i++){
+ const fine=light[i]-(light[i-2]+light[i+2]+light[i-2*w]+light[i+2*w])*.25
+ const broad=light[i]-(light[i-5]+light[i+5]+light[i-5*w]+light[i+5*w])*.25
+ noise=Math.imul(noise,1664525)+1013904223|0
+ const delta=clamp(.65*fine+.26*broad,-17,17)+(noise>>29)+.5
+ const k=4*i
+ rgba[k]+=delta;rgba[k+1]+=delta;rgba[k+2]+=delta
+ }
+ g.putImageData(frame,0,0)
+}
+
+// Place the canopy as well as the trunk outside the travel corridor.
+function roadsideWoods(){
+ // Ownership changes recolour existing vegetation without moving distant trees.
+ if(woodPlan)return woodPlan.map(p=>({...p,biome:landAt(p.x,p.y+p.w*.33)}))
+ const trees=[],centres=[]
+ function plant(x,y,w,cluster){
+ const p={x,y,w,cluster},root=y+w*.33
+ if(x<w*.35||x>640-w*.35||y<5||root>331)return false
+ if(Math.abs(y-waterY(x))<w*.52+10||lots.some(q=>dist(q,p)<w*.5+13)||
+ nodes.some(q=>dist(q,p)<w*.5+(q.castle?37:30)))return false
+ if(trees.some(q=>dist(q,p)<(w+q.w)*(cluster&&q.cluster===cluster ? .21 : .35)))return false
+ const clearance=ROAD/2+3+w*.48
+ if(lanes.some(l=>l.some(v=>Math.abs(v.x-x)<clearance&&dist(v,p)<clearance)))return false
+ const biome=landAt(x,root)
+ if([landAt(x-w*.32,root),landAt(x+w*.32,root),landAt(x,y-w*.5)].some(b=>b!==biome))return false
+ if(cluster&&cluster.biome!==biome)return false
+ if(!cluster&&[2,4,6].includes(biome)&&rand()<.65)return false
+ trees.push({...p,biome})
+ return true
+ }
+ for(const lane of lanes){
+ for(let attempt=0;attempt<24&&centres.length<11;attempt++){
+ const j=10+Math.floor(rand()*(lane.length-21)),p=lane[j],v=lane[j+1]
+ const angle=Math.atan2(v.y-p.y,v.x-p.x),dx=Math.cos(angle),dy=Math.sin(angle)
+ const off=(rand()<.5?-1:1)*(ROAD/2+20+rand()*12)
+ const x=p.x-dy*off,y=p.y+dx*off
+ if(centres.some(q=>dist(q,{x,y})<68))continue
+ const cl={x,y,biome:landAt(x,y)},start=trees.length
+ const count=[2,4,6].includes(cl.biome)?4:6+Math.floor(rand()*4)
+ for(let k=0;k<48&&trees.length-start<count;k++){
+ const along=(rand()-.5)*53,across=(rand()-.5)*32
+ plant(x+along*dx-across*dy,y+along*dy+across*dx,30+rand()*6-Math.abs(along)*.43,cl)
+ }
+ if(trees.length-start>=3){centres.push(cl);break}
+ trees.length=start
+ }
+ }
+ for(let i=0;i<510&&trees.length<125;i++)plant(rand()*640,rand()*332,16+rand()*19,null)
+ woodPlan=trees.sort((a,b)=>a.y+a.w*.33-b.y-b.w*.33)
+ return woodPlan
+}
+
+// Broken edges of grass, shale and leaf litter, baked below the canopies.
+function understory(g,trees){
+ for(const p of trees){
+ if(!p.cluster)continue
+ const soil=geology[p.biome],base=p.y+p.w*.33
+ for(let j=0;j<24;j++){
+ const angle=rand()*Math.PI*2,r=p.w*(.23+rand()*.36)
+ const x=p.x+Math.cos(angle)*r,y=base+Math.sin(angle)*r*.38
+ if(roadCost[indexAt({x,y})]<1||Math.abs(y-waterY(x))<12||landAt(x,y)!==p.biome)continue
+ if(j%8===0)rushes(g,x,y,1+rand()*1.8,soil)
+ else if(j%7===0)rock(g,x,y,.55+rand()*.85,soil)
+ else{
+ g.fillStyle=soil[j%2?1:4]+'91'
+ g.fillRect(x,y,.6+rand()*1.2,.35+rand()*.44)
+ }
+ }
+ }
 }

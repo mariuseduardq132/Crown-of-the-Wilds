@@ -14,7 +14,7 @@ const patterns=[
 [[163,157],[65,83],[71,209],[254,117],[393,66],[412,203],[339,156],[166,63],[248,213]],
 [[53,139],[118,69],[113,211],[238,143],[363,67],[361,212],[423,140],[228,61],[242,215],[147,141],[333,140]]]
 function plan(){
- channel=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
+ channel=null;woodPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
  const coords=patterns[level%6]
  nodes=coords.map(([x,y],i)=>({x:x+Math.round(9*Math.cos(faction*2+i)),y:y+Math.round(4*Math.sin(faction+i)),o:0,n:0,castle:[1,4,2,5][faction%4]==i||[1,4,2,5][enemy%4]==i||i==3&&level%2==1}))
  links=[[[1,0],[0,2],[0,3],[3,6],[4,6],[6,5],[1,4],[2,5]],
@@ -63,7 +63,7 @@ function plan(){
 }
 function landscape(){
  const ground=document.createElement('canvas');ground.width=1920;ground.height=996
- const g=ground.getContext('2d',{willReadFrequently:true});g.scale(3,3);paintLands(g);prepareSites(g)
+ const g=ground.getContext('2d',{willReadFrequently:true});g.scale(3,3);paintLands(g);prepareSites(g);soilRelief(g)
  seed=413+97*level+faction
  g.lineJoin=g.lineCap='round'
  // Stroke every branch together so the shoulders stay outside the junctions.
@@ -200,9 +200,18 @@ window.addEventListener('keydown',e=>{
 const scenery=new Image()
 scenery.onload=()=>ground=null
 scenery.src='assets/models/scenery/wilds.webp'
-let grove=[]
+let grove=[],woodPlan=null
 function decorate(g){
- forest.fill(0);aprons.clear();scatterStone(g)
+ forest.fill(0);aprons.clear()
+ const props=roadsideWoods()
+ for(const p of props){
+ const y=p.y+p.w*.33
+ forest[indexAt({x:p.x,y})]=1
+ if(p.cluster)softSpot(g,p.x,y,p.w*.78,p.w*.37,geology[p.biome][3]+'88')
+ }
+ seed=227+level*41+faction
+ scatterStone(g,props)
+ understory(g,props)
  // Match the shoulder plants to the adjacent biome, away from gates and river crossings.
  for(const lane of lanes)for(let j=7;j<58;j+=4){
  const p=lane[j],v=lane[j+1],d=dist(p,v)||1
@@ -213,22 +222,12 @@ function decorate(g){
  rushes(g,x,y,1.3+rand()*2.2,soil)
  if(j%3===0)rock(g,x+1,y+1,.6+rand()*1.25,soil)
  }
- const props=[]
- for(let j=0;j<560;j++){
- let x=rand()*640,y=rand()*342,w=17+rand()*22,p={x,y:y-w*.36}
- if(lots.some(q=>dist(q,p)<w*.5+10)||Math.abs(p.y-waterY(x))<w*.48+6||nodes.some(n=>dist(n,p)<w*.5+36)||props.some(q=>dist(q,p)<w*.68)||lanes.some(l=>l.some(v=>dist(v,p)<w*.47+ROAD/2)))continue
- const root=y-w*.03,biome=landAt(x,root)
- if(landAt(x-w*.35,root)!==biome||landAt(x+w*.35,root)!==biome||landAt(x,root-w*.62)!==biome)continue
- if((biome===2||biome===4||biome===6)&&j%3)continue
- forest[indexAt({x,y:root})]=1;props.push({...p,w,biome})
- if(props.length>=90)break
- }
- grove=[];for(let p of props.sort((a,b)=>a.y-b.y)){
+ grove=[];for(const p of props){
  g.save();g.translate(p.x+2,p.y+p.w*.32);g.scale(1,.38)
  const shade=g.createRadialGradient(0,0,0,0,0,p.w*.55)
  shade.addColorStop(0,'#141a0dd9');shade.addColorStop(1,'#151c0a00')
  g.fillStyle=shade;g.fillRect(-p.w,-p.w,p.w*2,p.w*2);g.restore()
- if(p.biome!==7&&grove.length<26&&p.w>=30){grove.push(p);continue}
+ if(!p.cluster&&p.biome!==7&&grove.length<26&&p.w>=30){grove.push(p);continue}
  treeArt(g,p)
  }
  const spans=crossings

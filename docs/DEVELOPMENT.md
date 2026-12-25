@@ -330,3 +330,8 @@ Run python3 tests/breach.py to check both sides attacking at three kinds of ruin
 Both sides earn 12% less recurring coin income. Mana is unchanged. National scout, ranged and heavy companies field 9, 5 and 5 troops for 81, 90 and 125 coins before discounts. Generic archers also field five.
 
 An operational friendly garrison restores 2% max HP per second (3.5% with the healing upgrade). Every 12 continuous seconds with all survivors stationed together, a damaged squad recovers one rookie for free until it reaches its original size. Sorties and repairs interrupt this timer. No new squads are generated. Run python3 tests/garrison.py for player and AI checks.
+
+## 0.24.3 — Roadside woods
+A luminance detail pass runs once per terrain rebuild, before the roads and scenery. Existing texture sizes are unchanged. Roadside clusters, smaller outlying trees and understory are baked into the terrain. Tree locations persist across captures while their species follow the current owners. Rocks avoid tree bases and road shoulders. The existing forest bonuses use the updated tree locations.
+
+Run python3 tests/woodland.py to check the opening battlefield of each nation for roadside woods, road and plot clearance, and stable positions across captures. Also run tests/map-loading.py and tests/training.py.
