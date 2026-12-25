@@ -59,8 +59,8 @@
 <link rel="manifest" href="game.webmanifest"><link rel="apple-touch-icon" href="mobile/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#261c12"><script defer src="mobile/install.js"></script></head>
 <body>
 <div id=home><div id=brand>♛<h1>CROWN</h1><div>━━ OF THE ━━</div><h1>WILDS</h1></div>
-<nav><button id=start>Start Game</button><button id=training>Tutorial</button><button data-action="a0">♫　Playlist</button><button data-action="a1">⚙　Settings</button><button data-action="a2">War Table</button><button data-action="a3">Legacy saves</button></nav>
-<div id=musicBar><button id=toggle>▶</button><button id=nowPlaying data-action="a4"></button><button id=next>▶▶</button></div></div>
+<nav><button id=start>Start Game</button><button id=training>Tutorial</button><button data-action="a1">⚙　Settings</button><button data-action="a3">Legacy saves</button></nav>
+</div>
 <dialog id="expansionDialog" aria-labelledby="dlcTitle">
 <h2 id="dlcTitle">The Far Shores · DLC</h2>
 <p>Unlock four new nations and the Far Shores map with one purchase. Finish 12 missions to cross the sea with each nation.</p>
@@ -77,11 +77,8 @@
 <label>Sound effects <input type=range id=effects value=50><output id=amount></output></label>
 <label>Graphics quality<select id=quality><option>High</option><option>Medium</option><option>Low</option><option>Ultra</option></select></label>
 <label>Frame limit<select id=limit><option>60</option><option>30</option><option>90</option><option>120</option><option value=0>Unlimited</option></select></label>
-<label>Difficulty<select id=difficulty><option>Easy</option><option selected>Normal</option><option>Hard</option><option>Expert</option><option>Nightmare</option></select></label><label>Hide distant enemy troops<input type=checkbox id=fog></label><label>Adaptive music<input type=checkbox id=adaptive></label><label>Show FPS<input type=checkbox id=counter></label>
-<button data-action="a5">Music playlist</button><br><button data-action="a6">Done</button></dialog>
-<dialog id=library><h2>Medieval Playlist</h2><div id=songs></div><div class=row><button id=prev>Previous</button><button id=playback>Play</button><button data-action="a7">Next</button></div>
-<p id=statusLine>Original instrumentals • Continuous play</p>
-<label for=file>Add local tracks for this session</label><input id=file type=file accept="audio/*" multiple><button data-action="a8">Done</button></dialog>
+<label>Difficulty<select id=difficulty><option>Easy</option><option selected>Normal</option><option>Hard</option><option>Expert</option><option>Nightmare</option></select></label><label>Hide distant enemy troops<input type=checkbox id=fog></label><label>Show FPS<input type=checkbox id=counter></label>
+<button data-action="a6">Done</button></dialog>
 <div id=meter hidden></div>
 <main hidden id=game>
 <header><button id=speed title="Battle speed">1×</button><button id=pause title="Pause (Space)">Ⅱ</button><button data-action="a9" title="Settings (Esc)" aria-label="Settings">⚙</button><strong hidden></strong><span id=gold></span></header>

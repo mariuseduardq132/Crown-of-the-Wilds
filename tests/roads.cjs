@@ -19,8 +19,8 @@ if(links.length>nodes.length+1||paths.some(row=>row.some(r=>!isFinite(r.d))))thr
 if(nodes.some((a,i)=>links.filter(l=>l.includes(i)).length>(a.castle?2:3)))throw Error('Too many approaches')
 makeGrid();layoutPlots();for(const a of nodes)if(lots.filter(p=>p.a===a).length!==parcelCount(a))throw Error('Missing plot');for(const p of lots)if(blocked[indexAt(p)]||lots.some(q=>q!==p&&dist(q,p)<20))throw Error('Invalid lot '+[faction,level,p.x,p.y])
 if(level===(faction*3)%24||process.env.ALL){
- const line=lanes.filter(l=>(l[0].y-waterY(l[0].x))*(l.at(-1).y-waterY(l.at(-1).x))<0).sort((a,b)=>dist(b[0],b.at(-1))-dist(a[0],a.at(-1)))[0]
- if(!line)throw Error('No river crossing')
+ const line=lanes.filter(l=>(l[0].y-waterY(l[0].x))*(l.at(-1).y-waterY(l.at(-1).x))<0).sort((a,b)=>dist(b[0],b.at(-1))-dist(a[0],a.at(-1)))[0]||(!region.flow?lanes[0]:null)
+ if(!line&&region.flow)throw Error('No river crossing')
  const a=line[0],b=line.at(-1)
  const turn=astar({...line[21]},b)
  if(turn.some(p=>!line.some(q=>dist(p,q)<ROAD/2)))reroutes++
@@ -44,7 +44,7 @@ if(level===(faction*3)%24||process.env.ALL){
  arrived+=defenders(b).length
 }
 spans+=crossings.length
-if(!crossings.length)missing++
+if(Boolean(region.flow)!==Boolean(crossings.length))missing++
 for(const a of nodes)if(Math.abs(a.y-waterY(a.x))<22)under++
 for(const l of lanes){
  count++

@@ -65,7 +65,7 @@ if(window.crownDesktop){
   for(const [k,v] of Object.entries(prior))if(k.startsWith('wilds.'))localStorage.setItem(k,v)
   location.reload()
  }
- for(const e of [difficulty,fog,adaptive]){
+ for(const e of [difficulty,fog]){
   const key='wilds.desktop.'+e.id
   const prop=e.type==='checkbox'?'checked':'value'
   if(localStorage.getItem(key)!=null)e[prop]=JSON.parse(localStorage.getItem(key))

@@ -40,7 +40,7 @@ function weather(){
 }
 let combatUntil=-1,wasInCombat=false
 function soundscape(){
- if(!adaptive.checked||player.paused||song>2)return
+ if(player.paused||song>2)return
  const now=time<combatUntil
  if(now!=wasInCombat){wasInCombat=now;choose(now?2:0)}
 }

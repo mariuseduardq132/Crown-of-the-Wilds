@@ -1,6 +1,41 @@
 // One channel and one set of bridges for both the painter and path finder.
 let channel=null,crossings=[]
-const riverBed=x=>(125+17*Math.sin(x/72+level)+6*Math.sin(x*3/76))*4/3
+const campaignStops=[
+ [[16,21],[33,30],[50,17],[68,28],[84,19],[90,48],[81,76],[63,68],[46,82],[26,77],[14,51],[50,50]],
+ [[15,21],[23,45],[12,70],[31,81],[48,68],[66,81],[85,70],[90,41],[79,19],[61,29],[41,17],[50,50]]
+]
+function atlasPoint(n,f){
+ const [x,y]=campaignStops[Math.floor(n/12)][n%12]
+ return [f%2?100-x:x,f%4>1?100-y:y]
+}
+// Waterways traced on each illustration, in percent of the atlas.
+const waterways=[
+ [[[6,33],[20,35],[35,43],[49,51],[52,68],[40,78],[24,87],[8,90]],
+ [[50,50],[61,40],[74,36],[88,24],[96,30]]],
+ [[[39,100],[36,89],[41,75],[35,66],[46,52]],
+ [[48,49],[61,36],[72,28],[85,32],[96,22]],
+ [[74,98],[77,78],[69,69],[63,56]]]
+]
+function regionAt(n,f){
+ const map=Number((n>=12)!==(f>=4)),[x,y]=atlasPoint(n,f)
+ const town=[[18,20],[83,20],[19,73],[82,73]].some(([u,v])=>Math.hypot(x-u,y-v)<14)
+ const woods=map?x<47&&y>46||x>56&&y>55:x<43&&y<50
+ const ridge=Math.abs(x-50)<12||!map&&Math.abs(y-50)<9
+ let flow=0,near=8
+ for(const line of waterways[map])for(let i=1;i<line.length;i++){
+  const [a,b]=line[i-1],dx=line[i][0]-a,dy=line[i][1]-b
+  const t=clamp(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy),0,1)
+  const d=Math.hypot(x-a-dx*t,y-b-dy*t)
+  if(d<near){near=d;flow=Math.sign(dx*dy)||1}
+ }
+ return {town,woods,ridge,flow}
+}
+let region={flow:1}
+function riverBed(x){
+ if(!region.flow)return -512
+ if(session!=='Story')return (125+17*Math.sin(x/72+level)+6*Math.sin(x*3/76))*4/3
+ return 166+region.flow*(x-320)*.15+18*Math.sin(x/(68+level%5*7)+level+faction)+5*Math.sin(x/28+level)
+}
 function waterY(x){
  if(!channel)return riverBed(x)
  const a=clamp(x,0,640),i=Math.floor(a)

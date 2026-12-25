@@ -127,10 +127,6 @@ function selectRealm(){
  b.onclick=()=>{faction=i;showWorld()};flags.append(b)
  })
 }
-const campaignStops=[
- [[16,21],[33,30],[50,17],[68,28],[84,19],[90,48],[81,76],[63,68],[46,82],[26,77],[14,51],[50,50]],
- [[15,21],[23,45],[12,70],[31,81],[48,68],[66,81],[85,70],[90,41],[79,19],[61,29],[41,17],[50,50]]
-]
 function missionLabel(j){
  const k=(j-1)%12
  if(!k&&j===1)return places[faction][0]
@@ -171,10 +167,7 @@ function showWorld(ch){
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
  button(chapters,'Journal',campaignJournal).id='journalBtn'
  const nums=Array.from({length:12},(_,i)=>ch*12+i+1)
- const locate=j=>{
- const [x,y]=campaignStops[ch][(j-1)%12]
- return [faction%2?100-x:x,faction%4>1?100-y:y]
- }
+ const locate=j=>atlasPoint(j-1,faction)
  const ribbons=[]
  function trail(a,b,lit){
  const [x,y]=a,[xx,yy]=b,dx=xx-x,dy=yy-y

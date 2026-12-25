@@ -41,7 +41,7 @@ function rushes(g,x,y,r,p){
 }
 function scatterStone(g,trees){
  const placed=[]
- for(let j=0;j<225;j++){
+ for(let j=0;j<(region.ridge?390:225);j++){
  const x=rand()*640,y=rand()*332,v={x,y},p=geology[landAt(x,y)],r=1.5+rand()**3*6
  if(trees.some(t=>Math.abs(t.x-x)<26&&dist(t,v)<t.w*.4+r*1.35))continue
  if(Math.abs(y-waterY(x))<12+r||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r*1.75+15))||placed.some(q=>dist(q,v)<18))continue
@@ -341,14 +341,14 @@ function roadsideWoods(){
  return true
  }
  for(const lane of lanes){
- for(let attempt=0;attempt<24&&centres.length<11;attempt++){
+ for(let attempt=0;attempt<24&&centres.length<(region.woods?18:8);attempt++){
  const j=10+Math.floor(rand()*(lane.length-21)),p=lane[j],v=lane[j+1]
  const angle=Math.atan2(v.y-p.y,v.x-p.x),dx=Math.cos(angle),dy=Math.sin(angle)
  const off=(rand()<.5?-1:1)*(ROAD/2+20+rand()*12)
  const x=p.x-dy*off,y=p.y+dx*off
  if(centres.some(q=>dist(q,{x,y})<68))continue
  const cl={x,y,biome:landAt(x,y)},start=trees.length
- const count=[2,4,6].includes(cl.biome)?4:6+Math.floor(rand()*4)
+ const count=region.woods?11:[2,4,6].includes(cl.biome)?4:6+Math.floor(rand()*4)
  for(let k=0;k<48&&trees.length-start<count;k++){
  const along=(rand()-.5)*53,across=(rand()-.5)*32
  plant(x+along*dx-across*dy,y+along*dy+across*dx,30+rand()*6-Math.abs(along)*.43,cl)
@@ -357,7 +357,7 @@ function roadsideWoods(){
  trees.length=start
  }
  }
- for(let i=0;i<510&&trees.length<125;i++)plant(rand()*640,rand()*332,16+rand()*19,null)
+ for(let i=0;i<(region.woods?1020:510)&&trees.length<(region.woods?185:region.ridge?76:110);i++)plant(rand()*640,rand()*332,16+rand()*19,null)
  woodPlan=trees.sort((a,b)=>a.y+a.w*.33-b.y-b.w*.33)
  return woodPlan
 }
@@ -379,4 +379,45 @@ function understory(g,trees){
  }
  }
  }
+}
+
+// Broken gables, exposed rafters and fallen tiles baked into town outskirts.
+function abandonedHomes(g,trees){
+ const occupied=[]
+ seed=913+level*77+faction
+ for(const a of nodes){
+  if(occupied.length>=12)break
+  let left=a.castle?3:2
+  for(let i=0;i<55&&left;i++){
+   const angle=rand()*6.283,r=48+rand()*39
+   const x=a.x+r*Math.cos(angle),y=a.y+r*Math.sin(angle),p={x,y}
+   if(x<15||x>625||y<21||y>324||Math.abs(y-waterY(x))<25||
+    occupied.some(q=>dist(p,q)<26)||nodes.some(q=>dist(p,q)<45)||
+    lots.some(q=>dist(p,q)<25)||trees.some(q=>dist(p,q)<q.w*.45+9)||
+    lanes.some(l=>l.some(q=>dist(p,q)<ROAD*.5+14)))continue
+   occupied.push(p);left--
+   const palette=geology[landAt(x,y)],tile=rand()>.5?'#88412a':'#5f5547'
+   softSpot(g,x,y,17,8,'#25160ee0')
+   g.save();g.translate(x,y)
+   const size=.75+rand()*.36
+   g.scale(rand()<.5?size:-size,size)
+   function face(color,...v){
+    g.beginPath();g.fillStyle=color
+    for(let i=0;i<v.length;i+=2)g.lineTo(v[i],v[i+1])
+    g.closePath();g.fill()
+    g.strokeStyle='#281b1688';g.lineWidth=.55;g.stroke()
+   }
+   face('#38231b',-9,0,1,3,10,-1,0,-5)
+   face(palette[1],1,3,1,-6,5,-12,10,-9,10,-1)
+   face(palette[2],-9,0,-9,-8,-6,-8,-5,-5,-3,-5,-3,-2,0,-3,1,-7,1,3)
+   face('#241914',4,1,4,-5,7,-6,7,0)
+   face(tile,-10,-8,-5,-14,6,-13,4,-10,0,-11,-1,-8,-4,-9,-6,-7)
+   face('#cd9260',-6,-14,6,-13,6,-12,-6,-13)
+   face('#69422a',-8,1,2,-9,3,-8,-6,2)
+   g.fillStyle='#452e22';g.fillRect(-8,-6,2,3)
+   for(let j=0;j<12;j++)rock(g,rand()*22-11,rand()*4+1,.5+rand()*1.25,palette)
+   g.restore()
+  }
+ }
+ return occupied.length
 }

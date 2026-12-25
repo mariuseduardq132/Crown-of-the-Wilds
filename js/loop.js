@@ -10,12 +10,12 @@ function loop(now){
   pendingArt=[];game.classList.remove("loadingLand");loop.still=false;last=now
  }
  panCamera(now-last)
- if(run&&!paused&&!end&&!options.open&&!library.open&&!book.open){
+ if(run&&!paused&&!end&&!options.open&&!book.open){
  let left=Math.min(.1,(now-last)/1000)*rate
  while(left>0.00001&&!end){let dt=Math.min(.05,left);tick(dt);left-=dt}
  }
- if(!(paused||end||options.open||library.open||book.open)||!loop.still)draw()
- loop.still=paused||end||options.open||library.open||book.open
+ if(!(paused||end||options.open||book.open)||!loop.still)draw()
+ loop.still=paused||end||options.open||book.open
  }
  last=now;frames++
  if(now-stamp>=600){meter.textContent=Math.round(1000*frames/(now-stamp))+' FPS';frames=0;stamp=now}

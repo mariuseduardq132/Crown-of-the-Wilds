@@ -1,20 +1,17 @@
-const player=new Audio(),tracks=['Dawn in the Vale','The Dancing Stag','March of the Wilds'],urls=['assets/audio/music/dawn-in-the-vale.mp3', 'assets/audio/music/the-dancing-stag.mp3', 'assets/audio/music/march-of-the-wilds.mp3']
+const player=new Audio(),urls=['assets/audio/music/dawn-in-the-vale.mp3', 'assets/audio/music/the-dancing-stag.mp3', 'assets/audio/music/march-of-the-wilds.mp3']
 let song=0,started=false,ac
-function refresh(){
- toggle.textContent=player.paused?'▶':'Ⅱ'
- playback.textContent=player.paused?'Play':'Pause'
- nowPlaying.textContent=tracks[song].slice(0,28)
- songs.replaceChildren()
- tracks.forEach((v,i)=>{let b=document.createElement('button');b.textContent='0'+(i+1)+'　'+v;b.className=i===song?'current':'';b.onclick=()=>choose(i);songs.append(b)})
+function playMusic(){
+ started=true
+ player.play().catch(e=>{if(e.name!=='AbortError')started=false})
 }
-function playMusic(){started=true;player.play().catch(e=>{if(e.name!='AbortError')statusLine.textContent='Cannot play this file. Select another track.'})}
-function choose(i){song=(i+tracks.length)%tracks.length;player.src=urls[song];playMusic();refresh()}
-player.onplay=player.onpause=refresh
-player.onended=next.onclick=()=>choose(song+1)
-prev.onclick=()=>choose(song-1)
-toggle.onclick=playback.onclick=()=>player.paused?playMusic():player.pause()
-file.onchange=()=>{let n=tracks.length;for(let f of file.files){tracks.push(f.name);urls.push(URL.createObjectURL(f))}if(n<tracks.length)choose(n)}
-player.src=urls[0];refresh()
+function choose(i){song=i%urls.length;player.src=urls[song];playMusic()}
+player.onended=()=>choose(song+1)
+player.src=urls[0]
+function resumeMusic(){if(player.paused&&!document.hidden)playMusic()}
+document.addEventListener('click',resumeMusic)
+document.addEventListener('keydown',resumeMusic)
+document.addEventListener('visibilitychange',resumeMusic)
+window.addEventListener('load',resumeMusic)
 for(let el of [volume,effects,limit,quality,counter]){
  try{let v=localStorage.getItem('wilds.'+el.id);if(v!=null){if(el==counter)el.checked=v=='true';else el.value=v}}catch{}
  el.oninput=()=>{player.volume=volume.value/100;percent.value=volume.value+'%';amount.value=effects.value+'%';meter.hidden=!counter.checked;try{localStorage.setItem('wilds.'+el.id,el==counter?el.checked:el.value)}catch{}}

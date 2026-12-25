@@ -14,6 +14,7 @@ const patterns=[
 [[163,157],[65,83],[71,209],[254,117],[393,66],[412,203],[339,156],[166,63],[248,213]],
 [[53,139],[118,69],[113,211],[238,143],[363,67],[361,212],[423,140],[228,61],[242,215],[147,141],[333,140]]]
 function plan(){
+ region=session==='Story'?regionAt(level,faction):{flow:1}
  channel=null;woodPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
  const coords=patterns[level%6]
  nodes=coords.map(([x,y],i)=>({x:x+Math.round(9*Math.cos(faction*2+i)),y:y+Math.round(4*Math.sin(faction+i)),o:0,n:0,castle:[1,4,2,5][faction%4]==i||[1,4,2,5][enemy%4]==i||i==3&&level%2==1}))
@@ -233,7 +234,7 @@ function strikeArt(f){
 }
 map.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
- if(game.hidden||options.open||library.open||book.open||end||e.repeat)return
+ if(game.hidden||options.open||book.open||end||e.repeat)return
  if(e.key=='Escape'){
  e.preventDefault();casting=transfer=false;options.showModal()
  }
@@ -255,6 +256,7 @@ function decorate(g){
  seed=227+level*41+faction
  scatterStone(g,props)
  understory(g,props)
+ if(region.town)abandonedHomes(g,props)
  // Match the shoulder plants to the adjacent biome, away from gates and river crossings.
  for(const lane of lanes)for(let j=7;j<58;j+=4){
  const p=lane[j],v=lane[j+1],d=dist(p,v)||1
@@ -275,7 +277,7 @@ function decorate(g){
  }
  const spans=crossings
  for(const a of nodes)courtyard(g,a)
- river(g)
+ if(region.flow)river(g)
  for(const p of spans)bridge(g,p.x,p.y,p.angle)
  let shade=g.createRadialGradient(320,160,130,320,160,370);shade.addColorStop(0,'#251e3000');shade.addColorStop(1,'#251e3099');g.fillStyle=shade;g.fillRect(0,0,640,332)
 }
