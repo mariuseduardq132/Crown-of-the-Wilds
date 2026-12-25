@@ -4,3 +4,4 @@ desktop-test.png
 *.pfx
 *.p12
 .env*
+mobile-dist/

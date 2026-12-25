@@ -1,0 +1,6 @@
+{
+ "name":"Crown of the Wilds","short_name":"Wilds",
+ "id":"./","start_url":"./","scope":"./","display":"standalone",
+ "orientation":"landscape","background_color":"#12150f","theme_color":"#261c12",
+ "icons":[{"src":"crown192.png","sizes":"192x192","type":"image/png"},{"src":"crown512.png","sizes":"512x512","type":"image/png"}]
+}
