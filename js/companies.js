@@ -22,7 +22,7 @@ function readyCompanies(a){
  if(!groups.has(u.squad))groups.set(u.squad,[])
  groups.get(u.squad).push(u)
  }
- return [...groups.values()].filter(g=>g.length===squadSize(g[0]))
+ return [...groups.values()].filter(g=>g.length===(g[0].initialSize||squadSize(g[0])))
 }
 function raiseReserve(a,nation,ranged,budget=state,key='foe'){
  const role=a.tower?5:!a.castle?0:!a.musters?0:ranged>=3?2:a.musters%3

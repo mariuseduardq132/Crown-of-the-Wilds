@@ -56,9 +56,9 @@ function worldStart(){
  nameSettlements();visited=nodes.map(a=>a.o===1);chapterQuest();sight()
 }
 function alertGame(text){state.alert=text;state.until=time+4}
-const productionRate=.85
+const productionRate=i=>i===0?.85*.88:.85
 const mageIncome=a=>operational(a)?Number(!!a.tower)+Number(a.extra.includes(5)):0
-function yieldAt(a,i){return productionRate*baseYield(a,i)+(i===1?mageIncome(a):0)}
+function yieldAt(a,i){return productionRate(i)*baseYield(a,i)+(i===1?mageIncome(a):0)}
 function baseYield(a,i){
  if(!operational(a))return 0
  const coins=i===0
@@ -69,14 +69,14 @@ function baseYield(a,i){
  return (base+bonus)*multiplier
 }
 function weatherResource(){return [1,1,0,1,0,0,0,1][scene]}
-function passiveBonus(i){return productionRate*(i===0?(state.trade?.8:0):((state.trade?.16:0)+(state.branch===2?.5:0)))}
+function passiveBonus(i){return productionRate(i)*(i===0?(state.trade?.8:0):((state.trade?.16:0)+(state.branch===2?.5:0)))}
 function incomeRate(i){return owned().reduce((sum,a)=>sum+yieldAt(a,i),passiveBonus(i))}
 function upkeep(dt){
 
  for(let u of team){
  if(u.hp<=0)continue
 
- if(sheltered(u)){if(operational(nodes[u.inside]))u.hp=Math.min(u.max,u.hp+dt*u.max*(nodes[u.inside].extra.includes(6)?.055:.035));continue}
+ if(sheltered(u))continue
  if(u.regen>time)u.hp=Math.min(u.max,u.hp+dt*1.6)
  if(state.peace<=time&&u.boss&&time>=u.ability&&u.hp>0){
  u.ability=time+9
@@ -94,7 +94,7 @@ function upkeep(dt){
   stock[i]+=dt*passiveBonus(i)
   if(session!=='Sandbox')stock[i]=clamp(stock[i],0,cap)
  }
- if(waveMode())state.foe+=dt*productionRate*16*mod()
+ if(waveMode())state.foe+=dt*productionRate(0)*16*mod()
  else rivalIncome(dt)
  resolveOrder()
  if(time>=state.next){

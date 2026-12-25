@@ -25,7 +25,7 @@ function panel(){
  const n=realmCaps[i],price=priceAt(i,true)*n
  let b=card(v,'● '+price+' · '+['Scout','Ranged','Heavy'][i],()=>levy(i),blood()?12+blood():nationalSkin(faction,i))
  const [hp,atk,range,speed]=profiles[faction][i]
- if(!blood())b.title=v+' · '+nationTraits[faction]+' · HP '+hp+' · Attack '+atk+' · Range '+range+' · Speed '+speed
+ if(!blood())b.title=v+' × '+n+' · '+nationTraits[faction]+' · HP '+hp+' · Attack '+atk+' · Range '+range+' · Speed '+speed
  b.title+=' · '+classes[nativeRoles[faction][i]]+' · '+counters[nativeRoles[faction][i]]
  b.can=()=>site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })

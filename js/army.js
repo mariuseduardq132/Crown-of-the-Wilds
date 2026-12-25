@@ -1,6 +1,6 @@
 // Fixed base strength keeps squad identity stable through upgrades and damage.
-const squadCaps=[9,9,7,6,7,5,3,9,7,6,7,7,5]
-const realmCaps=[9,7,6]
+const squadCaps=[9,9,7,6,7,5,3,9,7,6,5,7,5]
+const realmCaps=[9,5,5]
 function squadSize(u){return u.guard?realmCaps[u.role]||6:squadCaps[u.i]}
 function organise(list){
  const current=new Map()
@@ -37,7 +37,7 @@ const sheltered=u=>u.inside>=0
 const defenders=a=>team.filter(u=>sheltered(u)&&nodes[u.inside]===a&&u.hp>0)
 const availableSpace=o=>LIMIT-team.reduce((n,u)=>n+Number(u.o==o),0)
 
-const realmPrice=[9,14,22]
+const realmPrice=[9,18,25]
 const realmTypes=[[7,7,7],[7,5,7],[8,8,8],[0,2,3],[9,9,9],[10,10,10],[11,11,11],[12,12,12]]
 function resetArmy(){
  serial=company=0;formations.clear();picked.clear();field=[];badges=[];rowsById.clear()
@@ -87,7 +87,7 @@ function house(a,id){
  sel=nodes.indexOf(a);selectUnits(list);casting=false;mode='Recruit';dirty=true;ui()
 }
 function enter(u,a){
- u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
+ u.rest=0;u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
 }
 function deploy(list,a){
  if(!list.length)return
@@ -356,5 +356,43 @@ function rallyRanks(f,list,cols,cx,cy){
  const row=list.slice(i,i+cols).sort(side),spots=f.slots.slice(i,i+cols).sort(side)
  row.forEach((v,j)=>v.slot=spots[j]||f.goal)
  }
+ }
+}
+
+// Count every living squad member, including stragglers and split garrisons.
+// Only the time of uninterrupted rest shared by the whole squad counts.
+const restingSquads=new Map()
+function recoverGarrisons(dt){
+ restingSquads.clear()
+ for(const u of team){
+ if(u.hp<=0||u.boss)continue
+ const a=nodes[u.inside]
+ const safe=sheltered(u)&&operational(a)&&a.o===u.o&&!a.pressure
+ if(safe){
+ u.hp=Math.min(u.max,u.hp+dt*u.max*(a.extra.includes(6)?.035:.02))
+ u.rest=(u.rest||0)+dt
+ }else u.rest=0
+ if(!(u.initialSize>1))continue
+ const first=restingSquads.get(u.squad)
+ if(!first){
+ u.present=1;u.ready=u.rest
+ restingSquads.set(u.squad,u)
+ }else{
+ first.present++
+ first.ready=first.inside===u.inside?Math.min(first.ready,u.rest):0
+ }
+ }
+ for(const u of restingSquads.values()){
+ if(u.ready<12||u.present>=u.initialSize||!availableSpace(u.o))continue
+ for(const member of team)if(member.squad===u.squad)member.rest=0
+ const a=nodes[u.inside],v=spawn(a,u.i)
+ // Start as a recruit without the veteran's XP, stat bonuses or status effects.
+ for(const k of ['guard','role','title','skin','nation','banner','range','speed','stance','assigned','squad','initialSize'])v[k]=u[k]
+ v.max=v.hp=u.max-2*(u.veterancy||0)
+ v.atk=u.atk/Math.pow(1.08,u.veterancy||0)
+ enter(v,a)
+ if(picked.has(u.id)){picked.add(v.id);grouping=true}
+ pulse(a,'+1 '+(u.title||roster[u.i]),colors[u.o])
+ dirty=true
  }
 }

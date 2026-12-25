@@ -325,3 +325,8 @@ Run npm test and python3 tests/training.py (Python Playwright and /usr/bin/chrom
 Units contesting ruins close on enemy occupiers and retain their siege orders. Ranged squads use a deeper marching rank on open ground, fire from the approach and step back when screened by friendly melee fighters. They advance to occupy breached sites. A great helm distinguishes Kingdom Knights from Swordsmen without changing combat classes.
 
 Run python3 tests/breach.py to check both sides attacking at three kinds of ruins, capture, badge separation, firing distance, screened movement and mixed marching ranks. The scenarios use the tutorial map in Chromium.
+
+## 0.24.2 — Garrison recovery and balance
+Both sides earn 12% less recurring coin income. Mana is unchanged. National scout, ranged and heavy companies field 9, 5 and 5 troops for 81, 90 and 125 coins before discounts. Generic archers also field five.
+
+An operational friendly garrison restores 2% max HP per second (3.5% with the healing upgrade). Every 12 continuous seconds with all survivors stationed together, a damaged squad recovers one rookie for free until it reaches its original size. Sorties and repairs interrupt this timer. No new squads are generated. Run python3 tests/garrison.py for player and AI checks.

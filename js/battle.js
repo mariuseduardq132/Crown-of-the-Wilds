@@ -58,6 +58,7 @@ function tick(dt){
  upkeep(dt);if(time>=ai)strategy()
  field=team.filter(v=>!sheltered(v)&&v.hp>0)
  respondToSieges()
+ recoverGarrisons(dt)
  field=team.filter(v=>!sheltered(v)&&v.hp>0)
  for(let u of field){u.safeX=u.x;u.safeY=u.y}
  regroup();rebuild(dt);updateRanks(dt);siegeTick(dt)
