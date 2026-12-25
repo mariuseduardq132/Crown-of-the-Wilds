@@ -41,7 +41,7 @@ const availableSpace=o=>LIMIT-team.reduce((n,u)=>n+Number(u.o==o),0)
 const realmPrice=[100,120,180,260]
 const realmTypes=[[7,7,7],[7,5,7],[8,8,8],[0,2,3],[9,9,9],[10,10,10],[11,11,11],[12,12,12]]
 function resetArmy(){
- serial=company=0;formations.clear();picked.clear();field=[];badges=[];rowsById.clear()
+ serial=company=0;formations.clear();picked.clear();field=[];badges=[];if(typeof badgeHistory!=="undefined")badgeHistory.clear();rowsById.clear()
 }
 function priceAt(i,realm=false,a=nodes[sel]){
  const price=realm?realmPrice[i]:prices[i]

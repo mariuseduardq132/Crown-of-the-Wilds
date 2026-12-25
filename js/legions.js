@@ -138,7 +138,20 @@ function drawRanks(){
  drawBadges()
  c.imageSmoothingQuality=quality.value.toLowerCase()
 }
-let badges=[]
+let badges=[],badgeHistory=new Map()
+// Follow ordinary movement exactly. Ease only changes of formation or label slot.
+function followBadge(b,base,prev,left,right,top,bottom){
+ const dt=prev?time-prev.at:Infinity
+ if(prev&&dt>=0&&dt<.6&&!quieterMotion.matches){
+  const carry=b.count===prev.count?Math.min(1,dt*38/(dist(base,prev.base)||1)):0
+  const x=prev.x+(base.x-prev.base.x)*carry,y=prev.y+(base.y-prev.base.y)*carry
+  const dx=b.x-x,dy=b.y-y
+  const blend=Math.min(1-Math.exp(-dt*12),dt*85/(Math.hypot(dx,dy)||1))
+  b.x=clamp(x+dx*blend,left,right)
+  b.y=clamp(y+dy*blend,top,bottom)
+ }
+ b.at=time;b.base=base
+}
 function badgeAt(p){
  // Choose the closest visible seal when two touch targets overlap.
  let best=null,limit=10+Math.min(4,4/view.z)
@@ -178,26 +191,37 @@ function drawBadges(){
  }
  return false
  }
- for(const b of groups.values()){
+ const previous=badgeHistory
+ badgeHistory=new Map()
+ for(const [key,b] of [...groups].sort((a,b)=>a[1].unit.squad-b[1].unit.squad)){
  const u=b.unit,site=nodes[b.site]
- const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-21}
+ const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-23}
  const left=view.x+10,right=view.x+640/view.z-10,top=view.y+10,bottom=view.y+332/view.z-10
  if(base.x<left-25||base.x>right+25||base.y<top-36||base.y>bottom+14)continue
  b.x=clamp(base.x,left,right);b.y=clamp(base.y,top,bottom)
- let fallback=null
+ let fallback=null,best=Infinity
+ const prev=previous.get(key)
  for(let n=0;n<40;n++){
  const x=clamp(base.x+(n%5===0?0:(n%5%2?1:-1)*Math.ceil(n%5/2)*21),left,right)
  const row=Math.floor(n/5)
  const offset=site?(base.y<view.y+166/view.z?row:-row):(row%2?-1:1)*Math.ceil(row/2)
- const y=clamp(base.y+offset*20,top,bottom)
+ const y=clamp(base.y+(site?offset:-row)*20,top,bottom)
  const k=Math.round(x/10)+Math.round(y/10)*84
  if(overlaps(x,y))continue
- if(!fallback)fallback={x,y,k}
- if(!site&&neighborOffsets.some(d=>bodies.has(k+d)))continue
- fallback={x,y,k};break
+ if(site){fallback={x,y};break}
+ // Prefer a small vertical shift over jumping across another column.
+ const blocked=neighborOffsets.some(d=>bodies.has(k+d))
+ const score=(blocked?500:0)+Math.abs(x-base.x)*1.35+Math.abs(y-base.y)
+  +(prev?Math.min(32,Math.hypot(x-prev.x,y-prev.y)*.65):0)
+ if(score<best){best=score;fallback={x,y}}
+ if(best<12)break
  }
- if(fallback){
- b.x=fallback.x;b.y=fallback.y
+ if(fallback){b.x=fallback.x;b.y=fallback.y}
+ if(!site){
+  followBadge(b,base,prev,left,right,top,bottom)
+  badgeHistory.set(key,b)
+ }
+ {
  const cell=square(b.x,b.y)
  if(!occupied.has(cell))occupied.set(cell,[])
  occupied.get(cell).push(b)
