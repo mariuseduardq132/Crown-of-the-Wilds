@@ -19,7 +19,7 @@ function landmark(n,f){
  const map=Number(f>=4)
  if(!map){
   const node=wildOrders[f%4][n%12]
-  const realms=[[0],[0,2],[0,1,2,3],[1],[1],[1],[3,1],[3],[3],[2,3],[2],[2]]
+  const realms=[[0],[3,0],[0,1,2,3],[3,1],[1],[1],[3],[3],[3],[3,2],[2],[2]]
   return {point:wildPoint(node),realms:realms[node]}
  }
  const start=[0,3,9,6][f%4],step=(f%4===0||f%4===3?1:-1)

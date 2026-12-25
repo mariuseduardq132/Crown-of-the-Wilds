@@ -363,7 +363,7 @@ const wildPaths=[
 ]
 const sideNames=['Pinewatch','Glacier Gate','Ashen Coast','Oasis Road']
 const sideParents=[1,4,8,11]
-const sideRealms=[0,1,3,2]
+const sideRealms=[0,1,3,3]
 const sideFields=[
  [[62,151],[412,86],[141,74],[229,165],[322,81],[384,190]],
  [[408,183],[78,86],[168,154],[235,78],[314,173],[389,72],[94,205]],
