@@ -139,11 +139,12 @@ function drawRanks(){
  c.imageSmoothingQuality=quality.value.toLowerCase()
 }
 let badges=[],badgeHistory=new Map()
+const fieldBadgeSlots=[[0,0],[0,-13],[13,0],[-13,0],[9,-11],[-9,-11]]
 // Follow ordinary movement exactly. Ease only changes of formation or label slot.
 function followBadge(b,base,prev,left,right,top,bottom){
  const dt=prev?time-prev.at:Infinity
  if(prev&&dt>=0&&dt<.6&&!quieterMotion.matches){
-  const carry=b.count===prev.count?Math.min(1,dt*38/(dist(base,prev.base)||1)):0
+  const carry=b.count===prev.count?Math.min(1,dt*120/(dist(base,prev.base)||1)):0
   const x=prev.x+(base.x-prev.base.x)*carry,y=prev.y+(base.y-prev.base.y)*carry
   const dx=b.x-x,dy=b.y-y
   const blend=Math.min(1-Math.exp(-dt*12),dt*85/(Math.hypot(dx,dy)||1))
@@ -163,16 +164,12 @@ function badgeAt(p){
  return best
 }
 function drawBadges(){
- const groups=new Map(),living=new Map(),bodies=new Set()
+ const groups=new Map(),living=new Map()
  badges=[]
  for(const u of team){
  if(u.hp<=0)continue
  living.set(u.squad,(living.get(u.squad)||0)+1)
  if(!seen(u))continue
- if(!sheltered(u)){
- const tile=Math.round(u.x/10)+Math.round((u.y-4)/10)*84
- bodies.add(tile)
- }
  const key=u.squad+'/'+u.inside
  let b=groups.get(key)
  if(!b){
@@ -183,11 +180,11 @@ function drawBadges(){
  }
  const occupied=new Map()
  const square=(x,y)=>Math.floor(x/20)+84*Math.floor(y/20)
- function overlaps(x,y,site){
+ function overlaps(x,y,limit){
  const cell=square(x,y)
  for(const d of neighborOffsets){
  const list=occupied.get(cell+d)
- if(list)for(const other of list)if((x-other.x)**2+(y-other.y)**2<(site?400:144))return true
+ if(list)for(const other of list)if((x-other.x)**2+(y-other.y)**2<limit)return true
  }
  return false
  }
@@ -201,30 +198,46 @@ function drawBadges(){
  b.x=clamp(base.x,left,right);b.y=clamp(base.y,top,bottom)
  let fallback=null,best=Infinity
  const prev=previous.get(key)
- for(let n=0;n<(site?40:6);n++){
- const x=clamp(base.x+(n%5===0?0:(n%5%2?1:-1)*(site?Math.ceil(n%5/2)*21:Math.ceil(n%5/2)*7)),left,right)
+ if(site){
+ for(let n=0;n<40;n++){
+ const x=clamp(base.x+(n%5===0?0:(n%5%2?1:-1)*Math.ceil(n%5/2)*21),left,right)
  const row=Math.floor(n/5)
- const offset=site?(base.y<view.y+166/view.z?row:-row):(row%2?-1:1)*Math.ceil(row/2)
- const y=clamp(base.y+(site?offset*20:-row*12),top,bottom)
- const k=Math.round(x/10)+Math.round(y/10)*84
- if(overlaps(x,y,site))continue
- if(site){fallback={x,y};break}
- // Prefer a small vertical shift over jumping across another column.
- const blocked=neighborOffsets.some(d=>bodies.has(k+d))
- const score=(blocked?500:0)+Math.abs(x-base.x)*1.35+Math.abs(y-base.y)
-  +(prev?Math.min(32,Math.hypot(x-prev.x,y-prev.y)*.65):0)
- if(score<best){best=score;fallback={x,y}}
- if(best<12)break
+ const offset=base.y<view.y+166/view.z?row:-row
+ const y=clamp(base.y+offset*20,top,bottom)
+ if(overlaps(x,y,400))continue
+ fallback={x,y,slot:0};break
  }
- if(fallback){b.x=fallback.x;b.y=fallback.y}
+ }else{
+ // Use sticky relative slots with overlap hysteresis and a short hold before returning to center.
+ let hold=false
+ if(prev&&prev.slot!=null){
+  const [ox,oy]=fieldBadgeSlots[prev.slot]
+  const x=clamp(base.x+ox,left,right),y=clamp(base.y+oy,top,bottom)
+  const age=prev.slotAt<=time?time-prev.slotAt:Infinity
+  if(prev.slot>0&&age<.4&&!overlaps(x,y,110.25)){fallback={x,y,slot:prev.slot};hold=true}
+ }
+ if(!hold)for(let n=0;n<fieldBadgeSlots.length;n++){
+ const [ox,oy]=fieldBadgeSlots[n]
+ const x=clamp(base.x+ox,left,right),y=clamp(base.y+oy,top,bottom)
+ const kept=prev&&prev.slot===n
+ const limit=kept?110.25:prev&&prev.slot>0&&n===0?196:144
+ if(overlaps(x,y,limit))continue
+ const score=Math.hypot(x-base.x,y-base.y)+(prev&&!kept?6:0)
+ if(score<best){best=score;fallback={x,y,slot:n}}
+ }
+ }
+ const tx=fallback?fallback.x:b.x,ty=fallback?fallback.y:b.y
+ b.x=tx;b.y=ty
  if(!site){
+  b.slot=fallback?fallback.slot:0
+  b.slotAt=prev&&prev.slot===b.slot&&prev.slotAt<=time?prev.slotAt:time
   followBadge(b,base,prev,left,right,top,bottom)
   badgeHistory.set(key,b)
  }
  {
- const cell=square(b.x,b.y)
+ const cell=square(tx,ty)
  if(!occupied.has(cell))occupied.set(cell,[])
- occupied.get(cell).push(b)
+ occupied.get(cell).push({x:tx,y:ty})
  }
  b.fraction=Math.min(1,living.get(u.squad)/(u.initialSize||squadSize(u)))
  badges.push(b)
