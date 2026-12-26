@@ -26,3 +26,12 @@ test('actual player and opponent guild purchases charge the same new cost and re
  const result=makeHarness().guildPurchaseCost()
  assert.deepEqual(result,{player:{cost:140,count:7},opponent:{cost:140,count:7}})
 })
+test('Frost Guard remains the lightest heavy and Sand Sniper retains venom without the highest direct hit per coin',()=>{
+ const rows=makeHarness().unitProfiles().filter(r=>r.realm)
+ const get=(n,role)=>rows.find(r=>r.n===n&&r.role===role)
+ assert.equal(get(1,2).hp,125)
+ assert(rows.filter(r=>r.role===2&&r.n!==1).every(r=>r.hp>get(1,2).hp))
+ assert.equal(get(2,1).attack,24)
+ assert(get(2,1).unitHitPerCoin<get(4,1).unitHitPerCoin)
+ assert(get(2,1).unitHitPerCoin>get(1,1).unitHitPerCoin)
+})

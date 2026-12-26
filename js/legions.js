@@ -92,6 +92,13 @@ function troopReadabilityPixels(rgba,w,h,nation){
   const hmin=left<right?left:right,vmin=top<bottom?top:bottom,edge=a-(hmin<vmin?hmin:vmin)
   let rim=0
   if(edge>0){const lit=((a>left?a-left:0)+(a>top?a-top:0))/510;rim=table.edge[luma]*edge*(.55+.45*lit)}
+  // Only the largest High atlas. Pick up neutral metal bevels facing
+  // the key light from the original art, independent of sprite direction.
+  if(w===228&&a===255&&bottom===255&&luma>78&&luma<222&&
+     Math.max(rgba[k],rgba[k+1],rgba[k+2])-Math.min(rgba[k],rgba[k+1],rgba[k+2])<36){
+   const bevel=Math.min(22,Math.max(0,(luma-rgba[k+down+1]-18)*.22))
+   rgba[k]+=bevel;rgba[k+1]+=bevel;rgba[k+2]+=bevel*.85
+  }
   // A neutral silver rim separates dark violet armour from violet terrain;
   // the interior retains its original hue and the brightest metal remains.
   rgba[k]+=(base+rim*(monster?1.14:1))*(1-rgba[k]/255)
@@ -419,11 +426,14 @@ function drawRanks(){
  const recovery=u.engine?.48:role===1?.21:.34
  const thrust=!pose.quiet&&age>=0&&age<recovery?Math.cos(age/recovery*Math.PI*.5)**2:0
  const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
+ // Brief settling after the existing thrust, before returning to stance.
+ const settle=!pose.quiet&&quality.value==='High'&&age>recovery*.56&&age<recovery?
+  Math.sin(Math.PI*(age/recovery-.56)/.44)*(u.engine?.29:role===2?.23:.14):0
  const impact=pose.quiet?0:clamp(u.hit/.15,0,1)
  const aimX=u.aimX??u.face,aimY=u.aimY||0
  const sway=walking&&!pose.quiet?pose.stride*pace*(animated?.32:.16)+(motion?(u.laneShift||0):0):0
- let x=u.x+aimX*(reach-impact*.58)-(u.dirY||0)*sway
- let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
+ let x=u.x+aimX*(reach-settle-impact*.58)-(u.dirY||0)*sway
+ let y=u.y-rise+aimY*((reach-settle)*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
  if(animated&&walking&&u.moving)stepMark(u,beat)
  if(!demo&&!quiet&&walking&&rankDustSample(index,list.length,quality.value,touchPlots.matches)&&Math.abs(u.y-waterY(u.x))>10)paintRankDust(u)

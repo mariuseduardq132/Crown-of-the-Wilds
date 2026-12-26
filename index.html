@@ -81,7 +81,7 @@
 <output aria-live="polite"></output><button>Activate DLC</button></form>
 <form method="dialog"><button>Back</button></form>
 </dialog>
-<dialog id=options><h2>Settings</h2>
+<dialog id=options><div class=settingsBody><h2>Settings</h2>
 <div id=battleMenu><div id=missionName></div><div class=row><button id=reset>Restart</button><button id=battleSaves>Saved games</button></div><div class=row><button id=back>Back to Map</button><button id=leaveBattle>Back to Main Menu</button></div></div>
 <label>Language / Limbă<select id="gameLanguage"><option value="en">English</option><option value="ro">Română</option></select></label>
 <label>Music volume <input type=range id=volume value=45><output id=percent></output></label>
@@ -90,7 +90,7 @@
 <label>Menu animations<select id="menuMotion"><option value="system">System</option><option value="on">On</option><option value="off">Off</option></select></label>
 <label>Frame limit<select id=limit><option>60</option><option>30</option><option>90</option><option>120</option><option value=0>Unlimited</option></select></label>
 <label>Difficulty<select id=difficulty><option>Easy</option><option selected>Normal</option><option>Hard</option><option>Expert</option><option>Nightmare</option></select></label><label>Hide distant enemy troops<input type=checkbox id=fog></label><label>Show FPS<input type=checkbox id=counter></label>
-<button data-action="a6">Done</button></dialog>
+</div><button data-action="a6">Done</button></dialog>
 <div id=meter hidden></div>
 <main hidden id=game>
 <header><button id=speed title="Battle speed">1×</button><button id=pause title="Pause (Space)">Ⅱ</button><button data-action="a9" title="Settings (Esc)" aria-label="Settings">⚙</button><strong hidden></strong><span id=gold></span></header>

@@ -1,7 +1,7 @@
 name: Visual and audio polish 0.33.33 QA
 on:
   push:
-    branches: [codita/polish033]
+    branches: [codita/polish033, codita/local-menu-troops-terrain]
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,7 @@ jobs:
       - run: node build/mobile.cjs && node tests/check-032.cjs && git diff --exit-code -- sw.js mobile/version.js
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/settings-scroll-browser.py
       - run: python tests/feature-browser-qa.py ${{ matrix.engine }}
       - run: python tests/resource-hud-browser.py ${{ matrix.engine }}
       - run: python tests/recruit-browser.py ${{ matrix.engine }}

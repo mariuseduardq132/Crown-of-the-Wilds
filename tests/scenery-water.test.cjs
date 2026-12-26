@@ -78,3 +78,16 @@ test('wildlife never paints when low quality or reduced motion is enabled',()=>{
  vm.runInContext("quality.value='Low';wildlifeArt()",ctx)
  vm.runInContext("quality.value='Medium';pilotMotion=()=>false;wildlifeArt()",ctx)
 })
+
+test('sky crossing stays off at Low, reduced motion and between crossings',()=>{
+ const ctx=helpers()
+ vm.runInContext("time=35;quality.value='Low';skyPass();quality.value='High';pilotMotion=()=>false;skyPass();pilotMotion=()=>true;level=2;faction=0;time=50;skyPass()",ctx)
+})
+
+test('one rare flight samples all four painted poses with matching shadow cells',()=>{
+ const ctx=helpers(),calls=[]
+ ctx.c={save(){},restore(){},translate(){},scale(){},drawImage(img,x,y,w,h){calls.push([x,y,w,h])}}
+ ctx.view={x:0,y:0,z:1}
+ vm.runInContext("level=2;faction=0;skyDrake.src='ready';skyShade={};for(time of [35.55,35.81,36.04,36.28,52])skyPass()",ctx)
+ assert.deepEqual(calls,[[0,0],[1,0],[0,1],[1,1]].flatMap(([x,y])=>[128,256].map(w=>[x*w,y*w,w,w])))
+})

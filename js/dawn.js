@@ -1,6 +1,25 @@
 ;(()=>{
  const touch=matchMedia('(pointer:coarse)')
  if(touch.matches){
+// Top-layer touch movement is reported in screen coordinates, even when
+// the portrait fallback rotates the dialog. Leave taps and sliders native.
+{
+ const panel=options.querySelector('.settingsBody')
+ const rotated=matchMedia('(pointer:coarse) and (orientation:portrait)')
+ let origin=null
+ panel.addEventListener('touchstart',e=>{
+  origin=rotated.matches&&e.touches.length===1&&!e.target.closest('input[type=range]')
+   ?{x:e.touches[0].clientX,y:e.touches[0].clientY,top:panel.scrollTop}:null
+ },{passive:true})
+ panel.addEventListener('touchmove',e=>{
+  if(!origin||!rotated.matches||e.touches.length!==1)return
+  const dx=e.touches[0].clientX-origin.x,dy=e.touches[0].clientY-origin.y
+  if(Math.abs(dx)<=Math.max(5,Math.abs(dy)))return
+  if(e.cancelable)e.preventDefault()
+  panel.scrollTop=origin.top+dx
+ },{passive:false})
+}
+
   const lock=async()=>{try{await screen.orientation?.lock?.('landscape')}catch{/* CSS handles unsupported orientation locks. */}}
   lock()
   document.addEventListener('pointerup',lock,{once:true})

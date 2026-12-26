@@ -97,7 +97,21 @@ function groundMistPass(){
   const tone=zone===3?'#c2afc5':zone===7?'#c2cbed':'#b9d8d8'
   const strength=(region.flow?.05:.07)+sky.dusk*.026+((zone===3||zone===7)?.018:0)
   c.globalAlpha=strength;bloomSpot(c,x,y,w,h,tone)
-  if(high){c.globalAlpha=strength*.53;bloomSpot(c,x+17,y+4,w*.63,h*.69,tone)}
+  if(high&&i<2&&pilotMotion()){
+  // A quiet shaft of sunlight catches the same moving mist.
+  c.save();c.translate(x,y);c.transform(1,0,-.38,1,0,0)
+  c.globalAlpha=.045*(1-sky.dusk);bloomSpot(c,0,-34,11,76,'#ffebb2')
+  c.restore()
+  if(zone===0||zone===3||zone===5){
+   c.fillStyle=zone===3?'#ffafce':'#e5c86f'
+   for(let j=0;j<3;j++){
+    const f=(sky.clock*.14+j*.33)%1
+    c.globalAlpha=.65*Math.sin(f*Math.PI)
+    c.beginPath();c.ellipse(x+22*j+6*Math.sin(f*10),y-32+32*f,1.15,.42,f*8,0,7);c.fill()
+   }
+  }
+ }
+ else if(high){c.globalAlpha=strength*.53;bloomSpot(c,x+17,y+4,w*.63,h*.69,tone)}
  }
  c.restore()
 }
@@ -250,7 +264,7 @@ function treeGroundShadow(g,p,record=false){
 // Shear around the rooted foot, never slide the tree or animate at Low or when
 // reduced motion is requested. Both sorted and cached scenery share this rule.
 function treeSway(x,y,moving){
- return moving&&quality.value!=='Low'&&pilotMotion()?.027*Math.sin(x*.085+time*1.35)+.011*Math.cos(time*.7+y):0
+ return moving&&quality.value!=='Low'&&pilotMotion()?.027*Math.sin(x*.085+time*1.35+(quality.value==='High'?.48*Math.sin(time*.65+x*.012):0))+.011*Math.cos(time*.7+y):0
 }
 function rock(g,x,y,r,p){
  const h=r*(.53+rand()*.63)
@@ -639,6 +653,12 @@ function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1,m
  stamp.shadow=shadow
  // Match local ambient light and settle the last courses of masonry into the soil.
  g.globalCompositeOperation='source-atop'
+ if(castle&&typeof proceduralHigh==='function'&&proceduralHigh()){
+  const glaze=g.createLinearGradient(90,34,162,438)
+  glaze.addColorStop(0,'#ffe4aa37');glaze.addColorStop(.43,'#ffdc9d00')
+  glaze.addColorStop(.78,'#29193312');glaze.addColorStop(1,'#180d22a8')
+  g.fillStyle=glaze;g.fillRect(0,0,480,480)
+ }
  g.fillStyle=geology[nation][1]+'1c';g.fillRect(0,0,480,480)
  settlementContour(g,stamp)
  cache.set(key,stamp)
@@ -661,6 +681,7 @@ function castleMaterialDetail(g,nation,style){
  try{
   const image=g.getImageData(28,28,424,424),data=image.data
   const stone=typeof proceduralRelief==='function'?proceduralRelief('stone_wall'):()=>0,brick=typeof proceduralRelief==='function'&&[2,6].includes(nation)?proceduralRelief('brick'):stone
+  const relief=typeof proceduralHigh==='function'&&proceduralHigh()
   const hash=(xx,yy)=>{let v=Math.imul(xx+29,374761393)^Math.imul(yy+37+style*19+nation*11,668265263);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967295-.5}
   for(let y=1;y<423;y++)for(let x=1;x<423;x++){
    const k=(y*424+x)*4
@@ -670,7 +691,9 @@ function castleMaterialDetail(g,nation,style){
    const mask=(1-sat/.48)*Math.min(1,(lum-42)/35,(222-lum)/35)
    const grit=hash(x,y)*8+hash(Math.floor(x/4),Math.floor(y/3))*5
    const course=(Math.floor(y/11)%2?5:0)-2
-   const wear=(grit+course*hash(Math.floor(x/9),Math.floor(y/11))*2+brick(x*.66,y*.66)*10)*mask
+   // Stagger joints only on neutral masonry. Cap highlights below the roof.
+   const joint=relief&&y>178?((x+course*2)%19===0||y%11===0?-18:y%11===1?12:0):0
+   const wear=(joint+grit+course*hash(Math.floor(x/9),Math.floor(y/11))*2+brick(x*.66,y*.66)*10)*mask
    const patina=(style-1)*mask*3
    data[k]=r+wear+patina;data[k+1]=h+wear;data[k+2]=b+wear-patina
   }
@@ -750,6 +773,41 @@ function fishSite(cycle){
  }
  return null
 }
+// Four registered 256px cells. Project their alpha once, off the draw path.
+const skyDrake=new Image()
+let skyShade
+skyDrake.onload=()=>{
+ const sheet=document.createElement('canvas')
+ sheet.width=sheet.height=256
+ const g=sheet.getContext('2d')
+ g.drawImage(skyDrake,0,0,256,256)
+ g.globalCompositeOperation='source-in'
+ g.fillStyle='#14202a';g.fillRect(0,0,256,256)
+ skyShade=sheet
+}
+// Alternate species rather than scheduling a second wildlife loop.
+function skyPass(){
+ if(quality.value==='Low'||!pilotMotion())return
+ const start=23+level%7*3,period=67+faction%3*5
+ const phase=wildlifePhase(time,start,period*2,13)
+ if(phase<0)return
+ if(!skyDrake.src){skyDrake.src='assets/models/scenery/sky-drake.webp';return}
+ if(!skyShade)return
+ const dir=(level+faction)%2?1:-1,x=320+dir*(704*phase-352)
+ const y=72+16*Math.sin(phase*Math.PI)+2*Math.sin(time*2.4)
+ if(x+26<view.x||x-26>view.x+640/view.z||y+56<view.y||y-24>view.y+332/view.z)return
+ // The body is anchored at (50%,64%) in every cell. A longer upstroke
+ // hold lets the dragon glide without stretching its proportions.
+ const beat=(phase*13*.94)%1
+ const frame=beat<.32?0:beat<.49?1:beat<.73?2:3
+ const sx=(frame%2)*256,sy=frame>=2?256:0
+ c.save();c.translate(x,y);c.scale(dir,1)
+ c.globalAlpha=.22
+ c.drawImage(skyShade,sx/2,sy/2,128,128,dir*8-20,19,40,25)
+ c.globalAlpha=.97
+ c.drawImage(skyDrake,sx,sy,256,256,-23,-29,46,46)
+ c.restore()
+}
 function wildlifeArt(){
  if(quality.value==='Low'||!pilotMotion())return
  const visible=(x,y,r)=>x+r>=view.x&&x-r<=view.x+640/view.z&&y+r>=view.y&&y-r<=view.y+332/view.z
@@ -775,7 +833,8 @@ function wildlifeArt(){
   }
  }
  // An occasional distant bird crosses the upper part of the battlefield.
- const bird=wildlifePhase(time,23+level%7*3,67+faction%3*5,7.2)
+ const periodBird=67+faction%3*5
+ const bird=wildlifePhase(time,23+level%7*3+periodBird,periodBird*2,7.2)
  if(bird>=0){
   const dir=(level+faction)%2?1:-1,x=320+dir*(-352+704*bird),y=29+8*Math.sin(bird*Math.PI)+2.5*Math.sin(bird*11+level)
   if(visible(x,y,9)){

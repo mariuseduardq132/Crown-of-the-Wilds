@@ -1,5 +1,8 @@
 const sources=['assets/textures/terrain/forest.webp', 'assets/textures/terrain/ice.webp', 'assets/textures/terrain/dunes.webp', 'assets/textures/terrain/marsh.webp', 'assets/textures/terrain/details.webp'];const art=sources.map(()=>new Image())
+const meadowWash=new Image()
+meadowWash.onload=()=>{ground=null;landKey='';dirty=true}
 function loadLand(i){
+ if(quality.value==='High'&&!meadowWash.src)meadowWash.src='assets/textures/terrain/meadow-wash.webp'
  if(!art[4].src)art[4].src=sources[4]
  if(i<4&&!art[i].src)art[i].src=sources[i]
  if(i>=4&&!terrainTwo.src)terrainTwo.src='assets/textures/terrain/shores.webp'
@@ -896,6 +899,11 @@ function projectileImpact(g,f,x,y,r,scale,steps,motion,angle=0){
  if(rich&&kind==='magic'){
   g.save();g.globalCompositeOperation='screen';g.globalAlpha=fade*.46;bloomSpot(g,x,y,5.5+2*ease,5.5+2*ease,color);g.restore()
  }
+ // Reuse the strike lifetime and cap. No particle objects or extra timers.
+ if(rich&&kind==='siege'){
+  g.globalAlpha=.44*fade
+  bloomSpot(g,x,y+scale,(3+6*ease)*scale,(1.6+2*ease)*scale,'#bd916a')
+ }
  const radius=(kind==='siege'?2.2+5.7*ease:1.3+4.0*ease)*scale
  // A crisp, expanding double-ring remains visible on Low and quiet motion.
  g.globalAlpha=fade*.72;g.strokeStyle='#251b28';g.lineWidth=1.45*scale;g.beginPath();g.arc(x,y,radius,0,7);g.stroke()
@@ -903,11 +911,14 @@ function projectileImpact(g,f,x,y,r,scale,steps,motion,angle=0){
  g.globalAlpha=fade*.87;g.fillStyle='#fff8dd';g.beginPath();g.arc(x,y,(.52+1.28*(1-t))*scale,0,7);g.fill()
  if(motion&&quality.value!=='Low'&&steps){
   const count=steps>=3?5:3,length=(kind==='siege'?5.2:3.7)*scale
-  g.globalAlpha=fade*.8;g.strokeStyle=kind==='magic'?color:'#fff0b5';g.lineWidth=.64*scale
+  g.globalAlpha=fade*.8;g.strokeStyle=kind==='magic'?color:!rich?'#fff0b5':kind==='melee'?'#ffba62':kind==='arrow'?'#f9e2ae':'#ff964c';g.lineWidth=.64*scale
   g.beginPath()
   for(let i=0;i<count;i++){
    const a=kind==='arrow'?angle+(i-(count-1)*.5)*.72:angle+i*2.399963,dx=Math.cos(a),dy=Math.sin(a),start=(1.25+4.3*ease)*scale
-   g.moveTo(x+dx*start,y+dy*start);g.lineTo(x+dx*(start+length*(1-t*.55)),y+dy*(start+length*(1-t*.55)))
+   const end=start+length*(1-t*.55)
+   const fall=rich?(kind==='magic'?-1.6:3)*t*t*scale:0
+   g.moveTo(x+dx*start,y+dy*start+fall)
+   g.lineTo(x+dx*end,y+dy*end+fall*1.38)
   }
   g.stroke()
  }
@@ -1088,7 +1099,7 @@ function draw(){
  const {x,y,w}=p
  c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
  treeArt(c,p,true);c.restore()}
- cloudPass();groundMistPass();sunAndRiver();tactics();destinationArt();drawPlots();guardianArt()
+ cloudPass();groundMistPass();sunAndRiver();skyPass();tactics();destinationArt();drawPlots();guardianArt()
  drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();abilityTargetPreview();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w,realmArt=false){
  if(realmArt&&typeof drawWildsArt==='function'&&drawWildsArt(g,wildsArtColumn(i),3,x,y,w))return
@@ -1165,6 +1176,13 @@ function river(g){
    waterBandPath(g,a+(u-a)*f,b+(v-b)*f);g.fillStyle=riverGradient(g,col,.8+.2*(k-1+f)/2);g.fill()
   }
  }
+ if(quality.value==='High'){
+  // Narrow shelf of reflected sky, fading toward the deep channel.
+  for(const [width,opacity] of [[4.85,.32],[4.53,.22],[4.2,.14]]){
+   g.save();waterBandPath(g,width,1);g.clip()
+   g.strokeStyle='rgba(185,249,218,'+opacity+')';g.lineWidth=.82;g.stroke();g.restore()
+  }
+ }
  waterBandPath(g,4.8,1);paintWaterMaterial(g)
  // Curved fragments of reflected light on the shallow shelf, clipped into
  // the water. They're spatially stable, without touching the seeded RNG.
@@ -1202,6 +1220,12 @@ function river(g){
  const side=rand()<.5?1:-1,y=waterY(x),p=geology[landAt(x,y+side*9)]
  const bank=y+side*(lakeWidth(x)+6+rand()*2)
  const size=1.1+rand()*1.8
+ if(quality.value==='High'){
+  g.fillStyle='#15384055';g.beginPath()
+  g.ellipse(x+.7,bank-side*1.1,size*1.6,size*.6,0,0,7);g.fill()
+  g.strokeStyle='#cff9df9c';g.lineWidth=.36
+  g.beginPath();g.ellipse(x,bank-side*1.4,size*1.6,size*.56,0,side>0?3.4:.3,side>0?6:2.9);g.stroke()
+ }
  rock(g,x,bank,size,p)
  rock(g,x+size*1.3,bank+.35,size*.52,p)
  if(!onRoadAt(x,bank+side*3))rushes(g,x-1,bank+side*1.3,size*1.45,p)
@@ -1412,6 +1436,10 @@ function currentArt(){
    c.lineTo(u,waterY(u)+fraction*(3.9+lakeWidth(u))+.25*Math.sin(j+time*2))
   }
   c.stroke()
+  if(!small&&i%4===0){
+   c.globalAlpha*=.5;c.lineWidth=.35
+   c.beginPath();c.ellipse(x,waterY(x),1.7+Math.sin(i+time*2)*.6,.59,0,.2,2.95);c.stroke()
+  }
  }
  c.fillStyle='#edffff';c.strokeStyle='#d5fff9';c.lineWidth=.52
  for(const p of crossings)for(let i=0;i<(small?9:18);i++){
@@ -1465,7 +1493,7 @@ function cloudPass(){
   const w=265+39*i
   if(x+w*.6<view.x||x-w*.6>view.x+640/view.z)continue
   c.globalAlpha=windy?.23:.18;c.drawImage(shade,x-w*.5+16,y-w*.29+9,w,w*.58)
-  c.globalAlpha=windy?.14:.10;c.drawImage(mist,x-w*.5-29,y-w*.29-27,w,w*.58)
+  c.globalAlpha=windy?.14:.10;c.drawImage(mist,x-w*.5-29+(medium?0:view.x*.038),y-w*.29-27+(medium?0:view.y*.028),w,w*.58)
  }
  c.restore()
 }

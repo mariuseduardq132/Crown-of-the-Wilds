@@ -90,6 +90,12 @@ function texture(g,r){
   else g.drawImage(img,r%2*img.width/2+2,r>=6?img.height/2+2:2,img.width/2-4,img.height/2-4,0,0,640,332)
  }
  if(typeof paintProceduralTerrain==='function')paintProceduralTerrain(g,r)
+ if(typeof meadowWash!=='undefined'&&meadowWash.naturalWidth&&quality.value==='High'&&[0,3,4,5].includes(r)){
+  const wash=g.createPattern(meadowWash,'repeat')
+  wash.setTransform(new DOMMatrix().scale(r===4?.24:.32))
+  g.save();g.globalCompositeOperation='soft-light';g.globalAlpha*=r===0||r===5?.54:.27
+  g.fillStyle=wash;g.fillRect(0,0,640,332);g.restore()
+ }
  g.fillStyle=soilMicroPattern(g,r);g.fillRect(0,0,640,332)
 }
 // Feather the visual coverage in mask space. Safari versions without the
