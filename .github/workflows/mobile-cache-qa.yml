@@ -1,0 +1,21 @@
+name: Mobile cache QA
+on:
+  push:
+    branches: ['codita/mobile-cache-v0.33.25']
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'build/mobile.cjs'
+      - 'sw.js'
+      - 'tests/mobile-*'
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps webkit
+      - run: python tests/mobile-webkit-update.py
