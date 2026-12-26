@@ -14,11 +14,11 @@ const romanian={
  'Restart':'Reîncepe','Back to Map':'Înapoi la hartă','Back to Main Menu':'Meniul principal',
  'Music volume':'Volum muzică','Sound effects':'Efecte sonore','Graphics quality':'Calitate grafică','High':'Ridicată','Medium':'Medie','Low':'Scăzută',
  'Menu animations':'Animații în meniu','System':'Sistem','On':'Pornite','Off':'Oprite','Frame limit':'Limită FPS','Unlimited':'Fără limită',
- 'Difficulty':'Dificultate','Easy':'Ușor','Hard':'Greu','Nightmare':'Coșmar','Hide distant enemy troops':'Ascunde inamicii îndepărtați','Show FPS':'Afișează FPS','Done':'Gata',
+ 'Difficulty':'Dificultate','Easy':'Ușor','Normal':'Normală','Hard':'Greu','Expert':'Expertă','Nightmare':'Coșmar','Hide distant enemy troops':'Ascunde inamicii îndepărtați','Show FPS':'Afișează FPS','Done':'Gata',
  'Minimap':'Minihartă','Fit':'Încadrare','Recruit':'Recrutare','National troops':'Trupe naționale','Guild specialists':'Specialiști ai breslei','Realm':'Regat','Build':'Construiește','Garrison':'Garnizoană','All':'Toate',
  '‹ Main Menu':'‹ Meniu','Choose Your Campaign':'Alege campania','‹ Campaigns':'‹ Campanii','Close':'Închide','Campaign map':'Harta campaniei','Royal Council':'Consiliul regal',
  'Choose a kingdom. Each nation fights on its home continent.':'Alege un regat. Fiecare națiune luptă pe continentul său.',
- 'Complete 12 Human levels':'Termină 12 niveluri ale oamenilor',
+ 'Complete 6 Human levels':'Termină 6 niveluri ale oamenilor','Complete 6 Ice Elf levels':'Termină 6 niveluri ale elfilor de gheață','Complete 6 Scorpion levels':'Termină 6 niveluri ale scorpionilor',
  'Unlock four new nations and the Far Shores map with one purchase. The DLC also includes missions 13–24 on your home continent.':'Deblochează patru națiuni și harta The Far Shores printr-o singură achiziție. DLC-ul include și misiunile 13–24 pe continentul tău.',
  'Paste your license code':'Introdu codul licenței','Or import a .txt file':'Sau importă un fișier .txt','Activate DLC':'Activează DLC','Back':'Înapoi',
  'HUMANS':'OAMENI','ICE ELVES':'ELFI DE GHEAȚĂ','SCORPIONS':'SCORPIONI','MONSTERS':'MONȘTRI','DWARVES':'PITICI','SIRENS':'SIRENE','EAGLES':'VULTURI','OWLS':'BUFNIȚE',
@@ -37,6 +37,15 @@ const romanian={
  'Campaign progress is saved. Unfinished missions restart from the beginning.':'Progresul campaniei se păstrează. Misiunile neterminate se reiau de la început.',
  'Save your current battle in a slot or export it to a file.':'Salvează lupta curentă într-un slot sau exportă într-un fișier.','Campaign progress is saved. Unfinished missions restart from the beginning unless manually saved.':'Progresul campaniei se păstrează. Misiunile neterminate se reiau de la început dacă nu le salvezi manual.',
  'Automatic save failed. Check free space.':'Salvarea automată a eșuat. Verifică spațiul liber.',
+ 'Saved.':'Salvat.','Storage unavailable. Use Export.':'Spațiul de stocare nu este disponibil. Folosește Export JSON.','Invalid or incompatible save.':'Salvare nevalidă sau incompatibilă.',
+ 'Save I':'Salvează I','Save II':'Salvează II','Save III':'Salvează III','Load auto':'Încarcă autosalvarea',
+ 'Pause (Space)':'Pauză (Spațiu)','Battle speed':'Viteza luptei','Settings (Esc)':'Setări (Esc)','Close recruitment':'Închide recrutarea','Exit tutorial':'Ieși din tutorial',
+ 'Expand recruitment':'Extinde recrutarea','Collapse recruitment':'Restrânge recrutarea','Expand tutorial':'Extinde tutorialul','Collapse tutorial':'Restrânge tutorialul',
+ 'Combined attack · Longest range · Training tier':'Atac combinat · Rază maximă · Nivel de antrenament',
+ 'Stronger walls · +12% base HP and attack per tier for new recruits only':'Ziduri mai puternice · +12% PV și atac de bază pe nivel, doar pentru noii recruți',
+ 'Siege · Strong against walls':'Asediu · Eficient împotriva zidurilor','Attack':'Atac','Damage':'Daune','Tier':'Nivel','coins':'monede','Mage towers':'Turnuri de magi','of 3 stars':'din 3 stele',
+ 'Spring':'Primăvară','Summer':'Vară','Autumn':'Toamnă','Winter':'Iarnă',
+ 'Up to':'Până la','Earned':'Obținute','Win for 1★':'Victorie pentru 1★','Time limit':'Limită de timp','On track':'În grafic','Met':'Îndeplinit','Missed':'Ratat','Elapsed':'Timp scurs','Open star criteria':'Deschide criteriile stelelor',
  'FIELD TRAINING':'ANTRENAMENT','TRAINING COMPLETE':'ANTRENAMENT ÎNCHEIAT','Exit':'Ieșire','Main Menu':'Meniu principal','Prepare your keep':'Pregătește cetatea',
  'Select the glowing + beside Crown Keep. Castles have three plots, villages and towers have two.':'Apasă pe + de lângă Crown Keep. Castelele au trei loturi, satele și turnurile au două.',
  'Open Crown Keep':'Deschide Crown Keep','Your army now has five squad slots. Click the highlighted castle to see its troops. Villages and mage towers have smaller rosters.':'Acum ai loc pentru cinci trupe. Apasă pe castelul evidențiat. Satele și turnurile au mai puține tipuri de trupe.',
@@ -57,40 +66,72 @@ function tr(s){
  return s.replace(labelPattern,k=>romanian[k])
 }
 
-// Translate only UI text. Preserve English source strings when switching back in place.
-document.addEventListener('DOMContentLoaded',()=>{
- const source=new WeakMap()
- const labels=new MutationObserver(records=>{
-  for(const record of records)for(const child of record.addedNodes)translateTree(child)
- })
- function translateText(node){
-  if(!node.parentElement||node.parentElement.closest('script,style,svg,textarea,#brand,#gameLanguage'))return
-  const previous=source.get(node)
-  const original=previous?.translated===node.data?previous.original:node.data
-  const translated=tr(original)
-  if(node.data===translated)return
-  source.set(node,{original,translated})
-  node.data=translated
+// Remember the English source of both visible text and user-facing
+// attributes. Never translate action keys, option values or saved data.
+function createUiLabelTranslator(translate){
+ const textSource=new WeakMap(),attributeSource=new WeakMap()
+ const excluded=el=>!el||el.closest?.('script,style,svg,textarea,#brand,#gameLanguage')
+ function localized(current,previous){
+  const original=previous?.translated===current?previous.original:current
+  return {original,translated:translate(original)}
  }
- function translateTree(root){
-  if(root.nodeType===3)return translateText(root)
+ function text(node){
+  if(excluded(node.parentElement))return
+  const value=localized(node.data,textSource.get(node))
+  if(node.data===value.translated)return
+  textSource.set(node,value);node.data=value.translated
+ }
+ function attribute(el,name){
+  if(excluded(el))return
+  const current=el.getAttribute(name)
+  let values=attributeSource.get(el)
+  if(current===null){values?.delete(name);return}
+  const value=localized(current,values?.get(name))
+  if(current===value.translated)return
+  if(!values){values=new Map();attributeSource.set(el,values)}
+  values.set(name,value);el.setAttribute(name,value.translated)
+ }
+ function ownAttributes(el){
+  attribute(el,'title');attribute(el,'aria-label')
+ }
+ function freezeOption(el){
+  if(el.tagName==='OPTION'&&!el.hasAttribute('value'))el.value=el.textContent
+ }
+ function tree(root){
+  if(root.nodeType===3){if(root.parentElement)freezeOption(root.parentElement);return text(root)}
+  if(root.nodeType===1){freezeOption(root);ownAttributes(root)}
+  for(const opt of root.querySelectorAll?.('option:not([value])')||[])freezeOption(opt)
+  for(const el of root.querySelectorAll?.('[title],[aria-label]')||[])ownAttributes(el)
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
-  while(walker.nextNode())translateText(walker.currentNode)
+  while(walker.nextNode())text(walker.currentNode)
  }
+ return {text,attribute,tree}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const labels=createUiLabelTranslator(tr)
+ const observer=new MutationObserver(records=>{
+  for(const record of records){
+   if(record.type==='attributes')labels.attribute(record.target,record.attributeName)
+   else if(record.type==='characterData')labels.text(record.target)
+   else for(const child of record.addedNodes)labels.tree(child)
+  }
+ })
  for(const opt of document.querySelectorAll('option:not([value])'))opt.value=opt.textContent
  function apply(){
-  labels.disconnect()
+  observer.disconnect()
   document.documentElement.lang=gameLocale.value
-  translateTree(document.body)
+  labels.tree(document.body)
   if(gameLocale.value==='ro'){
-   for(const root of document.querySelectorAll('#home,#options,#campaigns,#world,#book,#expansionDialog,#lesson,#veil,#objective,#score,#hint,#statsLine,#troopStatus,#shop,.marketNote,#siteInfo,#siteTitle,#upgradeSite,#updater'))
-    labels.observe(root,{childList:true,subtree:true})
+   // Scope observation to menus and actively updated HUD/control roots,
+   // rather than canvas/scenery or the entire animated document.
+   for(const root of document.querySelectorAll('#home,#options,#campaigns,#world,#book,#guild,#court,#expansionDialog,#lesson,#veil,#objective,#score,#hint,#statsLine,#troopStatus,#market,#siteInfo,#siteTitle,#updater,#clockBar,#squadCard,#game header,#fieldTools,#radar,#orders'))
+    observer.observe(root,{childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label'],subtree:true})
   }
  }
  gameLocale.onchange=()=>{
   try{localStorage.setItem('wilds.lang',gameLocale.value)}catch{}
   apply()
-  if(!game.hidden){ui();if(session==='Story')missionName.textContent=game.querySelector('strong').textContent+' · '+starGuide()}
+  if(!game.hidden){ui();if(session==='Story')missionName.textContent=[game.querySelector('strong').textContent,game.querySelector('strong').title].filter(Boolean).join(' · ')+' · '+battleStarDetails(end,victory)}
  }
  apply()
 })

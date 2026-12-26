@@ -284,17 +284,18 @@ function guardianGroundMark(kind,biome){
 function guardianPose(seconds,pace,gait,impact,hurt,quiet){
  if(quiet)return {torsoY:0,torsoAngle:0,leftArm:0,rightArm:0,leftLeg:0,rightLeg:0,leftLift:0,rightLift:0,impact:0}
  const sway=Math.sin(seconds*1.45),step=Math.sin(gait)*pace
+ const settle=4*impact*(1-impact)
  // Heavy, opposing limb phases; small idle weight shifts keep both rocky
  // feet grounded. Strike recovery is tied to the real existing hit event.
  return {
-  torsoY:.30*sway-.7*Math.abs(step)+.8*impact+.45*hurt,
+  torsoY:.30*sway-.7*Math.abs(step)+1.65*impact-.76*settle+.45*hurt,
   torsoAngle:.018*sway+.034*step+.065*impact-.045*hurt,
-  leftArm:-.028*sway-.15*step-.15*impact+.035*hurt,
-  rightArm:.028*sway+.15*step+.29*impact-.035*hurt,
-  leftLeg:.012*sway+.13*step-.047*impact,
-  rightLeg:-.012*sway-.13*step+.047*impact,
-  leftLift:Math.max(0,step)*1.1,
-  rightLift:Math.max(0,-step)*1.1,impact
+  leftArm:-.028*sway-.24*step-.32*impact+.115*settle+.035*hurt,
+  rightArm:.028*sway+.24*step+.63*impact-.255*settle-.035*hurt,
+  leftLeg:.012*sway+.20*step-.047*impact,
+  rightLeg:-.012*sway-.20*step+.047*impact,
+  leftLift:Math.max(0,step)*1.8,
+  rightLift:Math.max(0,-step)*1.8,impact
  }
 }
 function guardianVisualPose(g,seconds,quiet){

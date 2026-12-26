@@ -1,0 +1,31 @@
+/* Static High-tier materials only. Keep the original art framing, all
+   animation keyframes and annotated atlas geography exactly as authored. */
+:root[data-visual-quality="high"] body{
+ background-image:url(../assets/textures/ui/menu-grain.webp),radial-gradient(ellipse,#443427,#130e0c 83%);
+ background-size:192px 192px,cover;background-repeat:repeat,no-repeat
+}
+:root[data-visual-quality="high"] body dialog,
+:root[data-visual-quality="high"] body #book{
+ background-image:url(../assets/textures/ui/menu-grain.webp),radial-gradient(ellipse at top,#503527,#241710 82%);
+ background-size:192px 192px,cover;background-repeat:repeat,no-repeat
+}
+/* Recover more of the existing title illustration from the dark overlays.
+   Keep the last image layer and its cover coordinates for waterfall sync. */
+:root[data-visual-quality="high"] #home{
+ background-image:linear-gradient(90deg,#03131782,transparent 65%),linear-gradient(0deg,#020d15ae,transparent 34%),url(../assets/textures/ui/title.webp)
+}
+:root[data-visual-quality="high"] #court .hall{
+ background-image:linear-gradient(transparent 27%,#0d141a55 52%,#101920 100%),url(../assets/textures/ui/council-detail.webp)
+}
+:root[data-visual-quality="high"] .folio .scene,
+:root[data-visual-quality="high"] .folio article{
+ background-image:url(../assets/textures/ui/menu-grain.webp),url(../assets/awakening/15.webp);
+ background-size:192px 192px,100% 100%;background-position:0 0,center;background-repeat:repeat,no-repeat
+}
+
+/* Procedurally generated nine-slice corners; no new layout or input layer. */
+:root[data-visual-quality="high"] dialog.proceduralPanel::before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+ border:12px solid transparent;border-image-source:var(--procedural-frame);
+ border-image-slice:var(--procedural-slice);border-image-repeat:stretch;opacity:.82
+}

@@ -49,3 +49,25 @@ test('visual movement tracking uses accepted displacement and hurt cue without m
  const hurt=h.run('guardianVisualPose(state.guardian,.25,false)')
  assert.notEqual(hurt.torsoY,pose.torsoY)
 })
+
+test('guardian responds to actual travel and damage without advancing simulation',()=>{
+ const h=harness(),g=h.state.guardian
+ const sample=t=>h.run('guardianVisualPose(state.guardian,'+t+',false)')
+ const idle=sample(1)
+ assert.notEqual(idle.leftArm,sample(1.1).leftArm)
+ g.x+=3
+ const step=sample(1.2)
+ assert(step.leftLift>0&&step.rightLift===0)
+ g.hp-=1;g.nextStrike=3.4
+ const before=JSON.stringify(g),strike=sample(1.3)
+ assert(strike.impact>.99)
+ assert(sample(1.6).rightArm<strike.rightArm)
+ assert.equal(sample(2).impact,0)
+ assert.equal(JSON.stringify(g),before)
+})
+
+test('guardian shoulder settles past rest after the initial strike',()=>{
+ const h=harness(),at=i=>h.run('guardianPose(0,0,0,'+i+',0,false)')
+ assert(at(1).rightArm>0)
+ assert(at(.16).rightArm<at(0).rightArm)
+})

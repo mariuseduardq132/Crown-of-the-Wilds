@@ -272,6 +272,43 @@ function troopMotionPose(phase,gait,seconds,role,pace,cycle,engine,quiet,staticP
  pose.rise=(1-blend)*idle*(engine?0:.1)+blend*pace*2*stride*stride*cycle
  return pose
 }
+function bootLift(phase,run){
+ const t=Math.max(0,phase)
+ return t*t*(3-2*t)*(run?.16:.115)
+}
+// Foot-local pose accents. Columns: breath, weight transfer, anticipation,
+// release, extension and delayed follow-through. Never advance a second clock.
+const rankDynamics=[
+ [.017,.042,-.10,.14,.040,.08], // infantry
+ [.014,.031,.045,-.13,-.022,-.06], // bow
+ [.015,.033,-.075,.16,.027,.045], // lance
+ [.011,.052,-.048,.075,-.036,.035], // shield
+ [.014,.065,-.062,.10,.035,.07], // mount
+ [.024,.026,-.072,.056,.085,.09], // casting
+ [.004,.022,.016,-.097,-.042,-.05], // carriage
+ [.020,.024,-.043,.035,.068,.055], // support
+ [.009,.058,-.094,.115,-.058,.095], // giant
+ [.012,.036,-.056,.092,-.041,.06] // heavy
+]
+function rankAccent(p,u,role,pace,run,wind,release){
+ if(p.quiet){p.pitch=p.stretch=p.lag=0;return p}
+ const nation=u.nation??u.banner
+ const mounted=role===4||u.guard&&u.role===2&&(nation===0||nation===2||nation===3)
+ const kind=u.engine?6:u.frostTroll||u.boss?8:mounted?4:
+  role===0&&u.range>22?1:u.guard&&u.role===2?9:role
+ const a=rankDynamics[kind]||rankDynamics[0]
+ const move=pace*p.blend,idle=(1-p.blend)*p.idle
+ const trailing=move?Math.cos(p.beat)*move:0
+ const weight=kind===4?trailing*(1+.48*p.stride):kind===6?2*p.stride*trailing:trailing
+ // The same release envelope as the projectile, with a smaller counter-swing
+ // on the way back to rest. Damage compresses independently of the attack.
+ const rebound=4*release*(1-release),hurt=clamp((u.hit||0)/.15,0,1)
+ p.pitch=idle*a[0]*.65+weight*a[1]*(run?1.32:.82)+wind*a[2]+(release-.36*rebound)*a[3]-hurt*.052
+ p.stretch=idle*a[0]+(2*p.stride*p.stride-1)*move*a[0]*(run?1.65:1)
+  +a[4]*(release-.22*rebound)-wind*.022-hurt*.046
+ p.lag=(weight*(run?.85:.52)+idle*.26+rebound-wind*.48)*a[5]
+ return p
+}
 function drawRanks(){
  drawn=0
  const right=view.x+640/view.z+14,bottom=view.y+332/view.z+21
@@ -298,7 +335,7 @@ function drawRanks(){
   c.imageSmoothingQuality=spriteQuality
  }
  // Reuse a single transient pose per draw, not one allocation per soldier.
- const shade=light.dx*1.5,poseScratch={},layeredShadows=quality.value==='High'&&list.length<=(touchPlots.matches?72:120)
+ const shade=light.dx*1.5,poseScratch={layers:list.length<=(touchPlots.matches?56:96)||view.z>=2},layeredShadows=quality.value==='High'&&list.length<=(touchPlots.matches?72:120)
  c.imageSmoothingQuality=spriteQuality
  for(let u of list){
  paintUntil(u.y)
@@ -308,22 +345,23 @@ function drawRanks(){
  const pace=u.frozen>time||!Number.isFinite(u.pace)?0:clamp(u.pace,0,1)
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
  const cycle=u.engine?.05:role===4?.38:running?.31:.21
- const pose=troopMotionPose(u.phase,u.gait,time,role,pace,cycle,u.engine,!motion||u.frozen>time,demo&&!animated,poseScratch)
+ const quiet=!motion||u.frozen>time
+ const pose=troopMotionPose(u.phase,u.gait,time,role,quiet?0:pace,cycle,u.engine,quiet,quiet,poseScratch)
  const {beat,rise}=pose
  const age=time-(u.lastAttack??-1)
  const prep=time-u.aimTime<.08&&u.cd>0?clamp(1-u.cd/(role===1?.32:.2),0,1):0
- const wind=demo&&!animated?0:prep*prep*(3-2*prep)
+ const wind=pose.quiet?0:prep*prep*(3-2*prep)
  const recovery=u.engine?.48:role===1?.21:.34
- const thrust=(!demo||animated)&&age>=0&&age<recovery?Math.cos(age/recovery*Math.PI*.5)**2:0
+ const thrust=!pose.quiet&&age>=0&&age<recovery?Math.cos(age/recovery*Math.PI*.5)**2:0
  const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
- const impact=clamp(u.hit/.15,0,1)
+ const impact=pose.quiet?0:clamp(u.hit/.15,0,1)
  const aimX=u.aimX??u.face,aimY=u.aimY||0
- const sway=walking?pose.stride*pace*(animated?.32:.16)+(motion?(u.laneShift||0):0):0
+ const sway=walking&&!pose.quiet?pose.stride*pace*(animated?.32:.16)+(motion?(u.laneShift||0):0):0
  let x=u.x+aimX*(reach-impact*.58)-(u.dirY||0)*sway
  let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
  if(animated&&walking&&u.moving)stepMark(u,beat)
- if(!demo&&walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
+ if(!demo&&!quiet&&walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
  const puff=(time*2.2+u.phase)%1
  c.globalAlpha=.42*(1-puff);c.fillStyle=geology[landAt(u.x,u.y)][2]
  c.beginPath();c.ellipse(u.x-(u.dirX??u.face)*(2+4*puff),u.y-(u.dirY||0)*(2+4*puff)-puff*2,1.3+puff,1+puff,0,0,7);c.fill()
@@ -345,14 +383,14 @@ function drawRanks(){
  if(u.hit>0)c.globalAlpha=.72
  if(quality.value!=='High'&&list.length>(quality.value==='Low'?42:110)&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
  // Keep a planted foot and a moving foot without rotating hundreds of canvases.
- const step=walking?pace*pose.stride:0
+ const step=walking&&!pose.quiet?pace*pose.stride:0
  if(walking&&!u.engine&&!nativeArt){
   c.fillStyle='#37251d'
   c.fillRect(x-1.3+step,y-.8+Math.min(0,step),1.2,1.3)
   c.fillRect(x+.1-step,y-.8-Math.max(0,step),1.2,1.3)
  }
  c.drawImage(im,x-z/2+step*.18,y-z,z,z-Math.abs(step)*.42)
- }else drawFighter(u,im,x,y,z,role,walking&&(!demo||animated),running,beat,thrust,wind,pace,rise,pose,nativeArt)
+ }else drawFighter(u,im,x,y,z,role,walking&&!pose.quiet,running,beat,thrust,wind,pace,rise,pose,nativeArt)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
  let w=u.boss?21:u.frostTroll===true?12:touchPlots.matches?8:7

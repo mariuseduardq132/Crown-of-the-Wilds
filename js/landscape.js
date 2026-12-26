@@ -236,6 +236,7 @@ function sceneryFringe(g,x,y,r,realm,record=false){
 function treeGroundShadow(g,p,record=false){
  const {x,y,w}=p,base=y+w*.29
  sceneryRootContact(g,x,y+w*.32,w*1.10,w*.44,p.biome,record)
+ if(typeof paintProceduralDecal==='function')paintProceduralDecal(g,p)
  // The atlas' opaque roots end above its transparent lower border.
  // Put the tight shadow directly beneath that material, not under the
  // padded sprite rectangle (which looks as if the tree is floating).
@@ -342,6 +343,7 @@ function scatterStone(g,trees,detail){
  sceneryRootContact(g,x,y+r*.32,r*3.1,r*1.45,landAt(x,y),!detail)
  if(r>3.1&&crags.naturalWidth){
  const realm=landAt(x,y)
+ if(!detail&&typeof registerProceduralLava==='function')registerProceduralLava(x,y,r,realm)
  if(pilot()){
   if(!detail)foreground.push({x,y,w:r*3.25,realm,foot:y+r*.36})
  }else{
@@ -556,12 +558,15 @@ const highSites=['townships','spires','citadels'].map(name=>{
 const royalKeeps=new Image()
 royalKeeps.onload=()=>{dirty=true;if(typeof loop==="function")loop.still=false}
 royalKeeps.src='assets/models/buildings/citadels-detail.webp'
-function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1){
+function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1,material=-1){
  const unique=castle&&design>=0&&royalKeeps.naturalWidth
  const kind=castle?2:tower?1:0
  const upgraded=tier===3&&highSites[kind].naturalWidth>0
- const key=unique?48+nation*2+design:nation*3+kind+(upgraded?24:0)
- if(keepFrames.has(key))return keepFrames.get(key)
+ const key=(unique?48+nation*2+design:nation*3+kind+(upgraded?24:0))+':'+(castle?tier+':'+material:'')+(castle&&typeof proceduralHigh==='function'&&proceduralHigh()?':procedural':'')
+ const cache=castle?castleFrameCache:keepFrames
+ if(cache.has(key)){
+  const frame=cache.get(key);if(castle){cache.delete(key);cache.set(key,frame)}return frame
+ }
  const col=nation%4,row=nation>>2
  const sy=castle?[0,423][row]:[0,298,633,914][row*2+Number(!!tower)]
  const sh=castle?[420,446][row]:[297,332,276,331][row*2+Number(!!tower)]
@@ -585,6 +590,7 @@ function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1){
  }
  }else g.drawImage(sheet,col*sw+3,sy,sw-6,sh,28,28,424,424)
  g.filter='none'
+ if(castle&&material>=0)castleMaterialDetail(g,nation,material)
  g.shadowColor='transparent'
  const wash=g.createLinearGradient(0,346,0,452)
  wash.addColorStop(0,'#0000');wash.addColorStop(.63,geology[nation][1]+'24');wash.addColorStop(.85,geology[nation][0]+'52');wash.addColorStop(1,geology[nation][0]+'a8')
@@ -608,23 +614,66 @@ function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1){
  // Match local ambient light and settle the last courses of masonry into the soil.
  g.globalCompositeOperation='source-atop'
  g.fillStyle=geology[nation][1]+'1c';g.fillRect(0,0,480,480)
- keepFrames.set(key,stamp)
+ cache.set(key,stamp)
+ if(castle&&cache.size>16)cache.delete(cache.keys().next().value)
  return stamp
+}
+// Original stronghold atlas designs appear in different missions, independently
+// of randomness and ownership. Tier II always advances to a distinct picture.
+const castleFrameCache=new Map()
+function castleVariant(mission,realm,index,tier=1,mode='Story'){
+ const variant=mode==='Story'&&mission>=2?((mission+realm*2+index)%3+3)%3:0
+ const design=tier>=3?-1:tier===2?(variant===1?1:variant===2?0:(mission+index)%2):variant-1
+ return {design,material:(mission+realm+index+2*tier)%3}
+}
+function castleMaterialDetail(g,nation,style){
+ // Read only the original sprite once per bounded cached variant. Fine wear
+ // follows low-saturation stone; roofs, magical crystals, banners, silhouettes
+ // and transparent edges are preserved. file:// restrictions fall back to the
+ // original detailed atlas without interrupting the game.
+ try{
+  const image=g.getImageData(28,28,424,424),data=image.data
+  const stone=typeof proceduralRelief==='function'?proceduralRelief('stone_wall'):()=>0,brick=typeof proceduralRelief==='function'&&[2,6].includes(nation)?proceduralRelief('brick'):stone
+  const hash=(xx,yy)=>{let v=Math.imul(xx+29,374761393)^Math.imul(yy+37+style*19+nation*11,668265263);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967295-.5}
+  for(let y=1;y<423;y++)for(let x=1;x<423;x++){
+   const k=(y*424+x)*4
+   if(data[k+3]<248||data[k-1]<248||data[k+7]<248||y>377)continue
+   const r=data[k],b=data[k+2],h=data[k+1],high=Math.max(r,h,b),low=Math.min(r,h,b),sat=(high-low)/Math.max(1,high),lum=.299*r+.587*h+.114*b
+   if(sat>.48||lum<42||lum>222)continue
+   const mask=(1-sat/.48)*Math.min(1,(lum-42)/35,(222-lum)/35)
+   const grit=hash(x,y)*8+hash(Math.floor(x/4),Math.floor(y/3))*5
+   const course=(Math.floor(y/11)%2?5:0)-2
+   const wear=(grit+course*hash(Math.floor(x/9),Math.floor(y/11))*2+brick(x*.66,y*.66)*10)*mask
+   const patina=(style-1)*mask*3
+   data[k]=r+wear+patina;data[k+1]=h+wear;data[k+2]=b+wear-patina
+  }
+  g.putImageData(image,28,28)
+ }catch{}
+}
+function settlementFrame(sheet,nation,a,index=nodes.indexOf(a)){
+ if(!a.castle)return keepFrame(sheet,nation,a.castle,a.tower,a.tier)
+ const v=castleVariant(level,nation,Math.max(0,index),a.tier,session)
+ return keepFrame(sheet,nation,true,false,a.tier,v.design,quality.value==='Low'?-1:v.material)
 }
 const crags=new Image()
 crags.onload=()=>ground=null
 crags.src='assets/models/scenery/rocks.webp'
-function basalt(g,x,y,w,realm){
+function basaltFlipped(x,y){return Math.sin(x*11+y)<0}
+function basaltFrame(realm){
  const sx=crags.width/4,sy=crags.height/2
+ if(!sx||!sy)return null
+ const bright=[1,7].includes(realm)?'#dcf4ff24':'#ffe6b224'
+ const groundColour=geology[realm][realm===0||realm===5?3:0]
+ return sceneryFrame(crags,realm,sx*(realm%4)+2,sy*(realm>>2)+1,sx-4,sy-2,bright,'#1918262b',groundColour,.76)
+}
+function basalt(g,x,y,w,realm){
+ const stone=basaltFrame(realm)
  g.save();g.translate(x,y)
  const opacity=g.globalAlpha
  g.globalAlpha=opacity*.66;contactShadow(g,w*.10,-w*.01,w*.63,w*.17)
  g.globalAlpha=opacity*.87;contactShadow(g,0,-w*.026,w*.44,w*.12);g.globalAlpha=opacity
- if(Math.sin(x*11+y)<0)g.scale(-1,1)
- if(sx&&sy){
-  const bright=[1,7].includes(realm)?'#dcf4ff24':'#ffe6b224'
-  const groundColour=geology[realm][realm===0||realm===5?3:0]
-  const stone=sceneryFrame(crags,realm,sx*(realm%4)+2,sy*(realm>>2)+1,sx-4,sy-2,bright,'#1918262b',groundColour,.76)
+ if(basaltFlipped(x,y))g.scale(-1,1)
+ if(stone){
   groundedContact(g,stone,0,w*.018,w*.57,w*.12,.75)
   g.drawImage(stone,-w*.5,-w*.64,w,w*.76)
  }

@@ -33,7 +33,7 @@ function showBook(tab='City'){
  pick('Resources',['Lean','Standard','Abundant'],'amount')
  if(draft.mode==4)pick('Opponents',['One','Two','Three'],'count')
  const d=document.createElement('select')
- for(let opt of difficulty.options)d.add(new Option(opt.text))
+ for(let opt of difficulty.options)d.add(new Option(opt.value,opt.value))
  d.selectedIndex=difficulty.selectedIndex;d.onchange=()=>{difficulty.selectedIndex=d.selectedIndex;difficulty.onchange()}
  choices.append('Difficulty ',d,document.createElement('br'))
  button(choices,'Begin battle',()=>{
@@ -47,7 +47,7 @@ function showBook(tab='City'){
  const a=nodes[sel],u=selected
  if(tab=='Orders'){
  const story=session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9?frontierOrders[(faction-2)*8+level-2]:missions[state.variant]||stories[level]
- notes.textContent='Capture every settlement. '+(session==='Story'?contract().text+' · '+(state.orderWon?'Fulfilled':contract().atVictory?'Checked at victory':'+10 morale and +4 XP')+' · '+starGuide():'')+' · '+seasonEffects[seasonIndex()]
+ notes.textContent='Capture every settlement. '+(session==='Story'?contract().text+' · '+(state.orderWon?'Fulfilled':contract().atVictory?'Checked at victory':'+10 morale and +4 XP')+' · '+battleStarDetails(end,victory):'')+' · '+seasonEffects[seasonIndex()]
  }
  if(tab=='City'){
  if(a&&!operational(a)){notes.textContent='Wait for reconstruction to finish.';return}
