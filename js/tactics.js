@@ -1,6 +1,6 @@
 // The class is independent of sprite and squad identity, including imported units.
 const classes=['Knight','Archer','Lancer','Defender','Cavalry','Mage','Siege','Healer']
-const nativeRoles=[[0,1,0],[2,1,3],[0,1,4],[0,5,3],[0,6,3],[0,1,3],[4,5,6],[2,7,3]]
+const nativeRoles=[[0,1,0,6,7],[2,1,3,6,5],[0,1,4,6,0],[0,5,3,6,0],[0,6,3],[0,1,3],[4,5,6],[2,7,3]]
 const classOf=u=>u.engine?6:u.guard&&nativeRoles[u.nation??u.banner]?.[u.role]!=null?nativeRoles[u.nation??u.banner][u.role]:[3,0,4,3,2,5,6,0,2,3,1,4,7][u.i]??0
 const opposing=[2,0,4,1,5,3,3,5]
 const counters=['Breaks spear lines','Pierces knights','Braces against cavalry','Resists arrows','Hunts casters','Cracks shields','Breaks walls','Mends nearby allies']

@@ -21,16 +21,16 @@ function panel(){
  b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  })
  if(mode==='Realm'){
- const rosterNames=blood()?houseUnits[blood()]:units[faction]
- for(const i of [0,1,2,3]){
+ const house=blood()
+ for(const i of wildsSupportAvailable(faction,house)?[0,1,2,4,3]:[0,1,2,3]){
  if(i<2&&!allows(site,i,true))continue
- const engine=i===3,locked=site.tier<i
- const v=engine?siegeNames[faction]+' Catapult':rosterNames[i]
+ const engine=i===3,support=i===supportRole,need=realmRecruitTier(i),locked=site.tier<need
+ const v=realmTroopTitle(faction,i,Math.max(site.tier,need),house)
  const n=realmCaps[i],price=priceAt(i,true)
- const icon=engine?140+faction:blood()?12+blood():nationalSkin(faction,i)
- const b=card(v,locked?'Unlock · Lv '+i:'● '+price+' · ×'+n,()=>levy(i),icon)
- const [hp,atk,range]=engine?siegeStats[faction]:profiles[faction][i]
- const boost=recruitBoost(Math.max(site.tier,i))
+ const icon=engine?140+faction:support?supportSkin(faction):house?12+house:nationalSkin(faction,i)
+ const b=card(v,locked?'Unlock · Lv '+need:'● '+price+' · ×'+n,()=>levy(i),icon)
+ const [hp,atk,range]=engine?siegeStats[faction]:support?supportProfiles[faction]:profiles[faction][i]
+ const boost=recruitBoost(Math.max(site.tier,need))
  b.title=v+' × '+n+' · HP '+Math.round(Math.ceil(hp*(decree(3)?1.12:1))*boost)+' · Attack '+(atk*boost).toFixed(1)+' · Range '+range+' · '+(engine?'Siege · Strong against walls':counters[nativeRoles[faction][i]])
  b.classList.toggle('locked',locked)
  b.can=()=>allows(site,i,true)&&site.o===1&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
@@ -59,7 +59,7 @@ function ui(){
  score.textContent='Squads '+squadCount()+'/'+squadLimit()+' · Morale '+Math.floor(state.morale)+'%'
  resourceLine()
  const a=nodes[sel],u=selected
- statsLine.textContent=u?(u.title||roster[u.i]||'Guard')+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+a.plots.filter(v=>v>=0).length+'/'+a.plots.length+' plots':'Select a site'
+ statsLine.textContent=u?troopTitle(u)+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+a.plots.filter(v=>v>=0).length+'/'+a.plots.length+' plots':'Select a site'
  hint.textContent=mode=='Build'?'Choose an empty plot. Build a House to field one more squad.':u?'Soldier selected. Tap terrain to move or a site to attack / reinforce.':a?'Recruit or select a garrison. Drag to pan.':'Select a friendly site or soldier. Capture every hostile site and claim all settlements.'
  tabs.querySelectorAll('button').forEach(b=>{if(b.dataset.mode=='Realm')b.disabled=!!a?.tower&&a.tier<2});if(a?.tower&&a.tier<2&&mode=='Realm'){mode='Recruit';dirty=true}
  if(marketSite&&(marketSite!==a||a.o!==1||end||casting))closeMarket()
@@ -181,6 +181,7 @@ market.hidden=true
 market.innerHTML='<div class="crest"><canvas width="128" height="128"></canvas></div><div class="marketHead"><strong></strong><button aria-label="Close recruitment">×</button></div><div class="marketNote"></div>'
 map.parentElement.append(market,fieldTools,radar)
 fieldTools.append(magic,musterBtn,clearUnit)
+initAbilityHUD()
 radarToggle.onclick=()=>{
  radar.hidden=!radar.hidden
  radarToggle.setAttribute('aria-expanded',String(!radar.hidden))
@@ -258,7 +259,7 @@ function refreshMarket(){
  marketButtons[1].hidden=marketSite.tower&&tier<2
  market.querySelector('strong').textContent=marketSite.place+' · '+['','I','II','III'][tier]
  upgradeBtn.disabled=tier>=3||stock[0]<tierCost(marketSite)||paused||end||!operational(marketSite)
- upgradeBtn.textContent=tier===3?'◆ Level III · Fully upgraded':'↑ Level '+(tier+1)+' · '+(tier===1?units[faction][2]:'Catapult')+' · ● '+tierCost(marketSite)
+ upgradeBtn.textContent=tier===3?'◆ Level III · Fully upgraded':'↑ Level '+(tier+1)+' · '+(faction<4&&!blood()&&session!=='Tutorial'?realmTroopTitle(faction,tier+1,tier+1):tier===1?units[faction][2]:'Catapult')+' · ● '+tierCost(marketSite)
  upgradeBtn.title='Stronger walls · +12% base HP and attack per tier for new recruits only'
  upgradeBtn.hidden=session==='Tutorial'
 

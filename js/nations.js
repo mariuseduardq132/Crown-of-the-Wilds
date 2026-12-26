@@ -23,9 +23,25 @@ const nationTraits=[
  'Radiance · heals a wounded ally on hit'
 ]
 const nationalSkin=(nation,role)=>18+nation*3+role
+// Fifth Wilds role reuses established mage/rogue artwork and existing
+// healer, mage and melee profiles; it adds no combat effect implementation.
+const supportRole=4,supportTier=2
+const supportUnits=[5,5,1,1]
+const supportProfiles=[profiles[7][1],profiles[3][1],profiles[2][0],profiles[3][0]]
+const supportSkin=nation=>74+nation*7+supportUnits[nation]
+const wildsSupportAvailable=(nation,house=0)=>session==='Story'&&!house&&Number.isInteger(nation)&&nation>=0&&nation<4
+const realmRecruitTier=role=>role===supportRole?supportTier:Math.max(1,role)
 function enlist(a,nation,role){
  if(role===3)return siegeRecruit(a,nation)
  const special=a.o===1&&blood()
+ if(role===supportRole){
+  if(!wildsSupportAvailable(nation,special))return null
+  const [hp,atk,range,speed]=supportProfiles[nation]
+  const u=spawn(a,supportUnits[nation],hp)
+  Object.assign(u,{nation,role,skin:supportSkin(nation),title:realmTroopTitle(nation,role,supportTier),atk,range,speed})
+  if(a.o>1)u.banner=nation
+  return u
+ }
  const [hp,atk,range,speed]=special?[[8,2,15,38],[13,4,42,29],[22,6,16,25]][role]:profiles[nation][role]
  const u=spawn(a,realmTypes[nation][role],hp)
  Object.assign(u,{role,atk,range,speed,title:(special?houseUnits[special]:units[nation])[role]})
@@ -57,4 +73,30 @@ function nationalStrike(u,t,damage){
  break
  }
  }
+}
+
+// Tier names are presentation only. The stable native title, skin, class,
+// squad size and already-saved combat state remain the original identifiers.
+const wildsTroopNames=[
+ [['Guards','Swordsmen','Legionaries'],['Archers','Crossbowmen','Crossbowmen'],['Knights','Knights','Champions'],['Trebuchet','Trebuchet','Trebuchet'],['Monks','Monks','Zealots']],
+ [['Lancers','Lancers','Dragon Lancers'],['Gunsmiths','Gunbots','Giantbots'],['Rebels','Rebels','Myrmidons'],['Trebuchet','Trebuchet','Trebuchet'],['Acolytes','Acolytes','Wizards']],
+ [['Warriors','Immortals','Immortals'],['Hunters','Serpent Archers','Serpent Archers'],['Nomads','Raiders','Ancient Raiders'],['Trebuchet','Trebuchet','Poison Catapult'],['Assassins','Assassins','Assassins']],
+ [['Undying Warriors','Zombie Warriors','Zombie Warriors'],['Undying Archers','Skeleton Archers','Skeleton Archers'],['Undying Horsemen','Undying Horsemen','Dark Knights'],['Trebuchet','Trebuchet','Poison Catapult'],['Undying Assassins','Undying Assassins','Shades']]
+]
+function realmTroopTitle(nation,role,tier=1,house=0){
+ if(house&&role<3)return houseUnits[house][role]
+ if(session==='Story'){
+  const name=wildsTroopNames[nation]?.[role]?.[Math.max(1,Math.min(3,tier||1))-1]
+  if(name)return name
+ }
+ return role===3?siegeNames[nation]+' Catapult':units[nation]?.[role]
+}
+function wildsNative(u){
+ if(session!=='Story'||u.boss||!Number.isInteger(u.nation)||u.nation<0||u.nation>=4)return false
+ return u.engine?u.role===3&&u.skin===140+u.nation:
+  !!u.guard&&(u.role===supportRole?u.skin===supportSkin(u.nation):Number.isInteger(u.role)&&u.role>=0&&u.role<3&&u.skin===nationalSkin(u.nation,u.role))
+}
+function troopTitle(u){
+ if(wildsNative(u))return realmTroopTitle(u.nation,u.role,u.trainingTier||1)
+ return u.title||roster[u.i]||'Guard'
 }

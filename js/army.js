@@ -1,6 +1,6 @@
 // Fixed base strength keeps squad identity stable through upgrades and damage.
 const squadCaps=[9,9,7,6,7,5,3,9,7,6,5,7,5]
-const realmCaps=[9,5,5,2]
+const realmCaps=[9,5,5,2,5]
 function squadSize(u){return u.guard?realmCaps[u.role]||6:squadCaps[u.i]}
 function organise(list){
  const current=new Map()
@@ -38,7 +38,7 @@ const defenders=a=>team.filter(u=>sheltered(u)&&nodes[u.inside]===a&&u.hp>0)
 const availableSpace=o=>LIMIT-team.reduce((n,u)=>n+Number(u.o==o),0)
 
 // Prices are for complete squads, independent of formation size.
-const realmPrice=[100,120,180,260]
+const realmPrice=[100,120,180,260,180]
 const realmTypes=[[7,7,7],[7,5,7],[8,8,8],[0,2,3],[9,9,9],[10,10,10],[11,11,11],[12,12,12]]
 function resetArmy(){
  serial=company=0;formations.clear();picked.clear();field=[];badges=[];if(typeof badgeHistory!=="undefined")badgeHistory.clear();rowsById.clear()
@@ -410,7 +410,7 @@ function squadUI(){
  showSquad(selection())
  if(selected){
  const group=selection()
- const names=new Set(group.map(v=>v.title||roster[v.i]||'Guard'))
+ const names=new Set(group.map(v=>troopTitle(v)))
  const health=group.reduce((sum,v)=>sum+v.hp,0)/group.reduce((sum,v)=>sum+v.max,0)
  statsLine.textContent=(names.size===1?[...names][0]:'Mixed force')+' · '+Math.ceil(health*100)+'% HP'
  hint.textContent=sheltered(selected)?'Stationed · Choose terrain or a different settlement to deploy.':'Choose terrain to march, a friendly site to station, or a hostile site to attack.'
@@ -514,7 +514,7 @@ function recoverGarrisons(dt){
  v.atk=u.atk/Math.pow(1.08,u.veterancy||0)
  enter(v,a)
  if(picked.has(u.id)){picked.add(v.id);grouping=true}
- pulse(a,'+1 '+(u.title||roster[u.i]),colors[u.o])
+ pulse(a,'+1 '+(troopTitle(u)),colors[u.o])
  dirty=true
  }
 }

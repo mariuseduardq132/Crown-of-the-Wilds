@@ -494,7 +494,7 @@ window.addEventListener('keydown',e=>{
  if(e.key=='Escape'){
  e.preventDefault();casting=transfer=false;options.showModal()
  }
- if(e.code=='Space'){e.preventDefault();pause.click()}
+ if(e.code=='Space'&&!e.target?.closest?.('button.ability-medallion')){e.preventDefault();pause.click()}
 })
 
 const scenery=new Image()
@@ -545,12 +545,12 @@ const spellTips=['Restore 14 HP to nearby allies and settlements','Freeze enemy 
 let readyAt=0,casting=false,pointer=null,wave=null
 function spellUI(){
  const left=Math.max(0,Math.ceil(readyAt-time))
- magic.disabled=end||paused||left>0||stock[1]<18
- magic.textContent=casting?'Cancel':spells[faction]+(left?' · '+left+'s':' · ✦18')
- magic.title=spellTips[faction]
- if(casting)hint.textContent=spellTips[faction]+' · Tap a target area'
+ const spell=renderAbility(magic,'spell'+faction,spells[faction],spellTips[faction],18,left,end||paused||(!casting&&(left>0||stock[1]<18)),casting)
+ if(magic.getAttribute('aria-pressed')!==String(casting))magic.setAttribute('aria-pressed',String(casting))
+ updateSquadAbility()
+ if(casting)hint.textContent=spell.label+' · '+spell.description+' · '+(abilityLanguage()?'Atinge zona țintă':'Tap a target area')
 }
-magic.onclick=()=>{transfer=false;casting=!casting;ui()}
+magic.onclick=()=>{if(magic.disabled)return;transfer=false;casting=!casting;ui()}
 function cast(p){
  if(time<readyAt||stock[1]<18||paused||end)return
  const targets=[...team,...nodes].filter(a=>dist(a,p)<=48&&([0,5,6].includes(faction)?a.o===1:a.o>1))

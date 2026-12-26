@@ -1,0 +1,35 @@
+/* Compact original vector medallions, no rectangle-name buttons on the field. */
+#game #fieldTools{gap:clamp(4px,.75cqw,10px)}
+#game #fieldTools button.ability-medallion,body #book #choices button.ability-medallion{
+ --ability-size:clamp(43px,5.25cqw,64px);
+ flex:none;position:relative;display:grid;place-items:center;
+ width:var(--ability-size);height:var(--ability-size);min-width:var(--ability-size);min-height:var(--ability-size);padding:3px;
+ border:2px solid #e3b976;border-radius:50%;box-sizing:border-box;
+ background:radial-gradient(circle at 50% 35%,var(--ability-tone),#16131e 78%);
+ box-shadow:inset 0 0 0 2px #312217,inset 0 2px 3px #ffffff42,0 2px 5px #0e0a07e8;
+ color:var(--ability-accent);overflow:visible;opacity:1;isolation:isolate;
+}
+.ability-glyph{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;pointer-events:none;filter:drop-shadow(0 1px 1px #10090a)}
+.ability-glyph svg{display:block;width:79%;height:79%;overflow:visible}
+.ability-badge{position:absolute;z-index:2;right:-3px;bottom:-2px;min-width:22px;padding:2px 4px;line-height:1;
+ border-radius:15px;border:1px solid #b99258;background:#151118;color:#ffefbe;text-shadow:none;
+ font:700 clamp(10px,1.12cqw,13px)/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:0;white-space:nowrap;pointer-events:none;
+}
+#game #fieldTools button.ability-medallion:disabled,body #book #choices button.ability-medallion:disabled{border-color:#777470;box-shadow:inset 0 0 0 2px #302b28,0 2px 4px #0e0a07cc;cursor:default}
+.ability-medallion:disabled .ability-glyph{filter:grayscale(.85) brightness(.53);opacity:.84}
+.ability-medallion.cooling .ability-badge{color:#fcf4e6;background:#302a35;border-color:#857d8a}
+.ability-medallion.mana-short:not(.cooling) .ability-badge{color:#ffc1bd;background:#411d22;border-color:#d97c70}
+#game #fieldTools button.ability-medallion.targeting{border-color:#fff1b1;outline:2px solid #fbe09b;outline-offset:2px;box-shadow:inset 0 0 0 2px #674d31,0 0 12px #ffcf77a8}
+.ability-medallion.targeting .ability-badge{color:#fff4d7;background:#8a3525;border-color:#ffc78d}
+#game #fieldTools button.ability-medallion:focus-visible,body #book #choices button.ability-medallion:focus-visible{outline:2px solid #fff2aa;outline-offset:3px}
+body #book #choices button.ability-medallion{--ability-size:58px;margin:3px 4px 5px 0}
+#game.training #squadAbility{display:none!important}
+@media(pointer:coarse){
+ #game #fieldTools button.ability-medallion{--ability-size:clamp(44px,6cqw,55px)}
+ #game #fieldTools{gap:clamp(5px,.8cqw,9px);bottom:1.5%}
+}
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
+ #game #fieldTools button.ability-medallion{--ability-size:44px}
+ #game #fieldTools{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){.ability-medallion{transition:none!important;animation:none!important}}

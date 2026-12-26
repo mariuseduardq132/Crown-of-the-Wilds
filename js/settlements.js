@@ -174,13 +174,13 @@ function updateInspector(a){
  siteInfo.textContent=a?siteName(a)+' · Lv '+a.tier+' · '+Math.ceil(a.n)+' / '+a.cap+' walls':'Select a friendly site'
  const list=a?defenders(a):[],groups=new Map()
  for(const u of list)groups.set(u.squad,u)
- const key=[faction,sel,...Array.from(groups.values(),u=>u.squad+'-'+u.i+'-'+u.skin)].join('/')
+ const key=[session,faction,sel,...Array.from(groups.values(),u=>u.squad+'-'+u.i+'-'+u.skin+'-'+(u.trainingTier||1))].join('/')
  if(key!==stationed.dataset.key){
  stationed.dataset.key=key;stationed.replaceChildren()
  for(const [id,u] of groups){
  const b=document.createElement('button'),pic=document.createElement('canvas')
  pic.width=pic.height=64;portrait(pic.getContext('2d'),u.skin||u.i,0,0,64)
- b.append(pic);b.title=(u.title||roster[u.i]||'Guard')+' · Tier '+tierMark[u.trainingTier||1];b.dataset.grade=tierMark[u.trainingTier||1];b.setAttribute('aria-label',b.title)
+ b.append(pic);b.title=troopTitle(u)+' · Tier '+tierMark[u.trainingTier||1];b.dataset.grade=tierMark[u.trainingTier||1];b.setAttribute('aria-label',b.title)
  b.onclick=()=>house(a,id);stationed.append(b)
  }
  }
