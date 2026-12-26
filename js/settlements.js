@@ -31,6 +31,35 @@ function objectiveRing(a,w){
  }
  c.restore()
 }
+// An attacked standing site uses only two short smooth accents near its
+// flanks, not the old full thick dotted circle. Remaining-wall fraction is
+// retained on the warm portion; the exact bar/number and siege plaque are
+// still drawn below. Construction/occupation keep their own progress ring.
+function attackIndicator(a,w){
+ const ratio=clamp(a.n/a.cap,0,1),r=w*.59,ry=r*.45
+ c.save();c.translate(a.x,a.y+1);c.lineCap='round'
+ for(const angle of [0,Math.PI]){
+  const start=angle-.49,end=angle+.49
+  c.strokeStyle='#271f1bc2';c.lineWidth=2.15;c.beginPath();c.ellipse(0,0,r,ry,0,start,end);c.stroke()
+  if(ratio>0){
+   c.strokeStyle='#ffc38de0';c.lineWidth=1.05;c.beginPath()
+   // The two arcs fill symmetrically toward their midpoints.
+   const first=angle===0?end-.98*ratio:start,last=angle===0?end:start+.98*ratio
+   c.ellipse(0,0,r,ry,0,first,last);c.stroke()
+  }
+ }
+ c.restore()
+}
+// Dynasty keeps have separate authored artwork. Sample it in the same
+// padded space so its silhouette receives the cached treatment too.
+const lineageKeepFrames=new Map()
+function lineageKeepFrame(house){
+ if(lineageKeepFrames.has(house))return lineageKeepFrames.get(house)
+ const frame=document.createElement('canvas');frame.width=frame.height=480
+ const ink=frame.getContext('2d');castleArt(ink,28,28,424)
+ settlementContour(ink,frame);lineageKeepFrames.set(house,frame)
+ return frame
+}
 function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilotMotion())){
  const {x,y,o,castle,tower}=a,nation=architecture(a)
  const mobile=typeof touchPlots!=='undefined'&&touchPlots.matches
@@ -40,10 +69,10 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  const frame=settlementFrame(surface,nation,a,i)
  const strength=Math.min(1,a.n/a.cap)
  // Retain a grounding shadow as the building loses strength.
- if(quality.value!=='Low'){
-  contactShadow(c,x,y+h*.06,w*(tower?.47:.64),h*(tower?.14:.18))
-  groundedContact(c,frame,x,y+h*.055,w*(tower?.43:.56),h*.13,.80)
- }
+ c.save();if(quality.value==='Low')c.globalAlpha=.72
+ contactShadow(c,x,y+h*.06,w*(tower?.47:.64),h*(tower?.14:.18))
+ c.restore()
+ if(quality.value!=='Low')groundedContact(c,frame,x,y+h*.055,w*(tower?.43:.56),h*.13,.80)
  c.save();c.globalAlpha=((nation===1?.65:.4)-.08*light.dusk)*strength
  const sw=w*1.5566*(quality.value==='Low'?1:1+.45*(light.spread-1))
  c.drawImage(frame.shadow,x-w*.566+w*light.dx*.13-(sw-w*1.5566)*.5,y-h*.33+h*(light.dy-.075)*.4,sw,h*.566)
@@ -68,7 +97,8 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  }
  c.restore()
  const siege=a.pressure>0||time-a.hitAt<1.2
- if(siege||a.ruin||a.rebuilding||a.mending)objectiveRing(a,w)
+ if(a.ruin||a.rebuilding||a.mending)objectiveRing(a,w)
+ else if(siege)attackIndicator(a,w)
  if(a.ruin||a.rebuilding)siteDebris(a,w,h)
  const damage=a.ruin||a.rebuilding?0:1-a.n/a.cap
  c.save()
@@ -86,7 +116,11 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  }
  const sheet=castle?keeps:hamlets
  if(a.ruin&&!falling){ /* Debris is already visible. */ }
- else if(castle&&o===1&&blood()&&a.tier<3)castleArt(c,x-w/2,y-w*.79,w)
+ else if(castle&&o===1&&blood()&&a.tier<3){
+  const house=blood(),ready=house===5?newArt.naturalWidth:folk.naturalWidth
+  if(ready){const pad=28/424;c.drawImage(lineageKeepFrame(house),x-w*(.5+pad),y-w*(.79+pad),w*(1+2*pad),w*(1+2*pad))}
+  else castleArt(c,x-w/2,y-w*.79,w)
+ }
  else if(sheet.naturalWidth){
  const pad=28/424
  const model=settlementFrame(sheet,nation,a,i)

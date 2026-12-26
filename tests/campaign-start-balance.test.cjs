@@ -1,0 +1,38 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const {makeHarness}=require('./wilds-balance-audit.cjs')
+test('new larger campaigns shift one existing peripheral village only, leaving roads, site geometry and objectives identical',()=>{
+ const revised=makeHarness(),original=makeHarness(undefined,true);let reduced=0;const changedRealms=new Set()
+ for(let faction=0;faction<8;faction++)for(let level=0;level<24;level++){
+  const id=[faction,level],base=JSON.stringify(id)
+  original.setup(faction,level);const before=original.snapshot()
+  revised.setup(faction,level);const after=revised.snapshot()
+  assert.deepEqual(after.geometry,before.geometry,base)
+  assert.deepEqual(after.links,before.links,base)
+  assert.deepEqual(after.lanes,before.lanes,base)
+  assert.equal(after.deadline,before.deadline,base)
+  assert.equal(after.origin,before.origin,base)
+  assert.equal(after.wallet,before.wallet,base)
+  assert.equal(after.owners[after.origin][0],1,base)
+  assert.equal(after.forts,before.forts,base)
+  assert.equal(after.enemyForts,before.enemyForts,base)
+  assert(after.income>0,base)
+  const changed=after.owners.map((a,i)=>a[0]!==before.owners[i][0]?i:-1).filter(i=>i>=0)
+  assert(changed.length<=1,base)
+  if(level<2||before.player<4)assert.equal(changed.length,0,base)
+  if(!changed.length)continue
+  reduced++;changedRealms.add(faction)
+  const [i]=changed,side=after.owners[i][0]
+  assert.equal(before.owners[i][0],1,base);assert(side>1,base)
+  assert(!after.geometry[i][2]&&!after.geometry[i][3],base)
+  assert.equal(after.player,before.player-1,base)
+  assert.equal(after.enemy,before.enemy+1,base)
+  assert(after.player>=3,base)
+  assert(before.links.some(e=>e.includes(i)&&before.owners[e[e[0]===i?1:0]][0]===side),base)
+  const ownerReachable=s=>{const seen=new Set([s.origin]);for(const a of seen)for(const edge of s.links){if(!edge.includes(a))continue;const b=edge[edge[0]===a?1:0];if(s.owners[b][0]===1)seen.add(b)}return seen}
+  const old=ownerReachable(before),now=ownerReachable(after)
+  for(const node of old)if(node!==i)assert(now.has(node),'Disconnected '+base)
+ }
+ assert.equal(reduced,27,`only ${reduced} of 192 starting maps reduced`)
+ assert.equal(changedRealms.size,8)
+ console.log('Reduced starting territories in',reduced,'of 192 campaigns; geometry unchanged')
+})

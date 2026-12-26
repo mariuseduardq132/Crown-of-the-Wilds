@@ -11,7 +11,8 @@ threading.Thread(target=s.serve_forever,daemon=True).start()
 url='http://127.0.0.1:%s/'%s.server_port
 engine=sys.argv[1]
 with sync_playwright() as pw:
- b=getattr(pw,engine).launch()
+ import os
+ b=getattr(pw,engine).launch(**({'executable_path':os.environ['CHROMIUM_PATH']} if engine=='chromium' and os.environ.get('CHROMIUM_PATH') else {}))
  ctx=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True)
  t=ctx.new_page();errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
  # Real input gesture exercises browser autoplay behavior. Keep the existing
@@ -30,6 +31,30 @@ with sync_playwright() as pw:
  info=t.evaluate("""()=>{const pcm=synthesizeEffect('guardian',0,8000);cue('guardian');return {state:effectContext?.state||'fallback',sampleCount:pcm.length,voices:effectVoices.size,cached:[...effectBuffers.keys()].some(k=>k.startsWith('guardian:')),unavailable:effectUnavailable}}""")
  assert info['sampleCount']>1000 and info['voices']<=8,info
  if info['state']=='running':assert info['cached'],info
+ # Actual successful recruitment and casualty sweep run inside the disposable
+ # test battle, not a production save. Initial creation/failed purchase stays silent.
+ lifecycle=t.evaluate("""()=>{
+   const site=owned().find(a=>allows(a,0,true));
+   if(!site)return {error:'no recruit site'};
+   sel=nodes.indexOf(site);stock[0]=0;const old=team.length;purchase(0,true);
+   const rejected=team.length===old;stock[0]=9999;purchase(0,true);
+   const u=team.slice(old)[0];if(!u)return {error:'purchase failed',rejected};
+   const born=troopSpawned.has(u),spawnKey=troopSoundKey('spawn',u);
+   u.hp=0;const deathKey=troopSoundKey('death',u);tick(0);
+   return {rejected,born,dead:troopEnded.has(u),removed:!team.includes(u),
+     spawnCached:[...effectBuffers.keys()].some(k=>k.startsWith(spawnKey+':')),
+     deathCached:[...effectBuffers.keys()].some(k=>k.startsWith(deathKey+':')),
+     voices:effectVoices.size,state:effectContext?.state||'fallback'}
+ }""")
+ assert lifecycle.get('rejected') and lifecycle.get('born') and lifecycle.get('dead') and lifecycle.get('removed') and lifecycle['voices']<=8,lifecycle
+ if lifecycle['state']=='running':assert lifecycle['spawnCached'] and lifecycle['deathCached'],lifecycle
+ print('PASS',engine,'actual recruitment and casualty lifecycle:',lifecycle,flush=True)
+ # Verify the generated WAV is also decodable by the real media fallback.
+ fallback_duration=t.evaluate("""async()=>{const a=new Audio();a.preload='metadata';
+   a.src=troopWaveURI(synthesizeEffect(troopSoundKey('death',{i:5}),0,12000),12000);
+   return await new Promise((resolve,reject)=>{a.onloadedmetadata=()=>resolve(a.duration);
+   a.onerror=()=>reject(Error('fallback WAV decode failed'));setTimeout(()=>reject(Error('fallback metadata timeout')),4000)})}""")
+ assert 0.15<fallback_duration<0.5,fallback_duration
  t.evaluate("()=>{effects.value='0';effects.dispatchEvent(new Event('input',{bubbles:true}));cue('guardian');}")
  assert t.evaluate('effectLevel()===0&&effectVoices.size===0&&(!effectMaster||effectMaster.gain.value===0)&&ambientVoice===null')
  assert t.evaluate('player.muted===true')

@@ -136,6 +136,7 @@ function restore(raw){
  layoutPlots()
  const resolve=r=>r==null?null:r.node!=null?nodes[r.node]:r.unit!=null?team[r.unit]:r
  team=d.team
+ if(typeof silenceRestoredTroopDeaths==='function')silenceRestoredTroopDeaths(team)
  for(const u of team){if(u.o===1)u.stance=0;restoreMountedSpeed(u)}
  if(d.version>=6){
  serial=d.serial;company=d.company;formations=new Map(d.formations);selectUnits(team.filter(v=>d.picked.includes(v.id)))

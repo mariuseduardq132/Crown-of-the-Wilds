@@ -75,3 +75,58 @@ test('guardian stone impact uses its own short original effect, with mute and ba
  const h=harness();h.run('unlockGameAudio()');assert.equal(h.run("effectVoices.size"),0);h.run("cue('guardian')");assert(h.run("effectBuffers.has('guardian:0')"));assert.equal(h.run('effectVoices.size'),1)
  h.advance(450);h.run("cue('guardian')");assert(h.run("effectBuffers.has('guardian:1')"));h.ctx.effects.value='0';h.run('syncGameAudio()');assert.equal(h.run('effectVoices.size'),0)
 })
+
+test('unit audio identities cover every base, national, support, siege, lineage and guild troop',()=>{
+ const h=harness()
+ const troops=[...Array.from({length:13},(_,i)=>({i})),...Array.from({length:8},(_,nation)=>Array.from({length:3},(_,role)=>({i:0,nation,role,skin:18+nation*3+role,guard:true}))).flat(),
+  ...Array.from({length:4},(_,nation)=>({i:5,nation,role:4,guard:true,frostTroll:nation===1})),{i:5,nation:1,role:4,guard:true},
+  ...Array.from({length:8},(_,nation)=>({i:6,nation,role:3,engine:true,skin:140+nation})),
+  ...Array.from({length:5},(_,k)=>Array.from({length:3},(_,role)=>({i:0,role,guard:true,skin:13+k}))).flat(),
+  ...Array.from({length:8},(_,nation)=>Array.from({length:7},(_,i)=>({nation,i,skin:74+nation*7+i}))).flat(),
+  ...Array.from({length:13},(_,i)=>({i,boss:true})),...['Varkhul','Morga','Seneth'].map(title=>({i:3,boss:true,title}))]
+ const keys=troops.map(u=>h.run(`troopSoundKey('spawn',${JSON.stringify(u)})`))
+ assert.equal(new Set(keys).size,troops.length)
+ const waves=new Set()
+ for(const event of ['spawn','death'])for(const u of troops){
+  const key=h.run(`troopSoundKey('${event}',${JSON.stringify(u)})`)
+  const pcm=h.run(`synthesizeEffect('${key}',0,8000)`),next=h.run(`synthesizeEffect('${key}',1,8000)`)
+  const fingerprint=Buffer.from(pcm.buffer,pcm.byteOffset,pcm.byteLength).toString('base64')
+  assert(!waves.has(fingerprint),key);waves.add(fingerprint)
+  assert(pcm.length>=1200&&pcm.length<4000,key);assert.notDeepEqual(pcm,next,key)
+  let peak=0,sum=0;for(const x of pcm){assert(Number.isFinite(x),key);peak=Math.max(peak,Math.abs(x));sum+=x*x}
+  assert(peak>.035&&peak<=.8,key);assert(sum/pcm.length>1e-5,key);assert(Math.abs(pcm[0])<.001&&Math.abs(pcm.at(-1))<.001,key)
+ }
+})
+test('troop lifecycle limits simultaneous deaths, ignores repeat/hidden/stale deaths and caps cache',()=>{
+ const h=harness();h.run('unlockGameAudio()')
+ h.run("var unit={i:0,o:1,hp:3};troopCue('spawn',unit)")
+ assert.equal(h.run('effectVoices.size'),1)
+ h.advance(500);h.run("troopCue('spawn',unit)");assert.equal(h.run('effectVoices.size'),1)
+ h.run("unit.hp=0;troopCue('death',unit)");assert.equal(h.run('effectVoices.size'),2)
+ h.advance(500);h.run("troopCue('death',unit);var stale={i:2,o:1,hp:0};silenceRestoredTroopDeaths([stale]);troopCue('death',stale)")
+ assert.equal(h.run('effectVoices.size'),2)
+ h.run("troopCue('death',{i:5,o:2,hp:0})");assert.equal(h.run('effectVoices.size'),2)
+ h.run("var seen=()=>true;troopCue('spawn',{i:6,o:2,hp:1,inside:2})");assert.equal(h.run('effectVoices.size'),2)
+ h.run("for(let i=0;i<600;i++)troopCue('death',{i:i%13,o:1,hp:0})");assert(h.run('effectVoices.size')<=3)
+ for(let i=0;i<150;i++){h.advance(500);h.run("stopEffects();troopCue('spawn',{i:"+(i%13)+",skin:"+(74+i%56)+",o:1,hp:1})")}
+ assert(h.run("[...effectBuffers.keys()].filter(k=>k.startsWith('troop-')).length")<=32)
+ h.ctx.effects.value='0';h.run("syncGameAudio();troopCue('spawn',{i:4,o:1,hp:1});troopCue('death',{i:5,o:1,hp:0})");assert.equal(h.run('effectVoices.size'),0)
+})
+test('unsupported audio generates a distinct bounded WAV fallback and honors mute',()=>{
+ const h=harness(true);h.run("unlockGameAudio();troopCue('spawn',{i:1,o:1,hp:1});troopCue('death',{i:2,o:1,hp:0})")
+ const clips=h.media.filter(a=>a.src?.startsWith('data:audio/wav;base64,'))
+ assert.equal(clips.length,2);assert.notEqual(clips[0].src,clips[1].src)
+ for(const a of clips){const data=Buffer.from(a.src.split(',')[1],'base64');assert.equal(data.toString('ascii',0,4),'RIFF');assert.equal(data.toString('ascii',8,12),'WAVE');assert(data.length<20000)}
+ h.ctx.effects.value='0';h.run('syncGameAudio()');assert(clips.every(a=>a.paused))
+})
+
+// The only lifecycle hooks sit on successful company construction/recovery
+// and the one central casualty sweep, not the low-level sprite or restore.
+test('game lifecycle hooks follow real successful recruitment, garrison recovery, death and restore',()=>{
+ const army=read('army'),battle=read('battle'),company=read('companies'),save=read('saves')
+ assert.match(army,/recruits\.push\(u\)[\s\S]*?organise\(recruits\)[\s\S]*?enter\(u,a\)[\s\S]*?troopCue\('spawn',recruits\[0\]\)/)
+ assert.match(army,/function recoverGarrisons\(dt\)[\s\S]*?enter\(v,a\)\s*if\(typeof troopCue==='function'\)troopCue\('spawn',v\)/)
+ assert.match(company,/budget\[key\]-=price\s*if\(typeof troopCue==='function'\)troopCue\('spawn',group\[0\]\)/)
+ assert.match(battle,/admitSquads\(\)[\s\S]*?troopCue\('death',u\)[\s\S]*?troopCue\('death',u\)[\s\S]*?team=team\.filter\(u=>u\.hp>0\)/)
+ assert.match(save,/team=d\.team\s*if\(typeof silenceRestoredTroopDeaths==='function'\)silenceRestoredTroopDeaths\(team\)/)
+})

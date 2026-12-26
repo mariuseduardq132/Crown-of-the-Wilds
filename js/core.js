@@ -16,4 +16,4 @@ for(let a of nodes)if(a.tower){
  a.n=20
  if(session==='Tutorial')a.o=1
 }
-sel=base;time=0;ai=10-level;run=end=paused=false;veil.hidden=true;pause.textContent='Ⅱ';begin()}
+sel=base;time=0;ai=10-level;run=end=paused=false;veil.hidden=true;pause.textContent='Ⅱ';begin(resumeSaved)}

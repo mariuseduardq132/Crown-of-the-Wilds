@@ -558,6 +558,29 @@ const highSites=['townships','spires','citadels'].map(name=>{
 const royalKeeps=new Image()
 royalKeeps.onload=()=>{dirty=true;if(typeof loop==="function")loop.still=false}
 royalKeeps.src='assets/models/buildings/citadels-detail.webp'
+// Two restrained silhouette passes, baked only with a new architecture
+// frame. Neither alters the source interior or the projected shadow. The
+// warm upper/side rim also separates a dark keep from a dark biome; both
+// fade before the footprint so the building remains part of its terrain.
+function settlementContour(g,stamp){
+ const size=stamp.width,h=stamp.height,edge=document.createElement('canvas')
+ edge.width=size;edge.height=h
+ const ink=edge.getContext('2d')
+ function layer(taps,colour){
+  ink.globalCompositeOperation='source-over';ink.clearRect(0,0,size,h)
+  for(const [x,y] of taps)ink.drawImage(stamp,x,y)
+  ink.globalCompositeOperation='source-in';ink.fillStyle=colour;ink.fillRect(0,0,size,h)
+  ink.globalCompositeOperation='destination-in'
+  const fade=ink.createLinearGradient(0,h*.72,0,h*.95)
+  fade.addColorStop(0,'black');fade.addColorStop(1,'transparent')
+  ink.fillStyle=fade;ink.fillRect(0,0,size,h)
+  g.drawImage(edge,0,0)
+ }
+ g.save();g.globalCompositeOperation='destination-over'
+ layer([[-2,-2.5],[0,-3],[2,-2.5],[-2.2,0],[2.2,0]],'#ead9b25c')
+ layer([[-4.5,0],[4.5,0],[0,-4.5],[0,2.4],[-3.2,-3.2],[3.2,-3.2],[-3.2,1.8],[3.2,1.8]],'#24202986')
+ g.restore()
+}
 function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1,material=-1){
  const unique=castle&&design>=0&&royalKeeps.naturalWidth
  const kind=castle?2:tower?1:0
@@ -614,6 +637,7 @@ function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1,m
  // Match local ambient light and settle the last courses of masonry into the soil.
  g.globalCompositeOperation='source-atop'
  g.fillStyle=geology[nation][1]+'1c';g.fillRect(0,0,480,480)
+ settlementContour(g,stamp)
  cache.set(key,stamp)
  if(castle&&cache.size>16)cache.delete(cache.keys().next().value)
  return stamp
@@ -690,8 +714,8 @@ function battlefieldEffects(){
  for(let j=0;j<10;j++){
  const t=(age*2+j*.31+time*1.6)%1
  const x=a.x+r*Math.sin(16*j+a.x),y=a.y-4-10*Math.sin(t*2.7)
- c.globalAlpha=1-t;c.fillStyle=j%3?'#ffc365':'#fff9ce'
- c.fillRect(x+Math.cos(j)*t*9,y,1.3,1.4)
+ c.globalAlpha=.78*(1-t);c.fillStyle=j%3?'#ffc365':'#fff9ce'
+ c.beginPath();c.ellipse(x+Math.cos(j)*t*9,y,.43+(.2*(1-t)),.66,Math.sin(j)*.42,0,Math.PI*2);c.fill()
  }
  }
  c.lineCap='round';c.lineWidth=.48

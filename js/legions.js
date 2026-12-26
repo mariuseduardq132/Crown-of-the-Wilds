@@ -143,7 +143,7 @@ const marchArt=['wilds','shores','hosts'].map(name=>{
  img.src='assets/models/units/march-'+name+'.webp'
  return img
 })
-const detailSheets=['wilds','shores','profile'].map(name=>{
+const detailSheets=['wilds','shores'].map(name=>{
  const img=new Image()
  img.fetchPriority='low'
  img.onload=()=>{atlasCache.clear();dirty=true;if(typeof loop==="function")loop.still=false}
@@ -177,26 +177,57 @@ function drawWildsArt(g,col,axis,x,y,w){
  return true
 }
 function hasWildsArt(u){return wildsUnitArt(u)>=0&&!!wildsSpecialists.naturalWidth}
+// A pale translucent background survived the source sheet's alpha matte.
+// Clean only exterior-connected, low-confidence pale pixels on a new cached
+// miniature. Opaque highlights and interior cloth/metal are untouched; soft
+// coloured edge pixels retain their antialias. No per-frame pixel work.
+function detailMattePixels(rgba,w,h){
+ const count=w*h,seen=new Uint8Array(count),queue=new Int32Array(count)
+ let head=0,tail=0
+ function offer(i){
+  if(seen[i])return
+  const k=i*4,a=rgba[k+3],lo=Math.min(rgba[k],rgba[k+1],rgba[k+2]),hi=Math.max(rgba[k],rgba[k+1],rgba[k+2])
+  if(a>=242||a>=100&&!(lo>185&&hi-lo<48))return
+  seen[i]=1;queue[tail++]=i
+ }
+ for(let x=0;x<w;x++){offer(x);offer((h-1)*w+x)}
+ for(let y=1;y<h-1;y++){offer(y*w);offer(y*w+w-1)}
+ while(head<tail){
+  const i=queue[head++],x=i%w,y=Math.floor(i/w),k=i*4,a=rgba[k+3]
+  const lo=Math.min(rgba[k],rgba[k+1],rgba[k+2]),hi=Math.max(rgba[k],rgba[k+1],rgba[k+2])
+  if(lo>185&&hi-lo<48){const t=Math.max(0,(a-215)/27);rgba[k+3]=a*t*t*.72}
+  else if(a<14)rgba[k+3]=0
+  else rgba[k+3]=a*.8
+  if(x)offer(i-1);if(x+1<w)offer(i+1);if(y)offer(i-w);if(y+1<h)offer(i+w)
+ }
+}
 function detailedUnit(g,nation,axis,bow){
- const page=axis===0?2:nation>>2
- const sheet=detailSheets[page]
+ // The front, rear and east cells are a single authored character set.
+ // The old west-only profile sheet depicts a different helmet/face/kit.
+ // Mirror the same east cell instead of switching character when turning.
+ const page=nation>>2,sheet=detailSheets[page]
  if(!sheet?.naturalWidth)return false
- const i=nation*2+Number(bow)
- const row=page===2?i>>2:nation%4
- const col=page===2?i%4:3*Number(bow)+(axis===3?0:axis===2?1:2)
- const xs=[[0,256,516,768,1024,1280,1536],[0,272,530,760,1036,1284,1536],[0,313,627,939,1254]][page]
- const ys=[[0,248,511,770,1024],[0,254,516,772,1024],[0,312,626,935,1254]][page]
+ const row=nation%4,col=3*Number(bow)+(axis===3?0:axis===2?1:2)
+ const xs=[[0,256,516,768,1024,1280,1536],[0,272,530,760,1036,1284,1536]][page]
+ const ys=[[0,248,511,770,1024],[0,254,516,772,1024]][page]
+ g.save()
+ if(axis===0)g.scale(-1,1)
  g.imageSmoothingQuality='high'
- const pad=page===2?6:2
- g.drawImage(sheet,xs[col]+pad,ys[row]+2,xs[col+1]-xs[col]-2*pad,ys[row+1]-ys[row]-4,-36,-36,72,72)
- // The Wilds artwork has a translucent matte. Steepen alpha on the cached
- // miniature, then restore opacity in highlights. No pixel reads on file://.
+ g.drawImage(sheet,xs[col]+2,ys[row]+2,xs[col+1]-xs[col]-4,ys[row+1]-ys[row]-4,-36,-36,72,72)
+ g.restore()
+ // The matte used to be amplified by repeated self-overdraw, leaving a
+ // striking white fringe and rectangular corners on several troops. Keep
+ // the original opaque character; restricted file:// readback has the
+ // bounded alpha-only fallback instead of re-amplifying the fringe.
  if(page===0){
   g.save();g.resetTransform()
-  g.globalCompositeOperation='destination-in'
-  for(let i=0;i<4;i++)g.drawImage(g.canvas,0,0)
-  g.globalCompositeOperation='source-over'
-  for(let i=0;i<4;i++)g.drawImage(g.canvas,0,0)
+  let cleaned=false
+  try{const im=g.getImageData(0,0,g.canvas.width,g.canvas.height);if(im?.data){detailMattePixels(im.data,g.canvas.width,g.canvas.height);g.putImageData(im,0,0);cleaned=true}}catch{}
+  if(!cleaned){
+   g.globalCompositeOperation='destination-in'
+   for(let i=0;i<3;i++)g.drawImage(g.canvas,0,0)
+   g.globalCompositeOperation='source-over';g.drawImage(g.canvas,0,0)
+  }
   g.restore()
  }
  return true
@@ -204,9 +235,12 @@ function detailedUnit(g,nation,axis,bow){
 function uniform(g,u,axis,nation){
  if(drawWildsArt(g,wildsUnitArt(u),axis,-37,-37,74))return true
  const regular=u.guard&&u.skin>=18&&u.skin<42
- if((regular&&(u.role===0&&nation!==6||u.role===1&&classOf(u)===1)||u.skin>=74&&u.i===1&&nation===6)
-    &&detailedUnit(g,nation,axis,regular&&u.role===1))return true
- if(!u.engine&&u.skin>=74&&axis<2&&hosts.naturalWidth)return false
+ if(regular&&(u.role===0&&nation!==6||u.role===1&&classOf(u)===1)&&detailedUnit(g,nation,axis,u.role===1))return true
+ // Faction recruits have richly equipped side-only family artwork. The
+ // generic march-hosts axial cells show unrelated armour/species colours.
+ // Route every heading through the SAME faction portrait (including fallback
+ // while it loads), with bounded projected north/south views, not a swap.
+ if(!u.engine&&u.skin>=74)return false
  const native=u.guard&&u.skin>=18&&u.skin<42
  const id=native?u.skin-18:u.i
  const page=native?Math.floor(id/12):2
@@ -222,11 +256,19 @@ function uniform(g,u,axis,nation){
  g.filter='contrast(1.09) saturate(1.06)'
  g.drawImage(sheet,left+1,cuts[row]+1,right-left-2,cuts[row+1]-cuts[row]-2,-37,-37,74,74)
  g.filter='none'
- if(!native&&u.skin>=74){
- g.fillStyle=tones[nation];g.strokeStyle='#352313';g.lineWidth=1.5
- g.beginPath();g.moveTo(-20,5);g.lineTo(-10,5);g.lineTo(-10,14);g.lineTo(-15,19);g.lineTo(-20,14);g.closePath();g.fill();g.stroke()
- }
  return true
+}
+// Side-only authored portraits have no genuine front/rear atlas cells. Keep
+// the actual helmet/weapons/colours and foot baseline; use a restrained
+// three-quarter projection instead of inventing an unrelated cartoon or
+// swapping to a generic species. Distinct signs/widths keep turns legible.
+function portraitView(g,u,axis){
+ g.save()
+ if(axis===2)g.scale(-.79,1)
+ else if(axis===3)g.scale(.86,1)
+ else if(axis===0)g.scale(-1,1)
+ portrait(g,u.skin??u.i,-35,-35,70)
+ g.restore()
 }
 function miniature(u,size=76,role=classOf(u),nativeArt=hasWildsArt(u)){
  const nation=u.nation??u.banner??(u.o===1?faction:enemy)
@@ -249,15 +291,15 @@ function miniature(u,size=76,role=classOf(u),nativeArt=hasWildsArt(u)){
  return finishMiniature(key,im,g,nation,!!siegeAtlas.naturalWidth)
  }
  if(uniform(g,u,axis,nation))return finishMiniature(key,im,g,nation)
- if(u.heading==='north'||u.heading==='south'){
- drawAxial(g,u,nation,u.heading==='north')
- return finishMiniature(key,im,g,nation)
+ const ready=!!(sheet.naturalWidth&&folk.naturalWidth&&newArt.naturalWidth&&nationals.naturalWidth&&(u.skin<74||u.skin==null||hosts.naturalWidth))
+ if(!ready&&(axis===2||axis===3)){
+  drawAxial(g,u,nation,axis===2)
+  return finishMiniature(key,im,g,nation,false)
  }
- g.scale(u.face,1)
- g.shadowColor='#fff6d0';g.shadowBlur=4*scale
+ g.shadowColor='#241e2659';g.shadowBlur=1.2*scale
  g.filter='brightness(1.2) saturate(1.16)'
- portrait(g,u.skin||u.i,-35,-35,70)
- return finishMiniature(key,im,g,nation,!!(sheet.naturalWidth&&folk.naturalWidth&&newArt.naturalWidth&&nationals.naturalWidth))
+ portraitView(g,u,axis)
+ return finishMiniature(key,im,g,nation,ready)
 }
 // Visual-only pose blending: the accepted-distance gait stays authoritative.
 // A smooth amplitude transition, rather than a hard switch between unrelated
