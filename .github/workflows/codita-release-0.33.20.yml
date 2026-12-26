@@ -1,0 +1,69 @@
+name: Publish verified Windows 0.33.20
+on:
+  push:
+    branches: ['codita/release-0.33.20']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2de0501c906d9efafea128c83db26d6d6a5df33d
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Validate version
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v0.33.20" -ne "v$version") { throw "Tag must match package.json" }
+      - name: Build x64 installer
+        run: npm run dist
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      - name: Exercise installed Windows game
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/Crown-Setup-*.exe)[0]
+          $target = Join-Path $env:RUNNER_TEMP WildsTest
+          $proc = Start-Process $setup.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Setup failed" }
+          $env:PACKAGED_GAME = Join-Path $target 'Crown of the Wilds.exe'
+          if (!(Test-Path $env:PACKAGED_GAME)) { throw "Missing application" }
+          if (!(Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Crown of the Wilds.lnk'))) { throw "Missing shortcut" }
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          node tests/electron.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+  publish:
+    needs: package
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: release
+      - name: Publish only once all update assets are present
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          test -s latest.yml && test -s *.blockmap && test -s *.exe
+          sha512sum *.exe > SHA512SUMS
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "2de0501c906d9efafea128c83db26d6d6a5df33d"
+          if gh release view v0.33.20 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo 'Release already exists'; exit 1; fi
+          gh release create v0.33.20 ./* --repo "$GITHUB_REPOSITORY" --target "2de0501c906d9efafea128c83db26d6d6a5df33d" --draft --generate-notes --title "v0.33.20"
+          gh release edit v0.33.20 --repo "$GITHUB_REPOSITORY" --draft=false --latest
