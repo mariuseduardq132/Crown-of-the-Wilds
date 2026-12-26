@@ -47,6 +47,8 @@ function drawSettlement(a,i){
   frame.iceEdge=edge
  }
  const strength=Math.min(1,a.n/a.cap)
+ // Retain a grounding shadow as the building loses strength.
+ if(quality.value!=='Low')contactShadow(c,x,y+h*.06,w*.64,h*.18)
  c.save();c.globalAlpha=((nation===1?.67:.39)+.09*Math.sin(time*.035))*strength
  c.drawImage(frame.shadow,x-w*(.566+.06*Math.sin(time*.035)),y-h*.33,w*1.5566,h*.566)
  c.restore()

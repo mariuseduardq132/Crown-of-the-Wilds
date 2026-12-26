@@ -66,7 +66,8 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise){
  const swing=Math.sin(beat),hit=u.hit>0,defend=hit||u.protect>time
  const motion=u.engine?0:walk?pace*(swing*.045+(run?.13:.052)):.016*swing
  const lean=motion+(thrust-wind*.65)*[.25,-.14,.28,-.1,.19,-.22,.13,-.15][role]-clamp(u.hit/.15,0,1)*.16
- const h=z*(1+(u.engine?0:.014*swing)-(defend?.045:0)-wind*.05)
+ const breathe=u.engine||quieterMotion.matches?0:(walk?.024:.009)*swing
+ const h=z*(1+breathe-(defend?.045:0)-wind*.05)
  c.save();c.translate(x,y)
  // Two offset support phases keep one boot planted under the hips.
  const vertical=u.heading==='north'||u.heading==='south'

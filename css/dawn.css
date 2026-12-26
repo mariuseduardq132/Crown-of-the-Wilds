@@ -165,3 +165,17 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
 #atlas .pin[hidden]{display:none}
 #atlas .pin{transform-origin:20.833% 90.625%}
 .campaignTrails circle{transform-box:fill-box;transform-origin:center}
+
+/* Material polish: maintain the existing artwork and geometry. */
+#home nav button,.realm .bar button,.realm #chapters button,.realm #continents button{
+ box-shadow:inset 0 1px 0 #ffe6ad91,inset 0 -3px 0 #21110aa8,0 3px 7px #100a07b3;
+}
+#home nav button:enabled:is(:hover,:focus-visible),.realm .bar button:enabled:is(:hover,:focus-visible){
+ border-color:#ffe0a0;
+ box-shadow:inset 0 1px 0 #fff0c8b3,inset 0 -3px 0 #21110aa8,0 4px 11px #160c08b3;
+}
+#flags .portrait{box-shadow:inset 0 0 1.1cqw #10080580,inset 0 .25cqw #ffe6ac50}
+#atlas:before{box-shadow:inset 0 0 3.8cqw #35170380,inset 0 0 .35cqw #ffe4a0b0}
+#atlas .pin:not(:disabled):focus-visible{outline:2px solid #fff2c0;outline-offset:3px}
+#atlas .pin:not(:disabled):hover i{filter:brightness(1.15)}
+#game #tabs button.on{box-shadow:inset 0 1px 0 #ffe6ad91,inset 0 -3px 0 #3c150a90,0 0 5px #b9783b60}
