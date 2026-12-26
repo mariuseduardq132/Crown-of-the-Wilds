@@ -166,7 +166,7 @@ const assert=require('node:assert')
  await w.getByRole('button',{name:'Save I',exact:true}).click();
  assert(await w.evaluate(()=>JSON.parse(campaignStore.getItem(keyOf('I'))).sideMission===3));
  assert(await w.getByRole('button',{name:'Export JSON',exact:true}).isVisible());
- await w.getByRole('button',{name:'Load I',exact:false}).click();
+ await w.getByRole('button',{name:/^Load I ·/}).click();
  assert(await w.evaluate(()=>sideMission===3&&level===sideLevels[3]));
  console.log('PASS all 16 optional mission saves, real in-battle slot and export UI');
 

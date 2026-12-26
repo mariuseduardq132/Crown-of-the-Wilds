@@ -79,7 +79,7 @@ with sync_playwright() as pw:
  t.get_by_role('button',name='Save I',exact=True).tap()
  assert t.evaluate("JSON.parse(campaignStore.getItem(keyOf('I'))).sideMission===3")
  assert t.get_by_role('button',name='Export JSON',exact=True).is_visible()
- t.get_by_role('button',name='Load I',exact=False).tap()
+ t.get_by_role('button',name=re.compile(r'^Load I ·')).tap()
  assert t.evaluate('sideMission===3&&level===sideLevels[3]')
  assert not errors,errors
  print('PASS',engine,'16 real optional mission roundtrips and in-battle save controls',flush=True)
