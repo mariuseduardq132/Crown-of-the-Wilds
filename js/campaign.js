@@ -279,6 +279,7 @@ function applyProvinces(layer,won,animate){
   if(veil)spreadProvince(veil,surface,layer.pins[turn],x,y)
  }
  layer.count=won;layer.claimed=claimed
+ paintAtlasAtmosphere(layer)
 }
 function spreadProvince(veil,surface,[px,py],x,y){
  const {width:w,height:h}=surface
@@ -303,6 +304,77 @@ function spreadProvince(veil,surface,[px,py],x,y){
   requestAnimationFrame(expand)
  }
  requestAnimationFrame(expand)
+}
+// Ambient details follow the painted map, including the artwork of conquered
+// provinces. Coordinates use the original 720 × 405 illustration space. The
+// water corridors are hand-inspected; a glint must also fit in visible water.
+const atlasWaterAreas=[
+ [[225,79,280,96,3,2.4],[119,128,146,153,2,1.3],[91,153,128,162,2,1.4],
+  [139,165,180,185,2,1.25],[199,159,230,174,3,1.7],[193,232,224,242,2,2.1],
+  [209,333,238,347,3,2.1],[449,225,506,240,3,2.4],[478,331,516,347,3,2.2],
+  [509,174,542,202,2,1.3],[635,143,681,160,2,2.5]],
+ [[450,102,490,122,3,2.1],[525,106,586,117,3,2.6],[623,125,697,157,3,2.6],
+  [196,217,264,248,3,1.2],[248,250,284,286,3,1.25],[237,351,281,378,3,1.45],
+  [389,277,439,310,3,1.4],[413,217,442,254,2,1.3],[517,319,589,359,3,2.7],
+  [493,350,536,365,2,2.4],[464,41,521,78,2,2.6]]
+]
+// Only visible chimney caps or already-painted smoke outlets. Do not animate
+// roof peaks, towers, volcanoes or houses without a discernible chimney.
+const atlasSmokeAnchors={wilds:[[192.7,154.6,1]],shores:[],
+ 3:[[191.5,156.8,.85]],
+ 4:[[127.8,36.1,1.25],[96.1,196.8,1.2],[598.7,29.3,1.05],[624.7,216.7,1.15],[412.4,42.4,.75]]}
+function atlasAmbienceClaimed(layer,x,y){
+ const px=Math.floor(x*layer.w/720)>>1,py=Math.floor(y*layer.h/405)>>1
+ // Reuse the exact ownership grid after provinceMasks has aligned sites.
+ return !!layer.claimed?.[layer.owners[py*layer.cols+px]-1]
+}
+function atlasPaintedWater([r,g,b]){
+ // Saturated blue/teal pigment, not purple crystal, pale ice or warm shore.
+ return g>=54&&b>=77&&g-r>=10&&b-r>=26&&b>=g*.72
+}
+function atlasAmbiencePixel(layer,x,y){
+ const px=Math.floor(x*layer.w/720),py=Math.floor(y*layer.h/405)
+ if(px<0||py<0||px>=layer.w||py>=layer.h)return false
+ const data=(atlasAmbienceClaimed(layer,x,y)?layer.land:layer.base).data,k=(py*layer.w+px)*4
+ return atlasPaintedWater([data[k],data[k+1],data[k+2]])
+}
+function atlasAtmospherePlan(layer){
+ const continent=layer.f>=4?'shores':'wilds',ripples=[]
+ for(const [left,top,right,bottom,count,width] of atlasWaterAreas[Number(layer.f>=4)]){
+  const candidates=[]
+  for(let y=top+1;y<bottom-1;y+=2)for(let x=left+width+1;x<right-width-1;x+=2.5){
+   let wet=true
+   // A conservative 3×5 sample keeps highlights off the banks even where
+   // a province border crosses a river. No additional readback of the atlas.
+   for(const dy of [-.6,0,.6])for(const dx of [-1,-.5,0,.5,1]){
+    if(!atlasAmbiencePixel(layer,x+dx*width,y+dy)){wet=false;break}
+   }
+   if(wet)candidates.push([x,y,width])
+  }
+  // Stable, locally spaced glints: no RNG, no moving stroke outside a river.
+  const rank=([x,y])=>Math.sin(x*12.9898+y*78.233)*43758.5453%1
+  candidates.sort((a,b)=>rank(a)-rank(b))
+  let added=0
+  for(const p of candidates){
+   if(ripples.some(q=>(q[0]-p[0])**2+(q[1]-p[1])**2<49))continue
+   ripples.push(p);if(++added===count)break
+  }
+ }
+ const smoke=[...(atlasSmokeAnchors[continent]||[]).filter(([x,y])=>!atlasAmbienceClaimed(layer,x,y)),
+  ...(atlasSmokeAnchors[layer.f]||[]).filter(([x,y])=>atlasAmbienceClaimed(layer,x,y))]
+ return {ripples,smoke}
+}
+function paintAtlasAtmosphere(layer){
+ atlas.querySelector('.atlasAtmosphere')?.remove()
+ const {ripples,smoke}=atlasAtmospherePlan(layer)
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.classList.add('atlasAtmosphere');svg.setAttribute('viewBox','0 0 720 405')
+ svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
+ const glints=ripples.map(([x,y,w],i)=>`<path class="atlasRipple" style="--phase:-${(i*.83%5).toFixed(2)}s;--pace:${(3.8+i%5*.47).toFixed(2)}s" d="M${x-w} ${y}Q${x} ${y-.65} ${x+w} ${y}"/>`).join('')
+ const chimneys=smoke.map(([x,y,size],i)=>`<g transform="translate(${x} ${y}) scale(${size})">${[0,1,2].map(j=>`<ellipse class="atlasSmoke" style="--phase:-${(j*1.7+i*.79).toFixed(2)}s" cx="0" cy="0" rx="1.7" ry="1.05" fill="url(#atlasSmokeTone)"/>`).join('')}</g>`).join('')
+ svg.innerHTML='<defs><radialGradient id="atlasSmokeTone"><stop stop-color="#f2f1e7" stop-opacity=".87"/><stop offset=".55" stop-color="#dce1dc" stop-opacity=".58"/><stop offset="1" stop-color="#d5d9d4" stop-opacity="0"/></radialGradient></defs>'+glints+chimneys
+ // This goes over the canvas but below reveal veils, roads and mission flags.
+ layer.surface.after(svg)
 }
 async function paintConquests(f,ch,done){
  const won=clamp(done,0,12)
@@ -339,7 +411,7 @@ async function paintConquests(f,ch,done){
   owner[j*cols+i]=plan((200*i+100*dx)/w,(200*j+100*dy)/h)
  }
  const sites=occupiedVillages(f,ch,16,w,h,plan)
- const layer={f,ch,surface,base,land,count:0,pins:campaignPins(f,ch),...provinceMasks(owner,cols,rows,sites,w,h)}
+ const layer={f,ch,surface,base,land,owners:owner,count:0,pins:campaignPins(f,ch),...provinceMasks(owner,cols,rows,sites,w,h)}
  atlasLayer=layer
  applyProvinces(layer,won,animate)
  surface.dataset.ready='true'

@@ -23,3 +23,13 @@
 #expansionDialog :is(input,textarea){display:block;box-sizing:border-box;width:100%;margin:8px auto;padding:10px;background:#1f140e;color:#ffe9ba;border:1px solid #b88e4e;border-radius:6px;font-size:16px}
 #expansionDialog output{display:block;color:#ffb390}
 #expansionDialog small,#expansionDialog>button{display:block;margin:12px auto}
+
+/* Painterly ambient glints and chimney wisps. Separate from interactive map
+   overlays so the pin hitboxes, province artwork and pan/zoom stay intact. */
+#atlas .atlasAtmosphere{inset:0;pointer-events:none;overflow:hidden}
+.atlasRipple{fill:none;stroke:#e2fcfa;stroke-width:.7;stroke-linecap:round;opacity:0;animation:atlasRiverLight var(--pace,4.7s) ease-in-out infinite var(--phase,0s)}
+.atlasSmoke{opacity:0;transform-box:fill-box;transform-origin:center;animation:atlasChimney 5.2s ease-out infinite var(--phase,0s)}
+@keyframes atlasRiverLight{0%,100%{opacity:0}32%{opacity:.57}64%{opacity:.18}}
+@keyframes atlasChimney{0%{transform:translate(0,0) scale(.5);opacity:0}15%{opacity:.62}60%{opacity:.36}100%{transform:translate(5px,-10px) scale(2.5);opacity:0}}
+.stillMenus #atlas .atlasAtmosphere{display:none}
+@media(prefers-reduced-motion:reduce){#atlas .atlasAtmosphere{display:none}}

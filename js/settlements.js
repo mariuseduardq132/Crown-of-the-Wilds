@@ -198,7 +198,11 @@ function treeArt(g,p,animated=false){
  const unit=woodland.width/4
  const left=animated?-w/2:x-w/2,top=animated?-w*.98:y-w*.62
  if(p.biome===7){g.save();g.filter='hue-rotate(135deg) saturate(.8) brightness(1.37)'}
- if(unit)g.drawImage(woodland,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,left,top,w,w)
+ if(unit){
+  const light=[1,7].includes(p.biome)?'#deefff1c':'#ffeab21f'
+  const tree=sceneryFrame(woodland,i+':'+Number(p.biome===7),(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28')
+  g.drawImage(tree,left,top,w,w)
+ }
  if(p.biome===7)g.restore()
 
 }
