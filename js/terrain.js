@@ -133,9 +133,69 @@ function plan(){
  if(a.d+b.d<paths[i][j].d)paths[i][j]={d:a.d+b.d,p:a.p.concat(b.p.slice(1))}
  }
 }
+// Small, seamless world-space material tiles. The hashed noise is independent
+// of the game's random stream, and the two rasters are created only once.
+function surfaceGrainPixels(size,road){
+ const pixels=new Uint8ClampedArray(size*size*4)
+ const hash=(x,y,n)=>{
+  let p=Math.imul(x%n+73,374761393)^Math.imul(y%n+97,668265263)^Math.imul(n,1274126177)
+  p=Math.imul(p^(p>>>13),1274126177)
+  return ((p^(p>>>16))>>>0)/4294967295-.5
+ }
+ // Cache the lattice and interpolation coordinates for each octave, so
+ // the initial bake does not recompute the same hashes thousands of times.
+ const octave=n=>{
+  const stride=n+1,grid=new Float32Array(stride*stride)
+  for(let y=0;y<=n;y++)for(let x=0;x<=n;x++)grid[y*stride+x]=hash(x,y,n)
+  const steps=new Uint16Array(size),ease=new Float32Array(size)
+  for(let x=0;x<size;x++){
+   const u=x*n/size,i=Math.floor(u),a=u-i
+   steps[x]=i;ease[x]=a*a*(3-2*a)
+  }
+  return {stride,grid,steps,ease}
+ }
+ const noise=(x,y,l)=>{
+  const i=l.steps[y]*l.stride+l.steps[x],a=l.ease[x],b=l.ease[y]
+  const top=l.grid[i]*(1-a)+l.grid[i+1]*a
+  const bottom=l.grid[i+l.stride]*(1-a)+l.grid[i+l.stride+1]*a
+  return top*(1-b)+bottom*b
+ }
+ const fields=(road?[5,19,53]:[3,11,31]).map(octave)
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const k=(y*size+x)*4
+  // Broad worn patches, irregular aggregate, then the fine mineral grain.
+  const value=noise(x,y,fields[0])*.51+noise(x,y,fields[1])*.33+noise(x,y,fields[2])*.17+hash(x,y,size)*(road?.28:.12)
+  const light=value>0
+  pixels[k]=light?239:43;pixels[k+1]=light?225:38;pixels[k+2]=light?201:36
+  pixels[k+3]=Math.min(road?88:36,Math.abs(value)*(road?249:78))
+ }
+ return pixels
+}
+const surfaceTiles=[]
+function surfaceGrain(g,road=false){
+ const i=Number(road)
+ if(!surfaceTiles[i]){
+  const tile=document.createElement('canvas');tile.width=tile.height=128
+  const p=tile.getContext('2d'),image=p.createImageData(128,128)
+  image.data.set(surfaceGrainPixels(128,road));p.putImageData(image,0,0)
+  surfaceTiles[i]=tile
+ }
+ const pattern=g.createPattern(surfaceTiles[i],'repeat')
+ pattern.setTransform(new DOMMatrix().scale(road?.5:1))
+ return pattern
+}
+function terrainFinish(g){
+ // The painted biomes stay visible. A muted granular wash and directional
+ // light make bare ground less uniformly flat, before roads or scenery.
+ g.save();g.fillStyle=surfaceGrain(g);g.fillRect(0,0,640,332)
+ const light=g.createLinearGradient(0,0,640,332)
+ light.addColorStop(0,'#ffe9b619');light.addColorStop(.4,'#ffe9b605')
+ light.addColorStop(.62,'#142d3e00');light.addColorStop(1,'#142d3e17')
+ g.fillStyle=light;g.fillRect(0,0,640,332);g.restore()
+}
 function landscape(){
  const ground=document.createElement('canvas');ground.width=pilot()?1672:1920;ground.height=Math.round(ground.width*332/640)
- const g=ground.getContext('2d',{willReadFrequently:true});g.scale(ground.width/640,ground.height/332);paintLands(g);prepareSites(g);soilRelief(g)
+ const g=ground.getContext('2d',{willReadFrequently:true});g.scale(ground.width/640,ground.height/332);paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g)
  if(pilot()){
   propCache.clear()
   pilotBase=document.createElement('canvas')
@@ -167,16 +227,57 @@ function roadPaint(g){
  g.lineJoin=g.lineCap='round'
  const surface=roadSurface(g)
  const roads=lanes.map(l=>l.start==null?l:l.slice(l.start,l.end+1))
+ // Broken dust and stone shoulders extend just past the continuous stroke.
+ // Their width varies along the route, but the road's actual width never does.
+ g.save()
+ for(const lane of roads)for(let j=2;j<lane.length-2;j+=3){
+  const p=lane[j],v=lane[j+1],a=lane[j-1],dx=v.x-a.x,dy=v.y-a.y,d=Math.hypot(dx,dy)
+  if(!d)continue
+  const theta=Math.atan2(dy,dx)
+  for(const side of [-1,1]){
+   const offset=side*(ROAD*.49+1.6*Math.sin(p.x*.39+p.y*.27+side))
+   const x=p.x-dy*offset/d,y=p.y+dx*offset/d
+   g.fillStyle=geology[landAt(x,y)][1]+'37'
+   g.beginPath();g.ellipse(x,y,3.8+1.9*Math.sin(x*.31+y*.12),2.6,theta,0,Math.PI*2);g.fill()
+   g.fillStyle=roadMetals[landAt(x,y)]+'58'
+   g.beginPath();g.ellipse(x-dy*side*.3/d,y+dx*side*.3/d,3.5,1.9,theta,0,Math.PI*2);g.fill()
+  }
+ }
+ g.restore()
  // Stroke every branch together so the shoulders stay outside the junctions.
  g.beginPath()
  for(const lane of roads){
   g.moveTo(lane[0].x,lane[0].y)
   for(const q of lane)g.lineTo(q.x,q.y)
  }
- for(let [w,k] of [[ROAD+5,'#482b1633'],[ROAD+2,'#81614066'],[ROAD,'#b89770a6'],[ROAD-3,'#ceae84be'],[ROAD-7,'#ceac88bb'],[ROAD-11,'#dabb94ae']]){g.strokeStyle=k;g.lineWidth=w;g.stroke()}
+ for(let [w,k] of [[ROAD+5,'#482b1628'],[ROAD+2,'#81614051'],[ROAD,'#b8977096'],[ROAD-3,'#ceae84be'],[ROAD-7,'#ceac88bb'],[ROAD-11,'#dabb9494']]){g.strokeStyle=k;g.lineWidth=w;g.stroke()}
  g.save();g.strokeStyle=surface
  for(const [w,alpha] of [[ROAD+1,.32],[ROAD-2,.67],[ROAD-5,.72]]){
   g.lineWidth=w;g.globalAlpha=alpha;g.stroke()
+ }
+ g.restore()
+ // The aggregate follows the whole road network in world space, avoiding
+ // the seams of per-segment textures; softly fade it into the shoulders.
+ g.save();g.strokeStyle=surfaceGrain(g,true)
+ g.globalAlpha=.38;g.lineWidth=ROAD+3;g.stroke()
+ g.globalAlpha=.96;g.lineWidth=ROAD-3;g.stroke();g.restore()
+ // Soft wheel wear is continuous through bends rather than a chain of little
+ // rectangles. Stop the tracks short of shared junctions and gate paving.
+ g.save()
+ for(const side of [-1,1]){
+  g.beginPath()
+  for(const lane of roads){
+   let started=false
+   for(let j=3;j<lane.length-3;j++){
+    const p=lane[j],a=lane[j-1],b=lane[j+1],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)
+    if(!d)continue
+    const offset=side*(4.35+.48*Math.sin(p.x*.11+p.y*.19))
+    const x=p.x-dy*offset/d,y=p.y+dx*offset/d
+    if(started)g.lineTo(x,y);else{g.moveTo(x,y);started=true}
+   }
+  }
+  g.strokeStyle='#513e3225';g.lineWidth=2.65;g.stroke()
+  g.strokeStyle='#66513b28';g.lineWidth=1.0;g.stroke()
  }
  g.restore()
  // Draw each driveway only once, regardless of the number of outgoing roads.
@@ -230,12 +331,12 @@ function roadPaint(g){
  for(let j=1;j<lane.length;j++){
  const a=lane[j-1],b=lane[j],d=dist(a,b)
  if(!d)continue
- const join=nearJoin(a,lane)
+ const join=nearJoin(a,lane),stone=geology[landAt(a.x,a.y)]
  g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x))
  for(let side of [-1,1]){
  for(let l=0;l<d*4;l++){
  const offset=rand()*11,xx=rand()*d,yy=side*offset
- g.fillStyle=l%3?'#69382026':'#ffedc845'
+ g.fillStyle=l%3?stone[1]+'38':stone[2]+'69'
  g.beginPath();g.ellipse(xx,yy,.3+rand()*1.7,.2+rand()*.63,rand()*.5,0,7);g.fill()
  }
  if(join)continue
@@ -248,15 +349,14 @@ function roadPaint(g){
   g.fillStyle=verge[2]+'ae';g.fillRect(-width*.8,edge-.5,width*1.35,.46)
  }
  // Road masonry and soil speckles reflect the local stone.
- const material=landAt(a.x,a.y),stone=geology[material]
  if(j%2===0){
   g.fillStyle=stone[1]+'55'
   g.fillRect(0,side*7,d*.85,.85)
   g.fillStyle=stone[2]+'a8';g.fillRect(0,side*7-.33,d*.78,.38)
  }
  const rut=side*4+.3*Math.sin(j*.5)
- g.fillStyle='#77432228';g.fillRect(0,rut,d+.2,1.1)
- g.fillStyle='#fff4c044';g.fillRect(0,rut+1,d,.4)
+ g.fillStyle=stone[1]+'22';g.fillRect(0,rut,d+.2,1.1)
+ g.fillStyle=stone[2]+'62';g.fillRect(0,rut+1,d,.4)
  for(let m=0;m<d*2;m++){
  const x=rand()*d,y=side*(ROAD/2-2+rand()*4),w=.4+rand()*1.7
  g.fillStyle='#49372b66';g.fillRect(x,y,w,w*.69)
