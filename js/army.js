@@ -317,7 +317,8 @@ const neighborOffsets=[0,-1,1,-84,84,83,-83,85,-85]
 const cellOf=(x,y)=>(x>>3)+1+84*((y>>3)+1)
 function freeSpot(u,x,y){
  if(x<5||x>635||y<9||y>327||inStream(x,y)||blocked[indexAt({x,y})])return false
- const k=cellOf(x,y),gap=42,paved=onRoadAt(x,y)
+ const k=cellOf(x,y),gap=42,paved=onRoadAt(x,y)||typeof guardianSpurAt==="function"&&guardianSpurAt(x,y)&&
+  (guardianDestination(u.dest)||guardianSpurAt(u.x,u.y))
  // The waiting front rank must not seal its own gate.
  const gate=u.post!=null?nodes[u.post]:u.dest
  const arriving=gate?.o===u.o&&(gate.x-x)**2+(gate.y-y)**2<45*45
@@ -436,6 +437,9 @@ function dispatchClick(p){
  const soldier=badge?.unit||team.filter(u=>!sheltered(u)&&u.o===1&&dist(u,p)<6).sort((a,b)=>dist(p,a)-dist(p,b))[0]
  if(soldier&&(!a||badge||dist(soldier,p)<3)){
  selectUnits(expandSquads([soldier]));casting=false;mode='Recruit'
+ }else if(typeof guardianHit==="function"&&guardianHit(p)){
+ if(selected){sendFormation(p,null);return}
+ alertGame("Neutral guardian · Select a squad, then tap the guardian.");dirty=true;ui();return
  }else if(selectPlot(p)){return
  }else if(selected){
  if(a&&selected.inside===i){selectUnits([]);sel=i;openMarket(a);dirty=true;ui();return}

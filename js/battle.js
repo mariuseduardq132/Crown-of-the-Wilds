@@ -15,7 +15,7 @@ function begin(){
  run=false
  stock=[100,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Realm';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
  learn=roster.map(()=>({rank:0,xp:0,branch:0}))
- for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();layoutPlots();for(const a of nodes)a.n=a.cap
+ for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();layoutPlots();spawnGuardian();for(const a of nodes)a.n=a.cap
  if(session==='Tutorial')resetLesson()
  stageTerrain()
  ui()
@@ -132,6 +132,7 @@ function tick(dt){
  soldierStep(u,dt)
  }
  separate(dt)
+ guardianTick()
  admitSquads()
  for(let u of team)if(u.o==1&&u.hp<=0){state.loss++;state.morale=Math.max(15,state.morale-.6)}
  for(const u of team)if(u.o>1&&u.hp<=0){const b=state.realms?.[u.o]||state;b.enemyMorale=Math.max(15,(b.enemyMorale??80)-.6)}

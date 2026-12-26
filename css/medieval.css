@@ -41,7 +41,8 @@ body:has(#game:not([hidden])) #battleMenu{display:block;border-block:1px solid #
 #game #gold canvas{width:2.55cqw}
 #game #objective,#game #clockBar,#game #score{background:#25170eeb;color:#ffdf96;border:1px solid #c39952;text-shadow:0 1px #000;pointer-events:none}
 #game #score{position:absolute;bottom:1%;right:1%;font:bold 1.18cqw Georgia;padding:.38cqw .7cqw;border-radius:6px}
-#game #map{filter:saturate(1.12) contrast(1.03)}
+/* Scene-light overlays and the baked terrain tone curve replace the old full-screen saturation filter. */
+#game #map{filter:none}
 #game #hint{display:none}
 #game #dock{background:var(--oak);border:3px ridge #c29653;padding:.6cqw .9cqw}
 #game #shop button{background:radial-gradient(ellipse at top,#6f5132,#231610);border-color:#a47b40;color:#ffedc5}

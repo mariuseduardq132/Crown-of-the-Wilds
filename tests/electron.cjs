@@ -58,6 +58,41 @@ const assert=require('node:assert')
  await w.click('.pin.active')
  assert(await w.evaluate(()=>time===0&&!team.length&&!localStorage.getItem(keyOf('auto'))))
  await w.screenshot({path:'desktop-test.png'})
+ // Optional neutral encounter is a real interactive route, not a victory node.
+ await w.evaluate(()=>{battle(4);fog.checked=false;quality.value='High'})
+ await w.waitForFunction(()=>ground&&state.guardian&&guardianSprite&&pendingArt.length===0,{timeout:30000})
+ const fresh=await w.evaluate(()=>JSON.parse(JSON.stringify(capture())))
+ const prep=await w.evaluate(()=>{
+  const g=state.guardian,a=nodes[state.origin];stock[0]=300
+  const list=[]
+  for(let i=0;i<9;i++){const u=spawn(a,3);list.push(u);enter(u,a)}
+  organise(list);selectUnits(list)
+  dispatchClick({x:g.x,y:g.y-10})
+  run=false;ai=9999
+  return {ordered:list.every(u=>guardianDestination(u.dest)),formations:formations.size,save:JSON.parse(JSON.stringify(capture()))}
+ })
+ assert(prep.ordered&&prep.formations>0,'Guardian tap did not issue actual squad orders')
+ const journey=await w.evaluate(()=>{
+  const g=state.guardian,initial=g.hp,n=nodes.length
+  for(let i=0;i<2200&&!g.claimed&&team.some(u=>u.o===1)&&!end;i++)tick(.05)
+  return {initial,hp:g.hp,claimed:g.claimed,sites:nodes.length,originalSites:n,units:team.filter(u=>u.o===1).length}
+ })
+ console.log('Guardian journey:',journey)
+ assert(journey.claimed&&journey.hp===0&&journey.sites===journey.originalSites,'Guardian did not defeat correctly or changed victory sites')
+ if(journey.claimed){
+  const cleared=await w.evaluate(()=>JSON.parse(JSON.stringify(capture())))
+  await w.evaluate(save=>restore(save),cleared)
+  assert(await w.evaluate(()=>state.guardian.claimed&&state.guardian.hp===0))
+ }
+ await w.evaluate(save=>restore(save),prep.save)
+ assert(await w.evaluate(()=>state.guardian&&team.filter(u=>u.o===1).every(u=>guardianDestination(u.dest))))
+ delete fresh.state.guardian
+ await w.evaluate(save=>restore(save),fresh)
+ assert(await w.evaluate(()=>state.guardian===undefined),'Legacy save unexpectedly gains guardian')
+ await w.evaluate(()=>{battle(4);fog.checked=false;view.z=2})
+ await w.waitForFunction(()=>ground&&state.guardian&&guardianSprite)
+ await w.screenshot({path:'guardian-test.png'})
+ console.log('PASS optional guardian, movement and save migration')
  await w.keyboard.press('Escape');await w.click('#leaveBattle');await w.waitForSelector('#start')
  console.log('PASS')
  } finally{await app.close()}

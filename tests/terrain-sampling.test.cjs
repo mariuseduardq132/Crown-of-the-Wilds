@@ -20,7 +20,7 @@ test('close zoom detail only builds after camera settles, reuses its viewport ti
  const s=src('terrain'),start=s.indexOf('// Native-source close zoom'),end=s.indexOf('function drawPilotGround',start)
  let builds=0,draws=0,created=0,now=100,sample=[]
  const g={setTransform(...a){sample=a}}
- const context=vm.createContext({quality:{value:'High'},view:{x:140,y:55,z:2.6},fadingGround:null,ground:{},detailTile:null,lastCamera:'',stableAt:0,seed:123,map:{width:1920,height:996},c:{save(){},restore(){},resetTransform(){},drawImage(){draws++}},document:{createElement(){created++;return {getContext:()=>g}}},performance:{now:()=>now},paintLands(){builds++},prepareSites(){},soilRelief(){},terrainFinish(){},roadPaint(){context.seed=999},decorate(){}})
+ const context=vm.createContext({quality:{value:'High'},view:{x:140,y:55,z:2.6},fadingGround:null,ground:{},detailTile:null,lastCamera:'',stableAt:0,seed:123,map:{width:1920,height:996},c:{save(){},restore(){},resetTransform(){},drawImage(){draws++}},document:{createElement(){created++;return {getContext:()=>g}}},performance:{now:()=>now},paintLands(){builds++},prepareSites(){},soilRelief(){},terrainFinish(){},roadPaint(){context.seed=999},guardianTrailArt(){},decorate(){}})
  vm.runInContext(s.slice(start,end),context)
  const draw=()=>vm.runInContext('drawZoomGround(7.8)',context)
  draw();assert.equal(builds,0);assert.equal(draws,1)

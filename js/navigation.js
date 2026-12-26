@@ -40,6 +40,7 @@ function center(i){return {x:i%80*8+4,y:Math.floor(i/80)*8+4}}
 // Only explicit road orders use a centreline anchor. Spells and combat keep their own targets.
 function movementTarget(p,site){
  if(site&&nodes.includes(site))return site
+ if(typeof guardianHit==="function"&&guardianHit(p))return state.guardian.approach
  if(p.x<0||p.y<0||p.x>=640||p.y>=332||!onRoadAt(p.x,p.y)||inStream(p.x,p.y))return null
  let best=Infinity,point=null
  for(const l of lanes)for(let k=0;k<l.length;k++){
@@ -109,6 +110,18 @@ function roadRoute(a,b){
  return result
 }
 function astar(a,b){
+ if(typeof guardianDestination==="function"&&guardianDestination(b)){
+  const g=state.guardian
+  if(dist(a,g.approach)<.05)return [{...g.approach}]
+  return [...astar(a,g.anchor),{...g.approach}]
+ }
+ // A squad departing the optional clearing rejoins its real road at the
+ // same entrance, rather than snapping across a nearby unrelated bend.
+ if(typeof guardianSpurAt==="function"&&state?.guardian&&!onRoadAt(a.x,a.y)){
+  const g=state.guardian
+  if(dist(a,g.anchor)>.05&&(guardianSpurAt(a.x,a.y)||dist(a,g.approach)<23)&&straight(a,g.anchor))
+   return [{...g.anchor},...astar(g.anchor,b)]
+ }
  let lane=roadRoute(a,b)
  // A through route must not walk up a driveway and immediately back out.
  if(lane&&session==='Story'){
@@ -187,16 +200,10 @@ function sight(){
 function seen(a){return a.castle!=null||!fog.checked||a.o==1||lights?.some(v=>dist(a,v)<(v.castle?99:state.tech>=3?90:74))}
 function veilMap(){
  c.save()
- const night=.135*(1-Math.cos(time*.035))
- c.fillStyle='rgba(9,13,64,'+night+')';c.fillRect(0,0,640,332)
-
- if(quality.value!='Low'){
- for(let j=0;j<80;j++){
- let x=(time*8+j*53)%640
- if(crossings.some(p=>Math.abs(p.x-x)<12))continue
- c.fillStyle='#cef7ff75';c.fillRect(x,waterY(x)+Math.sin(time+j)*3,2,.4)
- }
- }
+ const night=sceneLighting(time,pilotMotion()).dusk*.18
+ c.fillStyle='rgba(15,18,53,'+night+')';c.fillRect(0,0,640,332)
+ // The water already receives clipped, moving highlights in currentArt;
+ // do not draw a second screen-wide set over labels and units.
  c.restore()
 }
 // Shared reverse routes for units that get separated from their column.

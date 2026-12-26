@@ -11,7 +11,7 @@ const scenario=new Function(`
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
  const noop=()=>{},sheltered=u=>u.inside>=0
  const astar=(a,b)=>[b],operational=()=>true
- const yieldAt=()=>0,upkeep=noop,strategy=noop,respondToSieges=noop,recoverGarrisons=noop,regroup=noop,rebuild=noop,updateRanks=noop,siegeTick=noop,fieldMedicine=noop,defendPost=()=>false,separate=noop,admitSquads=noop,waveMode=()=>false,owned=()=>[nodes[0]],finish=noop,ui=noop,selectUnits=noop
+ const yieldAt=()=>0,upkeep=noop,strategy=noop,respondToSieges=noop,recoverGarrisons=noop,regroup=noop,rebuild=noop,updateRanks=noop,siegeTick=noop,fieldMedicine=noop,defendPost=()=>false,separate=noop,guardianTick=noop,admitSquads=noop,waveMode=()=>false,owned=()=>[nodes[0]],finish=noop,ui=noop,selectUnits=noop
  let calls
  const straight=()=>true,passage=(u,b)=>b,besiege=u=>calls.push(['siege',u.id]),nearest=u=>u.engage?team.find(t=>t.o!==u.o):null
  const fight=(u,t)=>calls.push(['fight',u.id,t.id]),soldierStep=u=>calls.push(['step',u.id])

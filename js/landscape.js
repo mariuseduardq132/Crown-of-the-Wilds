@@ -30,6 +30,77 @@ function contactShadow(g,x,y,w,h){
  }
  g.drawImage(contactTexture,x-w,y-h,w*2,h*2)
 }
+// Shared 2D light profile. No render effect advances the simulation clock.
+// Reduced motion leaves shadow geometry and decorative flicker stationary.
+function sceneLighting(now,animate=true){
+ const t=Math.max(0,Number.isFinite(now)?now:0),clock=animate?t:0,angle=clock*.035
+ const dusk=(1-Math.cos(t*.035))*.5
+ return {clock,dusk,dx:.16+.25*Math.sin(angle),dy:.075+.045*(1-Math.cos(angle)),spread:1+.16*(1-Math.cos(angle)),cast:.43-.12*dusk}
+}
+function actorShadow(g,x,y,w,h,light,layered=false){
+ // The soft projected portion follows the light; a tight occlusion footprint
+ // stays attached to the actor's feet regardless of direction or motion.
+ const opacity=g.globalAlpha
+ if(layered){
+  g.globalAlpha=opacity*light.cast
+  contactShadow(g,x+w*light.dx*1.6,y+h*light.dy,w*light.spread,h*.94)
+ }
+ g.globalAlpha=opacity*.82
+ contactShadow(g,x,y,w*(layered?.65:.92),h*.88)
+ g.globalAlpha=opacity
+}
+// A separable-looking soft edge made of bounded, cached silhouette taps.
+// This also works on iOS/embedded Canvas implementations lacking filter blur.
+function bakedSoftShadow(g,shade){
+ g.save();const opacity=g.globalAlpha;g.globalCompositeOperation='source-over'
+ for(const [radius,strength] of [[8,.066],[3.6,.105]]){
+  g.globalAlpha=opacity*strength
+  for(let i=0;i<8;i++){
+   const angle=i*Math.PI/4;g.drawImage(shade,Math.cos(angle)*radius,Math.sin(angle)*radius)
+  }
+ }
+ g.globalAlpha=opacity*.36;g.drawImage(shade,0,0);g.restore()
+}
+// Selective luminance bloom: cached soft sprites, never blur the entire game
+// canvas or its labels. A fixed-size cache also handles faction-colour lights.
+const bloomFrames=new Map()
+function bloomFrame(tone){
+ const key=/^#[0-9a-f]{6}$/i.test(tone)?tone.toLowerCase():'#ffbf79'
+ if(bloomFrames.has(key))return bloomFrames.get(key)
+ if(bloomFrames.size>=18)bloomFrames.delete(bloomFrames.keys().next().value)
+ const tile=document.createElement('canvas');tile.width=tile.height=64
+ const g=tile.getContext('2d'),fade=g.createRadialGradient(32,32,0,32,32,32)
+ fade.addColorStop(0,key+'c4');fade.addColorStop(.21,key+'8c')
+ fade.addColorStop(.47,key+'3e');fade.addColorStop(.73,key+'15');fade.addColorStop(1,key+'00')
+ g.fillStyle=fade;g.fillRect(0,0,64,64);bloomFrames.set(key,tile);return tile
+}
+function bloomSpot(g,x,y,w,h,tone){
+ if(w>0&&h>0)g.drawImage(bloomFrame(tone),x-w,y-h,w*2,h*2)
+}
+function lightVisible(x,y,r){
+ return x+r>=view.x&&x-r<=view.x+640/view.z&&y+r>=view.y&&y-r<=view.y+332/view.z
+}
+// Low, layered ground mist gives a 2D approximation of volume without
+// obscuring banners, units or text; it is composited below the army layer.
+function groundMistPass(){
+ if(quality.value==='Low')return
+ const high=quality.value==='High',count=high?(touchPlots.matches?3:4):2
+ const sky=sceneLighting(time,pilotMotion())
+ c.save();c.globalCompositeOperation='screen'
+ for(let i=0;i<count;i++){
+  const x=(level*37+i*179+sky.clock*(1.15+i*.18))%780-50
+  const y=region.flow?waterY(x)+7+5*Math.sin(i*2.7):42+i*82+5*Math.sin(level+i)
+  const zone=landAt(Math.max(0,Math.min(639,x)),Math.max(0,Math.min(331,y)))
+  if(!region.flow&&zone!==3&&zone!==7)continue
+  const w=region.flow?75+i*7:98+i*8,h=region.flow?12+i*2:21+i*3
+  if(!lightVisible(x,y,w))continue
+  const tone=zone===3?'#c2afc5':zone===7?'#c2cbed':'#b9d8d8'
+  const strength=(region.flow?.05:.07)+sky.dusk*.026+((zone===3||zone===7)?.018:0)
+  c.globalAlpha=strength;bloomSpot(c,x,y,w,h,tone)
+  if(high){c.globalAlpha=strength*.53;bloomSpot(c,x+17,y+4,w*.63,h*.69,tone)}
+ }
+ c.restore()
+}
 // Keep the atlas artwork and its exact transparency. A one-time directional
 // colour wash brings out the material, without filters on every tree or rock.
 const sceneryFrames=new WeakMap()
@@ -154,6 +225,7 @@ function scatterStone(g,trees,detail){
  const placed=[]
  for(let j=0;j<(region.ridge?390:225);j++){
  const x=rand()*640,y=rand()*332,v={x,y},p=geology[landAt(x,y)],r=1.5+rand()**3*6
+ if(typeof guardianClearance==="function"&&guardianClearance(v,r+4))continue
  if(trees.some(t=>Math.abs(t.x-x)<26&&dist(t,v)<t.w*.4+r*1.35))continue
  if(Math.abs(y-waterY(x))<12+r+lakeWidth(x)||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r*1.75+15))||placed.some(q=>dist(q,v)<18))continue
  if(r>4&&landAt(x+r,y)!==landAt(x-r,y))continue
@@ -321,12 +393,14 @@ function courtyard(g,a){
  g.restore()
 }
 function settlementLights(a,w){
- if(a.ruin||a.rebuilding||quality.value==='Low')return
- const t=time+a.x
+ if(a.ruin||a.rebuilding||quality.value==='Low'||!lightVisible(a.x,a.y,w*1.15))return
+ const moving=pilotMotion(),t=(moving?time:0)+a.x
  if(a.tower){
- const y=a.y-w*.78
- c.save();c.globalAlpha=.54+.22*Math.sin(t*2)
- softSpot(c,a.x,y,6,6,tones[architecture(a)]+'ed')
+ const y=a.y-w*.78,tone=tones[architecture(a)]
+ c.save();c.globalAlpha=.72+.12*Math.sin(t*2);c.globalCompositeOperation='screen'
+ bloomSpot(c,a.x,y,10.5,10.5,tone)
+ c.globalCompositeOperation='source-over';c.globalAlpha=.86
+ c.fillStyle=tone;c.beginPath();c.arc(a.x,y,1.15,0,Math.PI*2);c.fill()
  for(let j=0;j<4;j++){
  const s=(t*.36+j*.25)%1
  c.fillStyle='#fff9cc';c.fillRect(a.x+Math.sin(j*4+t)*3,y-s*8,.72,.72)
@@ -401,7 +475,7 @@ function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1){
  const shadow=document.createElement('canvas')
  shadow.width=660;shadow.height=240
  const blur=shadow.getContext('2d')
- blur.filter='blur(8px)';blur.drawImage(shade,0,0)
+ bakedSoftShadow(blur,shade)
  stamp.shadow=shadow
  // Match local ambient light and settle the last courses of masonry into the soil.
  g.globalCompositeOperation='source-atop'
@@ -511,27 +585,40 @@ function wildlifeArt(){
  c.restore()
 }
 function eveningLights(){
- const dusk=(1-Math.cos(time*.035))*.5
+ const sky=sceneLighting(time,pilotMotion()),dusk=sky.dusk,t=sky.clock
  if(dusk<.06||quality.value==='Low')return
- c.save();c.globalCompositeOperation='lighter'
+ c.save();c.globalCompositeOperation='screen'
  for(const a of nodes){
- if(a.ruin||a.rebuilding||a.n<a.cap*.4)continue
+ if(a.ruin||a.rebuilding||a.n<a.cap*.4||!lightVisible(a.x,a.y,35))continue
  const n=a.castle?5:a.tower?1:3
  for(let j=0;j<n;j++){
  const phase=a.x+j*21
  const x=a.x+(j-(n-1)/2)*(a.castle?8:7),y=a.y-(a.tower?13:5+3*Math.sin(phase))
- c.globalAlpha=dusk*(.67+.12*Math.sin(time*5+phase)+.1*Math.sin(time*8+j))
- softSpot(c,x,y,5,6,'#ff912799')
- c.fillStyle='#ffcb73';c.fillRect(x-.49,y-1,.98,1.95)
+ c.globalAlpha=dusk*(.73+.08*Math.sin(t*5+phase)+.055*Math.sin(t*8+j))
+ bloomSpot(c,x,y,9,8,'#ffc376')
+ c.globalAlpha=dusk*.9;c.fillStyle='#ffdc86';c.fillRect(x-.49,y-1,.98,1.95)
  }
  }
- for(const p of crossings)for(const side of [-1,1])for(const end of [-1,1]){
- c.globalAlpha=dusk*(.64+.11*Math.cos(time*7+p.x))
- softSpot(c,p.x+side*11.7,p.y+end*13.9-2.6,6,6,'#ffac49c0')
+ for(const p of crossings){
+ if(!lightVisible(p.x,p.y,25))continue
+ for(const side of [-1,1])for(const end of [-1,1]){
+  const x=p.x+side*11.7,y=p.y+end*13.9-2.6
+  c.globalAlpha=dusk*(.72+.08*Math.cos(t*7+p.x))
+  bloomSpot(c,x,y,9.5,9,'#ffbf79')
+  c.globalAlpha=dusk*.78;c.fillStyle='#ffdc91';c.fillRect(x-.35,y-.4,.7,.9)
+ }
  }
  c.restore()
 }
 
+// A gentle toe/shoulder curve rolls back the brightest pixels and keeps
+// textured dark soil legible without lifting the whole scene. Apply only
+// luminance (the same delta to RGB) on the existing cached terrain bake.
+function terrainToneDelta(value){
+ const v=Math.max(0,Math.min(255,value))/255
+ return 3.8*(1-v)*(1-v)-7.2*v*v*Math.max(0,(v-.70)/.30)
+}
+const terrainToneLUT=Float32Array.from({length:256},(_,i)=>terrainToneDelta(i))
 // Local contrast in luminance only, before roads, sprites or labels are painted.
 // The second, wider sampling radius restores relief on half-size atlas regions.
 function soilRelief(g){
@@ -550,7 +637,7 @@ function soilRelief(g){
  const broad=light[i]-(light[i-5]+light[i+5]+light[i-5*w]+light[i+5*w])*.25
  noise=Math.imul(noise,1664525)+1013904223|0
  const grain=(noise>>29)*.65
- const delta=clamp(.72*fine+.32*broad,-18,18)+grain+.5
+ const delta=clamp(.72*fine+.32*broad,-18,18)+grain+.5+terrainToneLUT[light[i]]
  const k=4*i
  rgba[k]+=delta;rgba[k+1]+=delta;rgba[k+2]+=delta
  }
@@ -582,6 +669,7 @@ function roadsideWoods(){
  const trees=[],centres=[]
  function plant(x,y,w,cluster){
  const p={x,y,w,cluster},root=y+w*.33
+ if(typeof guardianClearance==="function"&&guardianClearance(p,w*.55))return false
  if(x<w*.35||x>640-w*.35||y<5||root>331)return false
  if(Math.abs(y-waterY(x))<w*.52+10+lakeWidth(x)||lots.some(q=>dist(q,p)<w*.5+13)||
  nodes.some(q=>dist(q,p)<w*.5+(q.castle?37:30)))return false
@@ -646,6 +734,7 @@ function abandonedHomes(g,trees){
   for(let i=0;i<55&&left;i++){
    const angle=rand()*6.283,r=48+rand()*39
    const x=a.x+r*Math.cos(angle),y=a.y+r*Math.sin(angle),p={x,y}
+   if(typeof guardianClearance==="function"&&guardianClearance(p,16))continue
    if(x<15||x>625||y<21||y>324||Math.abs(y-waterY(x))<25||
     occupied.some(q=>dist(p,q)<26)||nodes.some(q=>dist(p,q)<45)||
     lots.some(q=>dist(p,q)<25)||trees.some(q=>dist(p,q)<q.w*.45+9)||
@@ -693,6 +782,7 @@ function roadsideFarm(g,trees){
    const a=lane[j],b=lane[j+1],d=dist(a,b)||1
    for(const side of [-1,1]){
     const x=a.x+side*35*(b.y-a.y)/d,y=a.y-side*35*(b.x-a.x)/d,p={x,y}
+    if(typeof guardianClearance==="function"&&guardianClearance(p,29))continue
     if(x<55||x>585||y<46||y>291||Math.abs(y-waterY(x))<37+lakeWidth(x))continue
     if(nodes.some(q=>dist(q,p)<63)||lots.some(q=>dist(q,p)<38)||trees.some(q=>dist(q,p)<24+q.w*.42))continue
     if(lanes.some(l=>l.some(q=>dist(q,p)<32)))continue
@@ -726,6 +816,7 @@ function rivalLandmarks(){
  const candidates=[]
  for(let y=42;y<294;y+=14)for(let x=45;x<596;x+=14){
   const p={x,y,w:size},radius=size*.5
+  if(typeof guardianClearance==="function"&&guardianClearance(p,radius+4))continue
   if(Math.abs(y-waterY(x))<radius+18+lakeWidth(x))continue
   if(nodes.some(a=>dist(a,p)<radius+37)||lots.some(a=>dist(a,p)<radius+16))continue
   if(lanes.some(l=>l.some(v=>dist(v,p)<radius+14)))continue
