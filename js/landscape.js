@@ -30,6 +30,37 @@ function contactShadow(g,x,y,w,h){
  }
  g.drawImage(contactTexture,x-w,y-h,w*2,h*2)
 }
+// Keep the atlas artwork and its exact transparency. A one-time directional
+// colour wash brings out the material, without filters on every tree or rock.
+const sceneryFrames=new WeakMap()
+function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade){
+ let frames=sceneryFrames.get(sheet)
+ if(!frames){frames=new Map();sceneryFrames.set(sheet,frames)}
+ if(frames.has(key))return frames.get(key)
+ const canvas=document.createElement('canvas')
+ canvas.width=Math.ceil(sw);canvas.height=Math.ceil(sh)
+ const g=canvas.getContext('2d');g.imageSmoothingQuality='high'
+ g.drawImage(sheet,sx,sy,sw,sh,0,0,canvas.width,canvas.height)
+ g.globalCompositeOperation='source-atop'
+ const light=g.createLinearGradient(0,0,canvas.width*.65,canvas.height)
+ light.addColorStop(0,highlight);light.addColorStop(.52,'#ffffff00')
+ light.addColorStop(1,shade);g.fillStyle=light;g.fillRect(0,0,canvas.width,canvas.height)
+ g.globalCompositeOperation='source-over';frames.set(key,canvas)
+ return canvas
+}
+// Soft cast shadow from the canopy and smaller contact shadow under the trunk.
+function treeGroundShadow(g,p){
+ const {x,y,w}=p,base=y+w*.33
+ g.save();const opacity=g.globalAlpha
+ g.globalAlpha=opacity*.62;contactShadow(g,x+w*.13,base-w*.023,w*.64,w*.18)
+ g.globalAlpha=opacity*.84;contactShadow(g,x+w*.015,base-w*.027,w*.35,w*.11)
+ g.restore()
+}
+// Shear around the rooted foot, never slide the tree or animate at Low or when
+// reduced motion is requested. Both sorted and cached scenery share this rule.
+function treeSway(x,y,moving){
+ return moving&&quality.value!=='Low'&&pilotMotion()?.027*Math.sin(x*.085+time*1.35)+.011*Math.cos(time*.7+y):0
+}
 function rock(g,x,y,r,p){
  const h=r*(.53+rand()*.63)
  softSpot(g,x+r*.23,y,r*1.52,h*.59,'#201712da')
@@ -43,6 +74,15 @@ function rock(g,x,y,r,p){
  face('#ffffff55',-.8,-.72,-.3,top,.49,top+.15,-.28,top+.18)
  face('#ffffff2c',-.65,-.27,.18,-.49,.2,.26,-.66,.19)
  face('#150e163f',.2,.26,.49,top+.15,1,-.28,.87,.07)
+ // The small native facets remain legible at map scale; on larger stones add
+ // broken mineral seams and a lit ridge, using no extra random samples.
+ if(r>2.6){
+  g.strokeStyle=p[1]+'74';g.lineWidth=.055;g.lineCap='round'
+  g.beginPath();g.moveTo(-.55,-.33);g.lineTo(-.29,-.44);g.lineTo(-.04,-.35);g.lineTo(.12,-.14);g.stroke()
+  g.beginPath();g.moveTo(.39,-.63);g.lineTo(.27,-.47);g.lineTo(.53,-.35);g.stroke()
+  g.strokeStyle=p[4]+'88';g.lineWidth=.048
+  g.beginPath();g.moveTo(-.72,-.61);g.lineTo(-.32,top+.07);g.lineTo(.01,top+.13);g.stroke()
+ }
  g.restore()
 }
 function rushes(g,x,y,r,p){
@@ -319,9 +359,15 @@ crags.src='assets/models/scenery/rocks.webp'
 function basalt(g,x,y,w,realm){
  const sx=crags.width/4,sy=crags.height/2
  g.save();g.translate(x,y)
- softSpot(g,1,0,w*.71,w*.22,'#1b140fe6')
+ const opacity=g.globalAlpha
+ g.globalAlpha=opacity*.66;contactShadow(g,w*.10,-w*.01,w*.63,w*.17)
+ g.globalAlpha=opacity*.87;contactShadow(g,0,-w*.026,w*.44,w*.12);g.globalAlpha=opacity
  if(Math.sin(x*11+y)<0)g.scale(-1,1)
- g.drawImage(crags,sx*(realm%4)+2,sy*(realm>>2)+1,sx-4,sy-2,-w*.5,-w*.64,w,w*.76)
+ if(sx&&sy){
+  const bright=[1,7].includes(realm)?'#dcf4ff24':'#ffe6b224'
+  const stone=sceneryFrame(crags,realm,sx*(realm%4)+2,sy*(realm>>2)+1,sx-4,sy-2,bright,'#1918262b')
+  g.drawImage(stone,-w*.5,-w*.64,w,w*.76)
+ }
  g.restore()
 }
 // Small glints on rivers and sparks on parapets, animated in world space.
@@ -347,6 +393,63 @@ function battlefieldEffects(){
  const t=Math.max(0,Math.sin(time*2.4+j*72))
  c.globalAlpha=t*.9;c.strokeStyle='#e2ffff';c.beginPath()
  c.moveTo(x-2*t,y);c.lineTo(x+2*t,y);c.moveTo(x,y-t);c.lineTo(x,y+t);c.stroke()
+ }
+ c.restore()
+}
+// Rare little background moments, not units or simulation state. Their cycles
+// follow saved in-game time, and no render path consumes random numbers.
+function wildlifePhase(now,start,period,duration){
+ if(now<start)return -1
+ const age=(now-start)%period
+ return age<=duration?age/duration:-1
+}
+function fishSite(cycle){
+ if(!region.flow)return null
+ const base=(level*71+faction*37+cycle*117)%548
+ for(let i=0;i<19;i++){
+  const x=i===0&&region.pool?region.pool.x:44+(base+i*31+548)%548
+  if(x<35||x>605||crossings.some(p=>Math.abs(p.x-x)<28))continue
+  const y=waterY(x)
+  if(y>14&&y<318)return {x,y}
+ }
+ return null
+}
+function wildlifeArt(){
+ if(quality.value==='Low'||!pilotMotion())return
+ const visible=(x,y,r)=>x+r>=view.x&&x-r<=view.x+640/view.z&&y+r>=view.y&&y-r<=view.y+332/view.z
+ c.save()
+ // A fish appears at most once in forty-odd seconds, in the water only.
+ // Ripple and droplets stay on the water even while the fish arcs over it.
+ const wait=14+level%4*4,period=41+faction%3*3,fish=wildlifePhase(time,wait,period,1.4)
+ if(fish>=0&&region.flow){
+  const p=fishSite(Math.floor((time-wait)/period)),dir=Math.sign(region.flow)
+  if(p&&visible(p.x,p.y,25)){
+   const start=p.x-dir*6,end=p.x+dir*9,x=start+(end-start)*fish,y=waterY(x)-8.8*Math.sin(fish*Math.PI)
+   const splash=(at,phase)=>{
+    if(phase<0||phase>1)return
+    c.globalAlpha=.72*(1-phase);c.strokeStyle='#c1fff4';c.lineWidth=.46
+    c.beginPath();c.ellipse(at,waterY(at),1.1+phase*5,.44+phase*1.8,0,0,Math.PI*2);c.stroke()
+   }
+   splash(start,fish*2.7);splash(end,(fish-.72)/.28)
+   c.save();c.translate(x,y);c.scale(dir,1);c.rotate(Math.atan2(-Math.PI*8.8*Math.cos(fish*Math.PI),15))
+   c.globalAlpha=Math.min(1,fish*8,(1-fish)*8)*.89
+   c.fillStyle='#426b63';c.beginPath();c.ellipse(0,0,2.4,.94,0,0,Math.PI*2);c.fill()
+   c.fillStyle='#728e84';c.beginPath();c.moveTo(-1.9,0);c.lineTo(-3.2,-1.05);c.lineTo(-3.0,.95);c.fill()
+   c.strokeStyle='#ecfff2';c.lineWidth=.42;c.beginPath();c.moveTo(-1,.37);c.quadraticCurveTo(.65,.72,1.85,.1);c.stroke();c.restore()
+  }
+ }
+ // An occasional distant bird crosses the upper part of the battlefield.
+ const bird=wildlifePhase(time,23+level%7*3,67+faction%3*5,7.2)
+ if(bird>=0){
+  const dir=(level+faction)%2?1:-1,x=320+dir*(-352+704*bird),y=29+8*Math.sin(bird*Math.PI)+2.5*Math.sin(bird*11+level)
+  if(visible(x,y,9)){
+   const flap=1.35+2.25*Math.sin(time*8.2)
+   c.save();c.translate(x,y);c.scale(dir,1);c.globalAlpha=.84
+   c.fillStyle='#273341';c.beginPath();c.moveTo(3.6,.2);c.quadraticCurveTo(1,-1.05,-1.9,-.45)
+   c.lineTo(-6,-flap);c.quadraticCurveTo(-3.4,1.65,-.55,.7)
+   c.lineTo(-2,2.15);c.lineTo(.9,1.2);c.quadraticCurveTo(4.5,1.1,5.6,-flap*.72);c.lineTo(1.7,-.15);c.closePath();c.fill()
+   c.strokeStyle='#bdcabd80';c.lineWidth=.38;c.beginPath();c.moveTo(1.4,.1);c.lineTo(3.1,.3);c.stroke();c.restore()
+  }
  }
  c.restore()
 }

@@ -519,10 +519,7 @@ function decorate(g,detail=false){
  if(j%3===0)rock(g,x+1,y+1,.6+rand()*1.25,soil)
  }
  if(!detail)grove=[];for(const p of props){
- g.save();g.translate(p.x+2,p.y+p.w*.32);g.scale(1,.38)
- const shade=g.createRadialGradient(0,0,0,0,0,p.w*.55)
- shade.addColorStop(0,'#141a0dd9');shade.addColorStop(1,'#151c0a00')
- g.fillStyle=shade;g.fillRect(-p.w,-p.w,p.w*2,p.w*2);g.restore()
+ treeGroundShadow(g,p)
  if(pilot()){if(!detail)foreground.push({...p,foot:p.y+p.w*.36});continue}
  if(!p.cluster&&p.biome!==7&&grove.length<26&&p.w>=30){grove.push(p);continue}
  treeArt(g,p)
@@ -610,11 +607,12 @@ function draw(){
  revealLand()
  if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
  c.imageSmoothingQuality=quality.value.toLowerCase()
- for(let {x,y,w} of grove){
- c.save();c.translate(x,y+w*.36);c.rotate(quality.value=='Low'?0:Math.sin(time*1.6+x*.18)*.037)
- treeArt(c,{x,y,w},true);c.restore()}
+ for(const p of grove){
+ const {x,y,w}=p
+ c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
+ treeArt(c,p,true);c.restore()}
  cloudPass();sunAndRiver();tactics();destinationArt();drawPlots()
- drawTeam();battlefieldEffects();sceneArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
+ drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w){
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
  if(i>=74){specialistPortrait(g,i,x,y,w);return}
@@ -653,6 +651,17 @@ function drawTeam(){
  }
  g.strokeStyle='white';g.lineWidth=3;g.strokeRect(view.x,view.y,640/view.z,332/view.z)
 }
+// Symmetric visual water band following the unmodified navigation channel.
+// A smaller expansion factor makes the deepest part of a lake narrower.
+function waterBandPath(g,half,expansion=1){
+ g.beginPath()
+ for(let x=0;x<=640;x++){
+  const y=waterY(x)+Math.sin(x*.31)*.39-lakeWidth(x)*expansion-half
+  if(x===0)g.moveTo(x,y);else g.lineTo(x,y)
+ }
+ for(let x=640;x>=0;x--)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39+lakeWidth(x)*expansion+half)
+ g.closePath()
+}
 function river(g){
  g.save()
  // Broken alluvial shelves, tinted by the land on each side.
@@ -662,26 +671,44 @@ function river(g){
  g.fillStyle=p[0]+'69'
  g.beginPath();g.ellipse(x,y,5,2.1,Math.atan2(waterY(x+2)-waterY(x-2),4),0,7);g.fill()
  }
- for(let [w,k] of [[17,'#50332544'],[14,'#754f32'],[12,'#ba9b69'],[10,'#b5ddd5'],[9,'#469da9'],[6,'#317c90'],[3,'#286779']]){
- g.beginPath()
- for(let x=0;x<=640;x++)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39-lakeWidth(x))
- if(region.pool){
-  for(let x=640;x>=0;x--)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39+lakeWidth(x))
-  g.fillStyle=k;g.fill()
+ // The same outer bank width as before, now with symmetric shallow shelves
+ // and an expanding deep channel. A still lake shows both shores clearly.
+ for(const [w,col] of [[8.5,'#432f274b'],[7,'#76563c99'],[6,'#b1aa7d9a'],[5,'#93c4b8']]){
+  waterBandPath(g,w,1);g.fillStyle=col;g.fill()
  }
- g.lineWidth=w;g.strokeStyle=k;g.stroke()
+ // Interpolate the depth tint in narrow steps so a large pool transitions
+ // from turquoise shallows to deep blue, rather than forming hard stripes.
+ const waterColours=[[4.45,.98,[83,157,160]],[3.35,.76,[51,123,139]],[1.65,.45,[34,87,110]]]
+ for(let k=1;k<waterColours.length;k++){
+  const [a,b,light]=waterColours[k-1],[u,v,dark]=waterColours[k]
+  for(let j=0;j<=8;j++){
+   const f=j/8,col=light.map((n,i)=>Math.round(n+(dark[i]-n)*f))
+   waterBandPath(g,a+(u-a)*f,b+(v-b)*f);g.fillStyle='rgb('+col.join(',')+')';g.fill()
+  }
  }
+ // Curved fragments of reflected light on the shallow shelf, clipped into
+ // the water. They're spatially stable, without touching the seeded RNG.
+ g.save();waterBandPath(g,4.7,1);g.clip();g.lineCap='round'
+ for(let x=5;x<637;x+=7)for(const side of [-1,1]){
+  const len=2.7+1.6*(1+Math.sin(x*.19+side)),d=side*(2.8+lakeWidth(x)*.76)
+  const y=waterY(x)+d
+  g.strokeStyle=x%3?'#adf0db48':'#d6fff35b';g.lineWidth=.48
+  g.beginPath();g.moveTo(x,y)
+  g.quadraticCurveTo(x+len*.5,y+.9*Math.sin(x*.31+side),x+len,waterY(x+len)+side*(2.8+lakeWidth(x+len)*.76));g.stroke()
+ }
+ g.restore()
  for(let j=0;j<20;j++){
  const off=(rand()-.5)*8
  g.beginPath()
  for(let x=0;x<=640;x+=2)g.lineTo(x,waterY(x)+off*(1+lakeWidth(x)/5)+Math.sin(x*.17+j)*.58)
- g.lineWidth=rand()*.9;g.strokeStyle=j%3?'#64dbce44':'#082f514d';g.stroke()
+ g.lineWidth=rand()*.86;g.strokeStyle=j%3?'#64dbce37':'#082f5140';g.stroke()
  }
  for(let i=0;i<2000;i++){
  let x=rand()*640,y=waterY(x),r=rand()
  if(r<.76){
  let side=rand()<.5?1:-1,d=side*(lakeWidth(x)+5+rand()*3.2)
- g.fillStyle=['#e1c49d','#75634a','#433934','#bdbdaf','#8a8268'][i%5]
+ const stone=geology[landAt(x,y+d)]
+ g.fillStyle=stone[i%5===0?2:i%3===0?1:0]+'c8'
  g.beginPath();g.ellipse(x,y+d,.28+rand()*1.1,.2+rand()*.65,0,0,7);g.fill()
  }else{
  let d=(rand()-.5)*(8+2*lakeWidth(x)),len=rand()*6+.6
@@ -819,7 +846,7 @@ function paintProp(p,list,moving,c=ctx){
  c.save()
  // Reveal a company through a canopy, keeping its marker fully opaque.
  if(list.some(u=>u.y<=foot&&u.y>foot-w&&Math.abs(u.x-x)<w*.44))c.globalAlpha=.42
- c.imageSmoothingQuality='low'
+ c.imageSmoothingQuality=quality.value==='High'&&view.z>=1.6?'high':quality.value==='Medium'?'medium':'low'
  const size=quality.value==='Low'?64:view.z<1.6?96:touchPlots.matches?160:240
  if(p.realm!=null){
   const stone=propFrame('r'+p.realm,size,g=>basalt(g,0,0,size*.68,p.realm))
@@ -829,7 +856,7 @@ function paintProp(p,list,moving,c=ctx){
  }
  else{
   c.translate(x,foot)
-  if(moving&&quality.value!=='Low')c.transform(1,0,.019*Math.sin(x*.085+time*1.6)+.009*Math.cos(time*.7+p.y),1,0,0)
+  if(moving)c.transform(1,0,treeSway(x,p.y,moving),1,0,0)
   const row=flora[p.biome],id=row[Math.floor(x*19+p.y*23+10000)%row.length]
   const tree=propFrame('t'+id,size,g=>{
    g.translate(0,size*.48)
@@ -842,18 +869,22 @@ function paintProp(p,list,moving,c=ctx){
 function currentArt(){
  const small=touchPlots.matches||quality.value==='Medium',n=quality.value==='Medium'?22:small?40:65
  c.lineCap='round'
- c.strokeStyle='#d5fff9';c.lineWidth=.52
- for(let i=0;i<n;i++){
-  const x=(640+i*93+region.flow*time*(6+i%4)%640)%640
-  if(crossings.some(v=>Math.abs(v.x-x)<19))continue
-  const offset=i%4?(3+lakeWidth(x)*.68)*Math.sin(i*37):Math.sin(i)*5.3
-  const len=2+i%6
-  c.globalAlpha=.32+.27*Math.sin(i+time*2)
-  c.beginPath();c.moveTo(x,waterY(x)+offset)
-  for(let j=1;j<=3;j++)c.lineTo(x+len*j/3,waterY(x+len*j/3)+offset+.28*Math.sin(j+time*2))
+ const flow=region.flow
+ if(flow)for(let i=0;i<n;i++){
+  const x=(640+i*93+flow*time*(6+i%4)%640)%640
+  const len=2.4+i%6,dir=Math.sign(flow)
+  if(x<8||x>632||x+12<view.x||x-12>view.x+640/view.z||crossings.some(v=>Math.abs(v.x-x)<19))continue
+  const fraction=.79*Math.sin(i*37)
+  c.globalAlpha=.16+.20*(1+Math.sin(i+time*1.8))
+  c.strokeStyle=i%4?'#b9f1e8':'#e7fffc';c.lineWidth=i%4?.44:.68
+  c.beginPath();c.moveTo(x,waterY(x)+fraction*(3.9+lakeWidth(x)))
+  for(let j=1;j<=3;j++){
+   const u=x+dir*len*j/3
+   c.lineTo(u,waterY(u)+fraction*(3.9+lakeWidth(u))+.25*Math.sin(j+time*2))
+  }
   c.stroke()
  }
- c.fillStyle='#edffff'
+ c.fillStyle='#edffff';c.strokeStyle='#d5fff9';c.lineWidth=.52
  for(const p of crossings)for(let i=0;i<(small?9:18);i++){
   const t=(time*.76+i*.618)%1,x=p.x+region.flow*(13+10*t)
   c.globalAlpha=.75*Math.sin(t*Math.PI)
@@ -887,7 +918,8 @@ function currentArt(){
 // A single cached, feathered silhouette per layer. Its drift follows the game clock.
 const cloudLevels=new Set([1,4,8,12,16,19,22])
 function cloudPass(){
- if(session!=='Story'||!cloudLevels.has(level)||quality.value==='Low'||!pilotMotion())return
+ if(session!=='Story'||quality.value==='Low'||!pilotMotion())return
+ const windy=cloudLevels.has(level),medium=quality.value==='Medium',count=windy?(medium?2:3):(medium?1:2)
  const shape=(key,color)=>propFrame(key,192,g=>{
   for(const [x,y,r] of [[-48,5,39],[-17,-9,46],[18,4,48],[49,-2,37],[5,-26,29]]){
    const grad=g.createRadialGradient(x,y,0,x,y,r)
@@ -897,13 +929,13 @@ function cloudPass(){
  })
  const shade=shape('cloud-shadow','#18203a'),mist=shape('cloud-light','#fffbec')
  c.save()
- for(let i=0;i<(quality.value==="Medium"?2:3);i++){
-  const x=(level*47+i*343+time*(4+i*.86))%1020-190
+ for(let i=0;i<count;i++){
+  const x=(level*47+i*343+time*((windy?4:2.9)+i*.86))%1020-190
   const y=55+i*103+Math.sin(time*.057+i+level)*28
   const w=265+39*i
   if(x+w*.6<view.x||x-w*.6>view.x+640/view.z)continue
-  c.globalAlpha=.16;c.drawImage(shade,x-w*.5,y-w*.29,w,w*.58)
-  c.globalAlpha=.056;c.drawImage(mist,x-w*.5-29,y-w*.29-27,w,w*.58)
+  c.globalAlpha=windy?.23:.18;c.drawImage(shade,x-w*.5+16,y-w*.29+9,w,w*.58)
+  c.globalAlpha=windy?.14:.10;c.drawImage(mist,x-w*.5-29,y-w*.29-27,w,w*.58)
  }
  c.restore()
 }
