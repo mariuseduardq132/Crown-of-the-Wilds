@@ -23,6 +23,19 @@ const nationTraits=[
  'Radiance · heals a wounded ally on hit'
 ]
 const nationalSkin=(nation,role)=>18+nation*3+role
+// Wilds mounted Knights, Raiders and Horsemen should outpace their own
+// ordinary ranged infantry. Ice Lancers are already fast; the Ice heavy
+// foot guard, siege, support and every non-Wilds roster keep their profiles.
+const wildsMountedMarch=[36,0,35,33]
+function mountedMarchSpeed(nation,role,speed){
+ return session==='Story'&&role===2&&wildsMountedMarch[nation]?wildsMountedMarch[nation]:speed
+}
+// Only the exact old native profile is migrated when resuming a battle.
+// Leave any altered speed, specialists, dynasty troops and other modes alone.
+function restoreMountedSpeed(u){
+ if(wildsNative(u)&&u.role===2&&wildsMountedMarch[u.nation]&&u.speed===profiles[u.nation][2][3])
+  u.speed=mountedMarchSpeed(u.nation,u.role,u.speed)
+}
 // Tower-only Wilds specialists use existing healer, mage and melee roles.
 // Newly recruited Frost Trolls use one larger combatant, not five mages.
 const supportRole=4,supportTier=2
@@ -45,7 +58,7 @@ function enlist(a,nation,role){
  }
  const [hp,atk,range,speed]=special?[[8,2,15,38],[13,4,42,29],[22,6,16,25]][role]:profiles[nation][role]
  const u=spawn(a,realmTypes[nation][role],hp)
- Object.assign(u,{role,atk,range,speed,title:(special?houseUnits[special]:units[nation])[role]})
+ Object.assign(u,{role,atk,range,speed:mountedMarchSpeed(nation,role,speed),title:(special?houseUnits[special]:units[nation])[role]})
  if(special){factionBonus(u,nation);lineage(u)}
  else Object.assign(u,{nation,skin:nationalSkin(nation,role)})
  if(a.o>1)u.banner=nation

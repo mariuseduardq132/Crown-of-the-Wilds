@@ -415,7 +415,7 @@ function squadUI(){
  const health=group.reduce((sum,v)=>sum+v.hp,0)/group.reduce((sum,v)=>sum+v.max,0)
  statsLine.textContent=(names.size===1?[...names][0]:'Mixed force')+' · '+Math.ceil(health*100)+'% HP'
  hint.textContent=sheltered(selected)?'Stationed · Choose terrain or a different settlement to deploy.':'Choose terrain to march, a friendly site to station, or a hostile site to attack.'
- }else if(mode=='Recruit'||mode=='Realm'){
+ }else if(mode=='Recruit'){
  hint.textContent='Click a portrait for one squad. Right-drag around portraits to select several.'
  }
  troopStatus.textContent=selected?(sheltered(selected)?'Garrison selected':'Squad orders'):'Select a squad or garrison'

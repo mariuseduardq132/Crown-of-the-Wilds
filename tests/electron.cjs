@@ -123,16 +123,21 @@ const assert=require('node:assert')
   const info=await w.evaluate(n=>{
    faction=n;route=[n,...Array.from({length:24},(_,j)=>campaignEnemy(j,n))];battle(4)
    const castle=nodes.find(x=>x.o===1&&x.castle)||nodes[state.origin];castle.tier=3;sel=nodes.indexOf(castle)
-   stock[0]=500;view={x:0,y:0,z:1};openMarket(castle);mode='Realm';dirty=true;ui()
+   stock[0]=500;view={x:0,y:0,z:1};openMarket(castle);mode='Recruit';dirty=true;ui()
    const name=realmTroopTitle(faction,supportRole,3)
-   const castleVisible=[...shop.children].some(b=>b.textContent.includes(name))
+   const castleVisible=[...shop.querySelectorAll('button[data-kind=native]')].some(b=>b.textContent.includes(name))
    const tower=nodes.find(x=>x.tower);tower.o=1;tower.tier=3;sel=nodes.indexOf(tower)
-   openMarket(tower);mode='Realm';dirty=true;ui()
+   openMarket(tower);mode='Recruit';dirty=true;ui()
    return {name,castleVisible}
   },nation)
   assert(!info.castleVisible,'Specialist offered at a castle')
-  const supportCard=w.locator('#shop button').filter({hasText:info.name})
+  assert.equal(await w.locator('#tabs button[data-mode=Realm]').count(),0)
+  assert.equal(await w.locator('#tabs button[data-mode=Recruit]').count(),1)
+  assert(await w.locator('#shop button[data-kind=guild]').count()>0,'Guild recruits disappeared')
+  const supportCard=w.locator('#shop button[data-kind=native]').filter({hasText:info.name})
   assert.equal(await supportCard.count(),1)
+  assert.equal(await supportCard.locator('canvas.recruitSeal').count(),1)
+  const recruitSealPixels=await supportCard.locator('canvas.recruitSeal').evaluate(c=>c.toDataURL())
   await supportCard.click()
   const check=await w.evaluate(()=>{
    run=false
@@ -142,9 +147,9 @@ const assert=require('node:assert')
    const saved=JSON.parse(JSON.stringify(capture()))
    restore(saved)
    const restored=team.filter(v=>v.o===1&&v.role===supportRole)
-   return {size:restored.length,expected:faction===1?1:5,title:troopTitle(restored[0]),art:wildsUnitArt(restored[0]),opaque}
+   return {size:restored.length,expected:faction===1?1:5,title:troopTitle(restored[0]),art:wildsUnitArt(restored[0]),opaque,seal:seal(badgeRole(restored[0]),restored[0].nation,restored[0].trainingTier).toDataURL()}
   })
-  assert.equal(check.size,check.expected);assert.equal(check.title,info.name)
+  assert.equal(check.size,check.expected);assert.equal(check.title,info.name);assert.equal(check.seal,recruitSealPixels,'Recruit seal differs from actual field seal')
   assert(check.art>=0&&check.opaque>500,'Sprite not rendered')
  }
  console.log('PASS tower recruitment, original art pixels, single Frost Troll and save restoration')

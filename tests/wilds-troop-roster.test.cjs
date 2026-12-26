@@ -40,7 +40,8 @@ test('native Wilds badges distinguish actual classes while preserving neutral, D
  assert.equal(get('badgeRole({guard:true,nation:0,role:2,skin:20})'),18)
  assert.equal(get('badgeRole({guard:true,nation:1,role:0,skin:21})'),12)
  assert.equal(get('badgeRole({guard:true,nation:2,role:2,skin:26})'),19)
- assert.equal(get('badgeRole({guard:true,nation:3,role:1,skin:28})'),15)
+ assert.equal(get('badgeRole({guard:true,nation:3,role:1,skin:28})'),11) // skeleton archer art; Mage class unchanged
+ assert.equal(get('badgeRole({guard:true,nation:3,role:2,skin:29})'),18)
  assert.equal(get('badgeRole({engine:true,nation:3,role:3,skin:143})'),16)
  assert.equal(get('badgeRole({guard:true,nation:2,role:4,skin:89})'),20)
  assert.equal(get('badgeRole({guard:true,nation:3,role:4,skin:96})'),21)

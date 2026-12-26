@@ -54,54 +54,127 @@ const wildChronicle=(()=>{
  root.id='awakening';root.hidden=true
  root.innerHTML='<div class="folio"><div class="scene"><img alt=""><aside></aside></div><article><small></small><h2></h2><p></p><button class="advance"></button></article></div><button class="omit"></button>'
  document.body.append(root)
- const [folio,scene,img,mist,article,count,title,body,next,skip]=['.folio','.scene','img','aside','article','small','h2','p','.advance','.omit'].map(s=>root.querySelector(s))
+ const [folio,scene,firstImage,mist,article,count,title,body,next,skip]=['.folio','.scene','img','aside','article','small','h2','p','.advance','.omit'].map(s=>root.querySelector(s))
  const score=new Audio('assets/awakening/score.mp3'),paper=new Audio('assets/awakening/paper.mp3')
  score.loop=true
  const ro=()=>gameLocale.value==='ro'
  const word=(en,r)=>ro()?r:en
  const key=()=> 'wilds.tale.'+faction
- let index,end,complete,text,turn,short,chapter,textNode
+ let index,end,complete,text,turn,short,chapter,textNode,img=firstImage,prepared=null
  const typing=createStoryTyping(s=>textNode.appendData(s),done)
  function done(){
   if(index===end-1)next.textContent=chapter===0?word('BEGIN CAMPAIGN','ÎNCEPE CAMPANIA'):word('RETURN TO MAP','ÎNAPOI LA HARTĂ')
  }
- function render(){
-  const p=pages[index]
-  img.src='assets/awakening/'+index+'.webp'
+ function preparePage(target){
+  const image=new Image()
+  image.alt='';image.decoding='async'
+  const ready=new Promise(resolve=>{
+   let started=false
+   const loaded=()=>{
+    if(started)return
+    started=true
+    if(!image.naturalWidth){resolve(false);return}
+    // Decode before placing the illustration on the moving leaf. Older
+    // browsers without decode() can use the completed loaded image.
+    if(typeof image.decode==='function'){
+     try{Promise.resolve(image.decode()).then(()=>resolve(true),()=>resolve(false))}catch{resolve(false)}
+    }else resolve(true)
+   }
+   image.addEventListener('load',loaded,{once:true})
+   image.addEventListener('error',()=>resolve(false),{once:true})
+   image.src='assets/awakening/'+target+'.webp'
+   if(image.complete)loaded()
+  })
+  return {target,image,ready}
+ }
+ function prepareNext(){prepared=!short&&index+1<end?preparePage(index+1):null}
+ function renderImage(image=null){
+  if(image){
+   img.replaceWith(image);img=image
+  }else img.src='assets/awakening/'+index+'.webp'
   scene.classList.toggle('fire',[2,4,10,11].includes(index))
+ }
+ function renderText(start=true){
+  const p=pages[index]
   count.textContent=word('THE AWAKENING','TREZIREA')+'   ·   '+(index+1)+' / '+end
   title.textContent=p[+ro()]
   text=p[2+Number(ro())]
   textNode=document.createTextNode('');body.replaceChildren(textNode)
   next.textContent=word('Continue ›','Continuă ›')
-  typing.start(text,short)
+  if(start)typing.start(text,short)
+ }
+ function render(){renderImage();renderText();prepareNext()}
+ function cancelTurn(){
+  const active=turn;turn=null
+  if(active){
+   clearTimeout(active.timeout)
+   if(active.animation){
+    active.animation.onfinish=active.animation.oncancel=null
+    active.animation.cancel()
+   }
+   active.leaf?.remove()
+  }
+  next.removeAttribute('aria-disabled')
  }
  function close(){
   if(root.hidden)return
-  typing.stop();turn?.cancel();turn=null;folio.querySelector('.leaf')?.remove()
+  typing.stop();cancelTurn();prepared=null
   root.hidden=true;score.pause();score.currentTime=0
   for(const el of [world,game,campaigns,home])el.inert=false
   try{campaignStore.setItem(key(),Math.max(chapter,Number(campaignStore.getItem(key())??-1)))}catch{}
   complete();resumeMusic()
  }
+ function landPage(active){
+  if(turn!==active||root.hidden)return
+  // Move the very same decoded image from the leaf onto the left page
+  // before removing the leaf, in one frame. No decode flash or blank back.
+  renderImage(active.page.image)
+  cancelTurn()
+  typing.start(text,short)
+  prepareNext()
+ }
+ function beginTurn(active,ready){
+  if(turn!==active||root.hidden||active.started)return
+  active.started=true;clearTimeout(active.timeout)
+  // If an image cannot be decoded quickly, progress directly rather than
+  // stalling the story or flipping a blank sheet.
+  if(!ready||!active.page.image.naturalWidth||typeof folio.animate!=='function'){
+   index=active.page.target;cancelTurn();render();return
+  }
+  const leaf=document.createElement('div'),front=article.cloneNode(true),back=document.createElement('div')
+  leaf.className='leaf';leaf.setAttribute('aria-hidden','true');leaf.inert=true
+  front.classList.add('leaf-front');front.querySelector('button').tabIndex=-1
+  back.className='leaf-back scene';back.append(active.page.image)
+  leaf.append(front,back);folio.append(leaf);active.leaf=leaf
+  // Underlying right page appears as the leaf turns. Keep the left image
+  // and the next typewriter untouched until the reverse face lands.
+  index=active.page.target;renderText(false)
+  try{
+   active.animation=leaf.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],
+    {duration:640,easing:'cubic-bezier(.38,.06,.28,1)',fill:'both'})
+   active.animation.onfinish=active.animation.oncancel=()=>landPage(active)
+   if(document.hidden)active.animation.pause()
+  }catch{landPage(active)}
+ }
  function advance(){
-  if(turn)return
+  if(turn||root.hidden)return
   if(body.textContent!==text){typing.finish();return}
-  if(++index>=end){close();return}
+  const target=index+1
+  if(target>=end){close();return}
   paper.volume=effects.value/100;paper.currentTime=0;paper.play().catch(()=>{})
-  if(short){render();return}
-  const leaf=document.createElement('div')
-  leaf.className='leaf';leaf.append(article.cloneNode(true))
-  folio.append(leaf)
-  turn=leaf.animate([{transform:'rotateY(0)',filter:'brightness(1)'},{transform:'rotateY(-87deg) skewY(-4deg)',filter:'brightness(.67)',offset:.48},{transform:'rotateY(-180deg)',filter:'brightness(1)'}],{duration:680,easing:'ease-in-out'})
-  render()
-  turn.onfinish=()=>{leaf.remove();turn=null}
+  if(short){index=target;render();return}
+  const page=prepared?.target===target?prepared:preparePage(target)
+  const active={page,started:false,leaf:null,animation:null,timeout:0}
+  turn=active;next.setAttribute('aria-disabled','true')
+  active.timeout=setTimeout(()=>beginTurn(active,false),1200)
+  page.ready.then(ready=>beginTurn(active,ready),()=>beginTurn(active,false))
  }
  function open(n,after,replay=false){
   if(faction>=4||session!=='Story'||!marks.includes(n))return after()
   let seen=-1
   try{seen=Number(campaignStore.getItem(key())??-1)}catch{}
   if(!replay&&seen>=n)return after()
+  typing.stop();cancelTurn();prepared=null
   chapter=n;complete=after
   const i=marks.indexOf(n)
   index=replay?0:starts[i];end=starts[i+1]
@@ -128,8 +201,8 @@ const wildChronicle=(()=>{
  },true)
  document.addEventListener('visibilitychange',()=>{
   if(root.hidden)return
-  if(document.hidden){typing.pause();turn?.pause();score.pause()}
-  else{typing.resume();turn?.play();score.play().catch(()=>{})}
+  if(document.hidden){typing.pause();turn?.animation?.pause();score.pause()}
+  else{typing.resume();turn?.animation?.play();score.play().catch(()=>{})}
  })
  return {open,replay:()=>open(marks.filter(n=>n<=progress[faction]).at(-1),()=>{},true)}
 })()

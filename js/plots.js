@@ -205,7 +205,9 @@ function drawPlots(){
  function oval(x,y,w,h,color){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()
  }
- softSpot(c,1,-1,13,6,'#392417cb')
+ // Reuse the small biome contact stamp rather than a flat dirt disk.
+ if(id>=0)c.drawImage(sceneryContactFrame(architecture(a),Math.floor(sceneryNoise(x,y,7)*4)),-15,-6,30,13)
+ contactShadow(c,1,-1,12.5,5.5)
  if(id<0){
  if(worksite.naturalWidth)c.drawImage(yardFrame(architecture(a)),-14,-14,28,20)
  if(a.o!==1){c.restore();continue}

@@ -57,3 +57,14 @@ test('tree shadow stays beneath the visible atlas base rather than floating belo
  assert(Math.abs(center(draws[0])-109.6)<.001)
  assert(center(draws[1])<=108.7&&center(draws[2])<center(draws[1]))
 })
+
+test('each root stamp has a sparse, bounded set of faceted pebbles at readable world scale',()=>{
+ const h=harness()
+ h.run("let pebbleRecords=[];const originalPebble=sceneryPebble;sceneryPebble=function(g,x,y,w,h,p){pebbleRecords.push({x,y,w,h});return originalPebble(g,x,y,w,h,p)};sceneryContactFrame(3,0)")
+ const pebbles=h.run('pebbleRecords'),count=pebbles.length
+ assert(count>=4&&count<=8)
+ assert(pebbles.every(p=>p.x>5&&p.x<123&&p.y>4&&p.y<60&&p.w>=4&&p.w<=8&&p.h>=2&&p.h<=5))
+ assert.equal(h.run('seed'),429)
+ h.run('sceneryContactFrame(3,0)')
+ assert.equal(h.run('pebbleRecords.length'),count)
+})

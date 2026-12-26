@@ -271,3 +271,20 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 @media(pointer:coarse){#atlas .pin em{font-size:1.65cqw}}
 
 #choices button.record{display:flex;width:100%;text-align:left;font-size:inherit;align-items:center;margin:0}
+
+/* The single Recruit tab retains distinct national and guild rosters. Cards
+   stay direct children; headers span the grid and the list scrolls compactly. */
+#game #market #shop.recruiting{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-content:start;justify-items:stretch;height:auto;max-height:clamp(110px,22cqw,350px);overflow-y:auto;overscroll-behavior:contain;padding:0 .25cqw .35cqw;scrollbar-width:thin;scrollbar-color:#b5894f #1e1510}
+#game #market #shop.recruiting>.recruitHeading{grid-column:1/-1;margin:.22em 0 0;padding:.2em 0;border-bottom:1px solid #d7ae6870;color:#ffe4ab;text-align:left;font:bold clamp(11px,1.13cqw,18px)/1.2 Georgia}
+#game #market #shop.recruiting>button{max-width:none;min-width:0;min-height:clamp(72px,7.8cqw,120px);height:auto;white-space:normal;overflow-wrap:anywhere;align-self:stretch}
+#game #market #shop.recruiting>button:focus-visible{outline-offset:-3px}
+/* Use the same cached circular battle seal, not a full soldier portrait. */
+#game #market #shop.recruiting>button>.recruitSeal{display:block;flex:none;width:clamp(27px,3.7cqw,58px);height:auto;aspect-ratio:1;image-rendering:auto;filter:drop-shadow(0 1px 2px #180d08aa)}
+@media(pointer:coarse){
+ #game #market #shop.recruiting{grid-template-columns:repeat(4,minmax(0,1fr));max-height:clamp(100px,22cqw,240px);touch-action:pan-y;margin-left:0}
+ #game #market #shop.recruiting>button{min-height:72px}
+}
+@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
+ #game #market #shop.recruiting{grid-template-columns:repeat(4,minmax(0,1fr));max-height:38vw;margin-left:0}
+ #game #market #shop.recruiting>button{min-height:16vw}
+}

@@ -3,7 +3,7 @@ import http.server, threading, subprocess, re, json, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-old='4e0bfdedb66d34fb9d2d209adf854b85770a1eac'
+old='89f9708a370f79c8015d623c99ecb402b72e75d3'
 def git_file(name):return subprocess.check_output(['git','show',old+':'+name],cwd=ROOT)
 def manifest(blob):return json.loads(re.search(rb',hashes=(\{.+?\});',blob.splitlines()[0]).group(1))
 old_worker=git_file('sw.js')
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)))
  t.goto(url,wait_until='domcontentloaded')
  t.wait_for_function("() => navigator.serviceWorker.controller && document.body.innerText.includes('Offline ready')",timeout=120000)
- assert '0.33.25' in t.locator('#home').inner_text()
+ assert '0.33.26' in t.locator('#home').inner_text()
  t.evaluate("localStorage.setItem('save-test','kept')")
  stage='new';requests.clear()
  t.locator('#home small[role=button]').click()
@@ -69,6 +69,17 @@ with sync_playwright() as pw:
  t.locator('.pin.active').tap();t.wait_for_selector('#map')
  t.wait_for_function('()=>ground&&woodland.naturalWidth&&keeps.naturalWidth')
  print('PASS',engine,'full release migration, saved marker and offline campaign launch',flush=True)
+ assert t.locator('#magic .ability-meter').count()==1
+ t.locator('#magic').tap()
+ assert t.locator('#magic').get_attribute('aria-pressed')=='true'
+ t.evaluate('()=>{pointer={x:nodes[sel].x,y:nodes[sel].y};draw() }')
+ t.locator('#magic').tap()
+ assert t.locator('#magic').get_attribute('aria-pressed')=='false'
+ assert t.evaluate("()=>{stock[1]=25;const p=nodes.find(a=>a.o===1);cast(p);return wave.radius===48&&stock[1]===7&&Math.abs(readyAt-time-22)<1e-6}")
+ t.evaluate('()=>spellUI()')
+ assert t.locator('#magic').is_disabled()
+ print('PASS',engine,'ability target preview and original 18 mana / 22 sec cooldown',flush=True)
+
  # Run all optional battles using real production code; do not mutate any user data.
  result=t.evaluate("""()=>{let total=0;session='Story';
  for(let n=0;n<4;n++){faction=n;route=[n,...Array.from({length:24},(_,j)=>campaignEnemy(j,n))];

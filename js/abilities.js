@@ -32,20 +32,67 @@ function abilityStatus(key,name,tip,cost,left=0,disabled=false,castingNow=false)
  return {label,description,mana,status,accessible:[label,mana,description,status].filter(Boolean).join(' · ')}
 }
 // DOM is updated only when needed; the same SVG nodes persist during simulation ticks.
-function renderAbility(b,key,name,tip,cost,left=0,disabled=false,castingNow=false){
+function renderAbility(b,key,name,tip,cost,left=0,disabled=false,castingNow=false,total=key.startsWith('spell')?22:16){
  const art=abilityArt[key],view=abilityStatus(key,name,tip,cost,left,disabled,castingNow)
  if(b.dataset.ability!==key){
   b.dataset.ability=key;b.classList.add('ability-medallion');b.style.setProperty('--ability-accent',art[0]);b.style.setProperty('--ability-tone',art[1])
-  b.innerHTML=`<span class="ability-glyph">${abilityIcon(key)}</span><span class="ability-badge" aria-hidden="true"></span>`
+  b.innerHTML=`<span class="ability-glyph">${abilityIcon(key)}</span><span class="ability-meter" aria-hidden="true"></span><span class="ability-badge" aria-hidden="true"></span>`
  }
  const badge=b.querySelector('.ability-badge'),value=castingNow?'×':left?left+'s':'✦'+cost
  if(badge.textContent!==value)badge.textContent=value
  if(b.title!==view.accessible)b.title=view.accessible
  if(b.getAttribute('aria-label')!==view.accessible)b.setAttribute('aria-label',view.accessible)
- b.classList.toggle('cooling',left>0);b.classList.toggle('mana-short',stock[1]<cost)
+ const span=Math.max(total,left,1),meter=left+':'+span
+ if(b.dataset.abilityMeter!==meter){b.dataset.abilityMeter=meter;b.style.setProperty('--ability-progress',(360*(1-left/span)).toFixed(1)+'deg')}
+ b.classList.toggle('ready',!disabled&&!castingNow);b.classList.toggle('cooling',left>0);b.classList.toggle('mana-short',stock[1]<cost)
  b.classList.toggle('targeting',castingNow);b.disabled=!!disabled
  return view
 }
+const abilityFieldFill=Object.fromEntries(Object.entries(abilityArt).map(([key,art])=>[key,[art[0]+'28',art[0]+'19']]))
+// Readable, screen-consistent fantasy area indicators. Simulation owns the radius
+// and expiry; this painter never changes a target, timer, or resource.
+function drawAbilityField(g,p,key,preview,age,zoom,quiet,low,radius=48){
+ const art=abilityArt[key]||abilityArt.spell0,ink=abilityFieldFill[key]||abilityFieldFill.spell0
+ const r=radius,z=Math.max(1,zoom),w=1/z,fade=preview?1:Math.max(0,1-age)
+ if(!fade)return
+ g.save()
+ g.globalAlpha=preview?.98:fade*.95
+ g.fillStyle=ink[preview?0:1];g.strokeStyle='#160f20';g.lineWidth=4*w
+ g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fill();g.stroke()
+ g.lineWidth=1.8*w;g.strokeStyle=art[0];g.stroke()
+ const ticks=low?4:8
+ g.globalAlpha=preview?.9:fade*.54;g.lineWidth=1.1*w;g.strokeStyle='#fff4d5'
+ g.beginPath()
+ for(let n=0;n<ticks;n++){
+  const a=n*Math.PI*2/ticks,x=Math.cos(a),y=Math.sin(a)
+  g.moveTo(p.x+x*(r-6*w),p.y+y*(r-6*w));g.lineTo(p.x+x*r,p.y+y*r)
+ }
+ g.stroke()
+ if(preview){
+  g.beginPath();g.arc(p.x,p.y,4.1*w,0,Math.PI*2)
+  g.moveTo(p.x-11*w,p.y);g.lineTo(p.x-5*w,p.y);g.moveTo(p.x+5*w,p.y);g.lineTo(p.x+11*w,p.y)
+  g.moveTo(p.x,p.y-11*w);g.lineTo(p.x,p.y-5*w);g.moveTo(p.x,p.y+5*w);g.lineTo(p.x,p.y+11*w)
+  g.strokeStyle='#160f20';g.lineWidth=2.8*w;g.stroke()
+  g.strokeStyle=art[0];g.lineWidth=1.15*w;g.stroke()
+ }else if(!quiet){
+  const t=Math.min(1,Math.max(0,age/.66)),e=t*(2-t),front=r*(.14+.86*e)
+  g.globalAlpha=fade*(.25+.75*(1-t))*.9;g.strokeStyle=art[0];g.lineWidth=2.3*w
+  g.beginPath();g.arc(p.x,p.y,front,0,Math.PI*2);g.stroke()
+  const t2=Math.min(1,Math.max(0,(age-.1)/.75))
+  if(age>.1&&!low){
+   g.globalAlpha=fade*(1-t2)*.55;g.strokeStyle='#fff5d5';g.lineWidth=1*w
+   g.beginPath();g.arc(p.x,p.y,r*(.1+.9*t2*(2-t2)),0,Math.PI*2);g.stroke()
+  }
+  g.globalAlpha=fade*(1-t)*.8;g.fillStyle=art[0]
+  const glints=low?4:8
+  for(let n=0;n<glints;n++){
+   const a=n*Math.PI*2/glints+age*.6,x=p.x+Math.cos(a)*front,y=p.y+Math.sin(a)*front
+   g.beginPath();g.arc(x,y,(1.8-1*t)*w,0,Math.PI*2);g.fill()
+  }
+ }
+ g.restore()
+}
+
 let squadAbilityButton
 function skillEligible(u){return !!u&&u.o===1&&u.hp>0&&Number.isInteger(u.i)&&u.i>=0&&u.i<7&&!u.guard}
 function skillLeft(u){return Math.max(0,Math.ceil((u.cool||0)-time))}
