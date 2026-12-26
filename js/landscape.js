@@ -15,6 +15,21 @@ function softSpot(g,x,y,w,h,tone){
  s.addColorStop(0,tone);s.addColorStop(.55,tone.slice(0,7)+'79');s.addColorStop(1,tone.slice(0,7)+'00')
  g.fillStyle=s;g.fillRect(-1,-1,2,2);g.restore()
 }
+// A single small cached ground-contact texture; no per-frame gradients.
+let contactTexture
+function contactShadow(g,x,y,w,h){
+ if(!contactTexture){
+  contactTexture=document.createElement('canvas')
+  contactTexture.width=contactTexture.height=64
+  const ink=contactTexture.getContext('2d')
+  const fade=ink.createRadialGradient(32,32,0,32,32,32)
+  fade.addColorStop(0,'#1b100bc4')
+  fade.addColorStop(.45,'#1b100b86')
+  fade.addColorStop(1,'#1b100b00')
+  ink.fillStyle=fade;ink.fillRect(0,0,64,64)
+ }
+ g.drawImage(contactTexture,x-w,y-h,w*2,h*2)
+}
 function rock(g,x,y,r,p){
  const h=r*(.53+rand()*.63)
  softSpot(g,x+r*.23,y,r*1.52,h*.59,'#201712da')
@@ -370,7 +385,8 @@ function soilRelief(g){
  const fine=light[i]-(light[i-2]+light[i+2]+light[i-2*w]+light[i+2*w])*.25
  const broad=light[i]-(light[i-5]+light[i+5]+light[i-5*w]+light[i+5*w])*.25
  noise=Math.imul(noise,1664525)+1013904223|0
- const delta=clamp(.65*fine+.26*broad,-17,17)+(noise>>29)+.5
+ const grain=(noise>>29)*.65
+ const delta=clamp(.72*fine+.32*broad,-18,18)+grain+.5
  const k=4*i
  rgba[k]+=delta;rgba[k+1]+=delta;rgba[k+2]+=delta
  }
