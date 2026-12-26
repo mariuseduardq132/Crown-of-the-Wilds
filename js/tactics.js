@@ -78,21 +78,6 @@ function captureBonus(a,side){
  }
  if(side===1)alertGame(a.place+' · +7 morale · '+(a.tower?'Ward 10s':a.castle?'Haste 12s':'Field healing'))
 }
-function chooseStance(){
- const group=selection()
- const next=((selected.stance||0)+1)%4
- for(const u of group)u.stance=next
- ui()
-}
-function stanceUI(){
- stanceBtn.hidden=!selected
- if(!selected)return
- const i=selected.stance||0
- stanceBtn.textContent='Lv '+(1+(selected.veterancy||0))+' · '+stances[i]+' ▸'
- stanceBtn.title=stanceTips[i]+' · Click to change formation'
-}
-const stanceBtn=document.createElement('button')
-stanceBtn.id='stanceBtn';stanceBtn.hidden=true;stanceBtn.onclick=chooseStance;fieldTools.append(stanceBtn)
 
 const seasons=['Spring','Summer','Autumn','Winter']
 const seasonEffects=['Rain softens ranged hits by 6%','Dry roads favor cavalry by 8%','Forest cover reduces incoming damage by 8%','Cold slows marches by 8%']

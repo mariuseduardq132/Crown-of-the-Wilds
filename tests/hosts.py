@@ -14,6 +14,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  t.click('#start');t.locator('.flag').first.click()
+ if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.click('.pin.active')
  t.wait_for_function('()=>ground&&worksite.naturalWidth&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
  t.wait_for_function('()=>hosts.naturalWidth&&nationals.naturalWidth')
@@ -28,8 +29,8 @@ with sync_playwright() as pw:
  for(let i=0;i<3;i++){const u=enlist(nodes[0],n,i);check(classOf(u)===nativeRoles[n][i],'class')}
  }
  check(team.length===80,'roster')
- faction=0;init();levy(0);chooseStance()
- check(team.every(u=>u.stance===1),'stance')
+ faction=0;init();levy(0)
+ check(team.every(u=>!u.stance),'stance')
  const u=team[0],v=spawn(nodes[1],4)
  check(combatFactor(u,v)>1,'counter')
  experience(u,12);experience(u,20);experience(u,28)
@@ -41,7 +42,7 @@ with sync_playwright() as pw:
  init();return 'PASS: roles, roster, formations, healing, XP, research, morale and zoom'
  }"""),flush=True)
  t.evaluate("""()=>{session='Sandbox';init();for(let i=0;i<3;i++)levy(i);recruit(2);draw()}""")
- t.click('#stanceBtn')
+ assert not t.locator('#stanceBtn').count()
  t.evaluate('()=>{dispatchClick({x:250,y:85});draw()}')
  t.locator('#map').screenshot(path='/tmp/hosts23.png')
  t.evaluate("()=>{session='Story';init()}")

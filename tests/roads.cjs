@@ -26,12 +26,20 @@ if(level===(faction*3)%24||process.env.ALL){
  const turn=astar({...line[21]},b)
  if(turn.some(p=>!line.some(q=>dist(p,q)<ROAD/2)))reroutes++
  team=[];resetArmy();a.o=b.o=1;time=0
- for(let j=0;j<16;j++)enter(spawn(a,1),a)
+ for(let j=0;j<16;j++)enter(spawn(a,process.env.MIXED&&j>=9?2:1),a)
  const outbound=team.slice()
  const inbound=Array.from({length:16},()=>spawn(b,1))
  organise(outbound);organise(inbound)
  for(const u of inbound)enter(u,b)
  send(a,b);send(b,a);tries+=team.length
+ if(process.env.MIXED){
+ const slow=outbound[0],fast=outbound[9]
+ if(slow.company===fast.company||outbound.some(u=>u.company!==(u.i===1?slow:fast).company))throw Error('Incorrect pace groups')
+ const initial=formations.get(slow.company).progress
+ field=team.filter(u=>!sheltered(u));updateRanks(.05)
+ const advance=u=>formations.get(u.company).progress-initial
+ if(Math.abs(advance(fast)/advance(slow)-fast.speed/slow.speed)>.001)throw Error('Lost speed in mixed order')
+ }
  for(let j=0;j<1550;j++){
  field=team.filter(u=>!sheltered(u));if(!field.length)break
  for(const u of field){u.safeX=u.x;u.safeY=u.y}

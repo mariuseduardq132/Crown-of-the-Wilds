@@ -141,13 +141,6 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 .fieldGuide canvas{width:44px;height:44px}
 .fieldGuide span{font:14px/1.35 system-ui;color:#edd6ac}
 .fieldGuide b{display:block;color:#ffdd8e;font:bold 18px Georgia}
-#game #fieldTools #stanceBtn{color:#ffe59c;background:linear-gradient(#276452,#163b37);border:1px solid #e7b666}
-#game #fieldTools:has(#stanceBtn:not([hidden])){bottom:1%;max-width:48%}
-#game #fieldTools:has(#stanceBtn:not([hidden])) button{font-size:1cqw!important;padding-inline:.35cqw}
-@media(max-width:750px) and (orientation:portrait) and (pointer:fine){
- #game #fieldTools:has(#stanceBtn:not([hidden])){bottom:auto;max-width:100%}
- #game #fieldTools:has(#stanceBtn:not([hidden])) button{font-size:2.7vw!important}
-}
 
 #home nav #training{color:#ffebac;background:linear-gradient(#386356,#17352c);border-color:#e0bb6c}
 .training :is(#radarToggle,#clearUnit,#musterBtn,#magic,#objective,#hint){display:none!important}
@@ -173,7 +166,6 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
  #game.training:has(#market:not([hidden])){margin-bottom:48vw}
  #game.training #market{top:110%!important}
  #game.training #fieldTools{top:108%}
- #game.training #fieldTools #stanceBtn{min-height:40px;font-size:15px!important}
  #game.training #lesson button{min-height:30px}
 }
 #game #clockBar,#game #score{border-radius:1.4em;background:linear-gradient(#352418ee,#1a120def);box-shadow:0 2px 6px #160a0577;padding:.32em .85em;font:600 max(11px,1.05cqw) Georgia}

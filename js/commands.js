@@ -67,7 +67,7 @@ function ui(){
  if(marketSite)refreshMarket()
  for(let b of shop.children)b.disabled=paused||end||!!b.can&&!b.can()
  for(let b of tabs.children)b.classList.toggle('on',b.dataset.mode==mode)
- squadUI();stanceUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
+ squadUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
  clockBar.textContent=clockText(time)+(session==='Story'?'  '+'★'.repeat(missionScore()):'')
  clockBar.tabIndex=session==='Story'?0:-1
  clockBar.setAttribute('role',session==='Story'?'button':'timer')

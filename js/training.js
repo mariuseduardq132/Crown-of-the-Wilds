@@ -42,8 +42,7 @@ function lessonTarget(){
  return [2,'Open Crown Keep','Your army now has five squad slots. Click the highlighted castle to see its troops. Villages and mage towers have smaller rosters.']
  }
  if(!selected)return [4,'Select your soldiers','Click the sword above Crown Keep to select the entire squad. The colored ring shrinks as soldiers fall.']
- if(!selected.stance)return [5,'Choose a formation','Click Lv 1 · Ranks below to form a shield wall. It reduces incoming damage by 20% and slows the march by 20%.',stanceBtn]
- return [6,'Take Frostford','Select the highlighted enemy village to cross the river and attack.']
+ return [5,'Take Frostford','Select the highlighted enemy village to cross the river and attack.']
 }
 function coach(){
  if(!trainingContext||paused)return
@@ -71,7 +70,7 @@ function guidePoint(){
  const b=badges.find(b=>b.unit.o===1)
  return b&&{x:b.x,y:b.y,r:12}
  }
- if(lessonStep>=6&&lessonStep<9)return {x:nodes[3].x,y:nodes[3].y-8,r:23}
+ if(lessonStep>=5&&lessonStep<9)return {x:nodes[3].x,y:nodes[3].y-8,r:23}
 }
 function guideLight(){
  const p=guidePoint()
@@ -87,7 +86,7 @@ function lessonClick(p){
  if(lessonStep===0&&lotAt(p)?.a===nodes[0])dispatchClick(p)
  else if(lessonStep===2&&siteAt(p)===nodes[0])dispatchClick(nodes[0])
  else if(lessonStep===4&&guidePoint()&&dist(guidePoint(),p)<20)dispatchClick(guidePoint())
- else if(lessonStep===6&&selected&&siteAt(p)===nodes[3])dispatchClick(nodes[3])
+ else if(lessonStep===5&&selected&&siteAt(p)===nodes[3])dispatchClick(nodes[3])
  coach()
 }
 game.addEventListener('click',e=>{

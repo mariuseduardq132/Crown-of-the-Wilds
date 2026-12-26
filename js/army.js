@@ -168,6 +168,16 @@ function marchUnits(list,dest){
  columns.get(start).push(u)
  }
  if(columns.size>1){for(const column of columns.values())marchUnits(column,dest);return}
+ // March independently by base pace, keeping all members of each squad
+ // together even when one soldier has a temporary movement effect.
+ const squadPace=new Map(),paceGroups=new Map()
+ for(const u of list)squadPace.set(u.squad,Math.min(squadPace.get(u.squad)??Infinity,u.speed))
+ for(const u of list){
+  const pace=squadPace.get(u.squad)
+  if(!paceGroups.has(pace))paceGroups.set(pace,[])
+  paceGroups.get(pace).push(u)
+ }
+ if(paceGroups.size>1){for(const group of paceGroups.values())marchUnits(group,dest);return}
  const source=nodes[list.find(sheltered)?.inside]
  const exit=source?astar(source,dest):null
  for(let a of nodes){

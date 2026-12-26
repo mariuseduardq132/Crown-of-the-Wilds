@@ -31,6 +31,7 @@ function expandMap(){
 function ruin(a,u){
  if(session==='Story'&&a.o===1&&!a.castle&&!a.tower)state.villageLost=true
  a.culture=architecture(a)
+ a.breachedAt=time
  Object.assign(a,{o:0,n:0,pressure:0,ruin:true,rebuilding:false,claim:u.o,occupation:0,extra:[],plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24})
  pulse(a,'Breached','#ffbf71')
  if(nodes[sel]===a)sel=null
@@ -181,33 +182,5 @@ function drawTower(a){
  arch(0,2,3.5,11,'#6646b2');arch(0,2,2,9,'#94ecfb')
  let y=-46+Math.sin(time*2)*.85
  poly('#78dafa',0,y-5,3,y,0,y+4,-3,y);poly('#efffff',0,y-5,0,y+4,-3,y)
- c.restore()
-}
-function scaffolding(a,w){
- c.save();c.translate(a.x,a.y)
- const h=w*(a.mending?.15+.28*a.n/a.cap:.4+a.repair*.49)
- c.lineWidth=1.6;c.strokeStyle='#593822'
- for(let i=-1;i<=1;i++){
- c.beginPath();c.moveTo(i*w*.42,2);c.lineTo(i*w*.42,-h);c.stroke()
- }
- for(let y=0;y<h;y+=8){
- c.fillStyle='#603e26';c.fillRect(-w*.48,-y,w*.96,2)
- c.fillStyle='#ebba72';c.fillRect(-w*.48,-y,w*.96,.7)
- }
- for(let j=0;j<9;j++){
- c.fillStyle='#ffe994';c.fillRect(Math.sin(j*8)*w*.45,-((time*12+j*4)%h),1,1.4)
- }
- c.restore()
-}
-function drawRubble(a){
- c.save();c.translate(a.x,a.y)
- for(let i=0;i<24;i++){
- c.fillStyle=['#382c29','#766153','#aa9077'][i%3]
- c.fillRect(Math.sin(i*9)*13,-(i%5)*2,5,3)
- }
- for(let i=0;i<7;i++){
- c.fillStyle=i%2?'#ff8b38':'#4c45468c';c.beginPath()
- c.arc(Math.cos(i*2)*10,-6-(time*8+i*4)%19,i%2?1.6:4,0,7);c.fill()
- }
  c.restore()
 }

@@ -14,6 +14,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  t.click('#start');t.locator('.flag').first.click()
+ if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.click('.pin.active')
  t.wait_for_function('()=>ground&&worksite.naturalWidth&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
  t.keyboard.press("Escape")
@@ -23,10 +24,7 @@ with sync_playwright() as pw:
  const check=(v,k)=>{if(!v)throw Error(k)}
  for(let n=0;n<8;n++){
  faction=n;showWorld();battle(0);levy(0);draw()
- for(let j=0;j<4;j++){
- chooseStance()
- check(team.every(u=>u.stance===(j+1)%4),'formation')
- }
+ check(team.every(u=>!u.stance),'standard ranks')
  const a=team[0];experience(a,12);state.training={[classOf(a)]:2}
  const d=JSON.parse(JSON.stringify(capture()));restore(d)
  check(team[0].veterancy===1&&state.training[classOf(a)]===2,'restore')

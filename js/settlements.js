@@ -71,17 +71,23 @@ function drawSettlement(a,i){
  c.restore()
  const siege=a.pressure>0||time-a.hitAt<1.2
  if(siege||a.ruin||a.rebuilding||a.mending)objectiveRing(a,w)
+ if(a.ruin||a.rebuilding)siteDebris(a,w,h)
  const damage=a.ruin||a.rebuilding?0:1-a.n/a.cap
  c.save()
- if(damage>.08||a.rebuilding){
+ const falling=a.ruin&&pilotMotion()?clamp(1-(time-a.breachedAt)/.55,0,1):0
+ if(falling>0){
+  c.translate(x,y);c.rotate(.17*(1-falling));c.translate(-x,-y)
+  c.beginPath();c.rect(x-w,y-h*.28*falling,w*2,h*.33*falling);c.clip()
+  c.globalAlpha=falling
+ }else if(damage>.08||a.rebuilding){
  const top=y-h*(a.rebuilding?.13+.9*a.repair:.96-.75*damage)
  c.beginPath();c.moveTo(x-w,y+w)
- for(let j=-12;j<=12;j++)c.lineTo(x+j*w/12,top+(a.rebuilding?0:Math.sin(j*23+i)*3))
+ for(let j=-12;j<=12;j++)c.lineTo(x+j*w/12,top+(a.rebuilding?Math.sin(j*13+i)*1.8:Math.sin(j*23+i)*3))
  c.lineTo(x+w,y+w);c.clip()
  if(time-a.hitAt<.2)c.translate(Math.sin(time*82)*.65,0)
  }
  const sheet=castle?keeps:hamlets
- if(a.ruin)drawRubble(a)
+ if(a.ruin&&!falling){ /* Debris is already visible. */ }
  else if(castle&&o===1&&blood()&&a.tier<3)castleArt(c,x-w/2,y-w*.79,w)
  else if(sheet.naturalWidth){
  const pad=28/424
@@ -92,7 +98,7 @@ function drawSettlement(a,i){
  const lip=aprons.get(a)
  if(lip)c.drawImage(lip,x-45,y-28,90,50)
  pennant(a,w);settlementLights(a,w)
- if(a.rebuilding||a.mending)scaffolding(a,w)
+ if(a.rebuilding||a.mending)scaffolding(a,w,h)
  if(damage>.12){
  c.save();c.translate(x,y)
  for(let j=0;j<damage*28;j++){

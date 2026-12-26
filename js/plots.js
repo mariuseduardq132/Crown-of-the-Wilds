@@ -126,7 +126,7 @@ function plotArt(g,a,id,x,y,w){
  else tile(g,id,0,x,y,w)
 }
 function drawPlots(){
- const moving=!quieterMotion.matches,now=moving?performance.now()/1000:0
+ const moving=pilotMotion(),now=moving?time:0
  for(const p of lots){
  const {a,x,y,slot}=p
  if(!a.o||!operational(a))continue
@@ -149,12 +149,16 @@ function drawPlots(){
  c.lineWidth=1.8;c.strokeStyle=active?'#fffbd9':'#ffe289';c.stroke()
  }else{
  const t=moving&&p.placed!=null?Math.min(1,Math.max(0,(time-p.placed)*1.8)):1
- if(t<1){
- for(let j=0;j<9;j++)oval((j-4)*3*t,-Math.sin(Math.PI*t)*(2+j%3),2*(1-t),1.6*(1-t),'#f4cb85aa')
- c.scale(.8+.2*t,.3+.7*t+.22*Math.sin(Math.PI*t))
- }
  const width=id===0?27:id===3?25:23
+ if(t<1){
+  if(worksite.naturalWidth)c.drawImage(yardFrame(architecture(a)),-14,-14,28,20)
+  c.save();c.beginPath();c.rect(-width/2,5-width*t,width,width*t);c.clip()
+ }
  plotArt(c,a,id,-width/2,5-width,width)
+ if(t<1){
+  c.restore();scaffoldFrame(1,width,width*.8,t)
+  dustCloud(5*Math.sin(t*7),2-14*t,6,1-t)
+ }
  if(moving&&t===1){
  for(let j=0;j<3;j++){
  const f=(now*.55+j/3+x)%1
