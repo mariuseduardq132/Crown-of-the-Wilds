@@ -120,19 +120,26 @@ function siegeTick(dt){
  if(!t)continue
  a.volley=time+2.3
  t.hp-=a.tier*(a.o==1&&state.branch==1?1.9:1.3);t.hit=.15
- fx.push({x:a.x,y:a.y-20,tx:t.x,ty:t.y,k:colors[a.o],ttl:.35,ranged:true})
+ // Tower volleys use the same bounded projectile pool as recruited archers.
+ ray(a.x,a.y-20,t.x,t.y,colors[a.o],true,true)
  }
 }
 function atmosphere(){
+ if(quality.value==='Low'||!pilotMotion())return
+ const high=quality.value==='High',count=high?(touchPlots.matches?36:68):(touchPlots.matches?14:22)
+ const tint=['#ffef87','#f4faff','#ffe896','#c98aff','#ff9d49','#d7ffff','#ffad64','#fff6b8']
  c.save()
- if(quality.value==='High'){
- const tint=['#ffef87','#fff','#ffe896','#c98aff','#ff9d49','#d7ffff','#ff7427','#fff6b8']
- for(let j=0;j<68;j++){
- const x=(j*127.91+time*8+9*Math.sin(time+j))%650,y=(j*53.5+time*(enemy==1||enemy==6?14:-8)%338+338)%338
- const land=landAt(x,y);c.fillStyle=tint[land]
- c.globalAlpha=.55+.32*Math.sin(time*2+j)
- c.beginPath();c.ellipse(x,y,land==6?1.8:.8,.67,time+j,0,7);c.fill()
- }}
+ for(let j=0;j<count;j++){
+  const wind=enemy===1||enemy===6?14:-8
+  const x=((j*127.91+time*8+9*Math.sin(time+j))%640+640)%640,y=((j*53.5+time*wind)%332+332)%332
+  if(!lightVisible(x,y,3))continue
+  const land=landAt(x,y),pulse=.5+.5*Math.sin(time*1.35+j*2.39)
+  // Soft, sparse map-scale motes rather than bright flashing pixel dots;
+  // warm embers and cool glints remain distinct while preserving unit edges.
+  const radius=(land===6?1.15:.66)+.24*pulse
+  c.fillStyle=tint[land]||tint[0];c.globalAlpha=.16+.34*pulse
+  c.beginPath();c.ellipse(x,y,radius,Math.max(.35,radius*.57),time*.23+j,0,Math.PI*2);c.fill()
+ }
  c.restore()
 }
 

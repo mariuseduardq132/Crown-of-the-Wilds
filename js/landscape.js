@@ -581,6 +581,9 @@ function settlementContour(g,stamp){
  layer([[-4.5,0],[4.5,0],[0,-4.5],[0,2.4],[-3.2,-3.2],[3.2,-3.2],[-3.2,1.8],[3.2,1.8]],'#24202986')
  g.restore()
 }
+// Compact buildings need slightly clearer source masonry and roof materials
+// at overview scale. Large keeps retain their existing tonal grade.
+function settlementTextureGrade(castle){return castle?'saturate(.89) contrast(.96)':'saturate(.97) contrast(1.08)'}
 function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1,material=-1){
  const unique=castle&&design>=0&&royalKeeps.naturalWidth
  const kind=castle?2:tower?1:0
@@ -596,7 +599,7 @@ function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1,m
  const sw=sheet.width/4,stamp=document.createElement('canvas')
  stamp.width=stamp.height=480
  const g=stamp.getContext('2d')
- g.filter='saturate(.89) contrast(.96)'
+ g.filter=settlementTextureGrade(castle)
  if(unique){
  const i=nation*2+design,r=i>>2,ys=[0,305,616,926,1254],w=royalKeeps.width/4
  g.drawImage(royalKeeps,i%4*w,ys[r],w,ys[r+1]-ys[r],28,28,424,424)
