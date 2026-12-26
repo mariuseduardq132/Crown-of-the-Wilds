@@ -1,0 +1,19 @@
+name: Exact mobile migration QA
+on:
+  push:
+    branches: ['codita/mobile-migration-qa']
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: python tests/mobile-live-migration.py ${{ matrix.engine }}
