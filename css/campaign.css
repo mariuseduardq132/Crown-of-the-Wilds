@@ -33,3 +33,11 @@
 @keyframes atlasChimney{0%{transform:translate(0,0) scale(.5);opacity:0}15%{opacity:.62}60%{opacity:.36}100%{transform:translate(5px,-10px) scale(2.5);opacity:0}}
 .stillMenus #atlas .atlasAtmosphere{display:none}
 @media(prefers-reduced-motion:reduce){#atlas .atlasAtmosphere{display:none}}
+
+/* Locked Wilds banners retain their saved progress and readable unlock goal. */
+.flag.campaignLocked:disabled{opacity:1;cursor:not-allowed;background:linear-gradient(#121820 58%,#28262c);border-color:#9c906f;transform:none}
+.flag.campaignLocked .portrait{position:relative;background-blend-mode:normal;isolation:isolate}
+.flag.campaignLocked .portrait::before{content:"";position:absolute;inset:0;background:#10131a77;z-index:0}
+.flag.campaignLocked .campaignLockIcon{position:absolute;top:8%;right:7%;width:clamp(28px,4.2cqw,52px);height:clamp(28px,4.2cqw,52px);display:grid;place-items:center;color:#ffdd8a;border:2px solid #d5af60;border-radius:50%;background:radial-gradient(circle,#523921,#211609);box-shadow:0 2px 6px #000b;z-index:1}
+.campaignLockIcon svg{width:63%;height:63%;display:block}
+.flag.campaignLocked .campaignLockHint{margin:.5cqw .5cqw 1cqw;padding:.55cqw;border:1px solid #ae884b;border-radius:.55cqw;color:#ffedc5;background:#21190e;font-size:clamp(10px,1.3cqw,16px);line-height:1.2}

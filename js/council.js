@@ -15,7 +15,7 @@ function showBook(tab='City'){
  if(!book.open)book.showModal()
  pages.replaceChildren();choices.replaceChildren();notes.textContent=logline.textContent=''
  const active=!game.hidden
- const tabsHere=active?['City','Army','Orders']:['Battle','Saves']
+ const tabsHere=active?(tab==='Saves'?['Saves']:['City','Army','Orders']):['Battle','Saves']
  for(let v of tabsHere)button(pages,v,()=>showBook(v)).classList.toggle('active',v==tab)
  heading.textContent=tab=='Battle'?'War Table':tab
  choices.style.display=tab=='Battle'?'block':'flex'

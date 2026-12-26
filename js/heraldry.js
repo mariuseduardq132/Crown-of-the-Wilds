@@ -95,7 +95,7 @@ function insignia(b,u){
  if(u.o>1){c.fillStyle='#ff5949';c.beginPath();c.moveTo(-2,9);c.lineTo(2,9);c.lineTo(0,12);c.fill()}
  for(let j=0;j<(u.veterancy||0);j++){c.fillStyle='#ffdd67';c.fillRect(-3+j*2.35,-10,1.9,1.9)}
 }
-function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose){
+function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,nativeArt=typeof hasWildsArt==='function'&&hasWildsArt(u)){
  const stride=pose.stride,swing=pose.swing,hit=u.hit>0,defend=hit||u.protect>time
  const motion=u.engine?0:pose.idle*.016*(1-pose.blend)+pace*(stride*.045+(run?.13:.052))*pose.blend
  const lean=motion+(thrust-wind*.65)*[.25,-.14,.28,-.1,.19,-.22,.13,-.15][role]-clamp(u.hit/.15,0,1)*.16
@@ -104,7 +104,6 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose){
  c.save();c.translate(x,y)
  // Two offset support phases keep one boot planted under the hips.
  const vertical=u.heading==='north'||u.heading==='south'
- const nativeArt=typeof hasWildsArt==='function'&&hasWildsArt(u)
  const legs=!nativeArt&&!u.engine&&(u.guard?u.skin!==26:![0,2,6].includes(u.i))
  if(walk&&legs&&quality.value!=='Low'){
  c.lineCap='round'

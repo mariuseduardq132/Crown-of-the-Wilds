@@ -31,7 +31,10 @@ function expandMap(){
  nodes.push({...spot,castle:false,tower:true,o:0,n:20})
 }
 function ruin(a,u){
- if(session==='Story'&&a.o===1&&!a.castle&&!a.tower)state.villageLost=true
+ if(session==='Story'&&a.o===1&&!a.castle&&!a.tower){
+  state.villageLost=true
+  if(trackedVillageLosses())state.villageLosses++
+ }
  a.culture=architecture(a)
  a.breachedAt=time
  Object.assign(a,{o:0,n:0,pressure:0,ruin:true,rebuilding:false,claim:u.o,occupation:0,extra:[],plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24})

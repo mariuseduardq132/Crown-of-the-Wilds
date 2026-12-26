@@ -1,0 +1,35 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
+const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8')
+function harness(){
+ const el=tag=>({tag,children:[],innerHTML:'',append(...kids){this.children.push(...kids);this.firstChild=this.children[0];this.lastChild=this.children.at(-1)},getContext(){return{} }})
+ let painted=0;const gold=el('span'),stock=[413.9,49.75],rates=[7.125,1.005],context=vm.createContext({gold,stock,icons:['Coins','Mana'],document:{createElement:el},goods:{naturalWidth:80},tile(){painted++},owned:()=>[1,2],mageIncome:a=>a,incomeRate:i=>rates[i]})
+ const src=read('js/terrain.js')
+ vm.runInContext(src.slice(src.indexOf('function resourceLine()'),src.indexOf('function showCost(')),context)
+ return {gold,stock,rates,paint:()=>painted,run:()=>vm.runInContext('resourceLine()',context)}
+}
+test('resource redesign preserves exact displayed total, income, tooltips and art canvas',()=>{
+ const h=harness();h.run();assert.equal(h.gold.children.length,2)
+ const [coin,mana]=h.gold.children
+ assert.equal(coin.tag,'b');assert.equal(mana.tag,'b')
+ assert.equal(coin.lastChild.innerHTML,'413<em>+7.13/s</em>')
+ assert.equal(mana.lastChild.innerHTML,'49<em>+1/s</em>')
+ assert.equal(coin.title,'Coins · +7.13/s');assert.equal(mana.title,'Mana · +1/s · Mage towers: +3/s')
+ assert.equal(h.paint(),2)
+ h.stock[0]=712.3;h.rates[0]=4.2;h.run()
+ assert.equal(coin.lastChild.innerHTML,'712<em>+4.2/s</em>')
+ assert.equal(h.paint(),2,'unchanged resource artwork stays cached')
+})
+test('compacted, color-coded HUD uses stat frames with individually centered controls and responsive sizing',()=>{
+ const s=read('css/medieval.css')
+ assert.match(s,/#game header #gold b\{[^}]*--resource-rim:/)
+ assert.match(s,/#game header #gold b\+b\{[^}]*--resource-rim:/)
+ assert.match(s,/#game header #gold canvas\{[^}]*border-radius:50%/)
+ assert.match(s,/#game header #gold canvas\{[^}]*width:max\(20px,2.65cqw\)/)
+ assert.match(s,/@media\(prefers-reduced-motion:no-preference\)\{\s*#game header button\{transition:/)
+ assert.match(s,/#game header #gold b>span\{[^}]*font-variant-numeric:tabular-nums/)
+ assert.match(s,/#game header button\{[^}]*justify-content:center[^}]*align-items:center/)
+ assert.match(s,/#game header button\{[^}]*flex:none/)
+ assert.match(s,/#game #gold em\{[^}]*font:600 clamp\(9px/)
+ const markup=read('index.html')
+ assert.match(markup,/<button id=speed title="Battle speed">1×<\/button><button id=pause title="Pause \(Space\)">Ⅱ<\/button><button data-action="a9" title="Settings \(Esc\)" aria-label="Settings">⚙<\/button>/)
+})

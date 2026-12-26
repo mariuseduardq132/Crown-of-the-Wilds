@@ -28,7 +28,10 @@ test('close zoom detail only builds after camera settles, reuses its viewport ti
  draw();assert.equal(builds,1);assert.equal(created,1)
  context.view.x=144;draw();assert.equal(builds,1)
  now+=250;draw();assert.equal(builds,2);assert.equal(created,1)
- context.quality.value='Medium';context.view.x=146;now+=250;draw();assert.equal(builds,2)
+ context.quality.value='Medium';context.view.x=146;context.view.z=2.1;now+=250;draw();assert.equal(builds,2)
+ context.view.z=2.6;draw();now+=250;draw();assert.equal(builds,2)
+ now+=150;draw();assert.equal(builds,3);draw();assert.equal(builds,3)
+ context.quality.value='Low';context.view.x=147;now+=500;draw();assert.equal(builds,3)
 })
 
 test('scenery footprint treatment tints the local base and feathers only its lower alpha',()=>{

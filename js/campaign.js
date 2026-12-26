@@ -120,6 +120,7 @@ const campaignStore=(()=>{
 })()
 let progress=factions.map((_,i)=>{try{return Number(campaignStore.getItem('wilds.quest'+i))||0}catch{return 0}})
 function screenOf(el){resetAtlasZoom();queueMicrotask(ambience);for(let e of [home,campaigns,world,game])e.hidden=e!==el}
+function wildsCampaignLocked(i){return i>0&&i<4&&progress[0]<12}
 function selectRealm(){
  warmRealm(pageRealm)
  if(!expansion.owned())pageRealm=0
@@ -128,11 +129,19 @@ function selectRealm(){
  flags.classList.toggle('east',pageRealm==1)
  Array.from(continents.children).forEach((el,i)=>el.classList.toggle('current',i==pageRealm))
  factions.forEach((f,i)=>{if((i>>2)!=pageRealm)return
- let b=document.createElement('button');b.className='flag'
+ const locked=wildsCampaignLocked(i)
+ let b=document.createElement('button');b.className='flag';b.disabled=locked
+ if(locked)b.classList.add('campaignLocked')
  b.style.cssText='--tone:'+tones[i]+';--shade:'+shades[i]+';--offset:'+(i%4)*100/3+'%'
- b.innerHTML='<div class=portrait></div><span>0'+(i+1)+' · '+['HUMANS','ICE ELVES','SCORPIONS','MONSTERS','DWARVES','SIRENS','EAGLES','OWLS'][i]+'</span><b>'+f+'</b><p>'+['Northwest','Northeast','Southwest','Southeast'][i%4]+'　◆　'+progress[i]+' / 24 levels</p>'
+ const lockIcon=locked?'<div class="campaignLockIcon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M10 14V9a6 6 0 0 1 12 0v5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="7" y="13" width="18" height="15" rx="3" fill="currentColor"/><path d="M16 19v4" stroke="#1b1410" stroke-width="2.5" stroke-linecap="round"/></svg></div>':''
+ b.innerHTML='<div class=portrait>'+lockIcon+'</div><span>0'+(i+1)+' · '+['HUMANS','ICE ELVES','SCORPIONS','MONSTERS','DWARVES','SIRENS','EAGLES','OWLS'][i]+'</span><b>'+f+'</b><p>'+['Northwest','Northeast','Southwest','Southeast'][i%4]+'　◆　'+progress[i]+' / 24 levels</p>'
  if(i===3)b.classList.add('forsaken')
- b.onclick=()=>{faction=i;wildChronicle.open(0,showWorld)};flags.append(b)
+ if(locked){
+  const requirement='Complete 12 Human levels'
+  b.innerHTML += '<p class="campaignLockHint">'+requirement+' · '+Math.max(0,Math.floor(progress[0]))+'/12</p>'
+
+ }
+ b.onclick=()=>{if(wildsCampaignLocked(i))return;faction=i;wildChronicle.open(0,showWorld)};flags.append(b)
  })
 }
 function missionLabel(j){
@@ -447,6 +456,7 @@ function rivalryAt(i,f){
  return r?.player===f?r:null
 }
 const sideParents=[1,4,8,11]
+const sideLevels=[1,6,9,10]
 const sideRealms=[0,1,3,3]
 const sideFields=[
  [[62,151],[412,86],[141,74],[229,165],[322,81],[384,190]],
@@ -577,7 +587,7 @@ function optionalFlags(f,ch,done){
   b.title=name+' · '+(duel?[factions[f],factions[duel.foe]].join(' vs '):tr('Optional mission'))
   b.setAttribute('aria-label',b.title+' · '+scores[i]+' / 3 ★')
   b.innerHTML='<em>'+'★'.repeat(scores[i])+'☆'.repeat(3-scores[i])+'</em>'+campaignPennant(25+i,!scores[i]&&!locked,locked,[])+'<span>'+name+'</span>'
-  b.onclick=()=>battle([1,6,9,10][i],i)
+  b.onclick=()=>battle(sideLevels[i],i)
   atlas.append(b)
  })
 }

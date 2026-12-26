@@ -1,3 +1,36 @@
+// Preserve the original 27ms-per-character cadence, but append the text
+// once per visible frame. Catch up after a dropped frame instead of building
+// a queue of layout-changing interval callbacks.
+function createStoryTyping(write,complete){
+ let frame=0,value='',count=0,elapsed=0,lastAt=0,active=false
+ function pause(){if(frame)cancelAnimationFrame(frame);frame=0}
+ function stop(){pause();active=false}
+ function finish(){
+  if(!active)return
+  stop()
+  if(count<value.length)write(value.slice(count))
+  count=value.length;complete()
+ }
+ function step(now){
+  frame=0
+  if(!active||document.hidden)return
+  elapsed+=Math.max(0,now-lastAt);lastAt=now
+  const next=Math.min(value.length,Math.floor(elapsed/27))
+  if(next>count){write(value.slice(count,next));count=next}
+  if(count===value.length){finish();return}
+  frame=requestAnimationFrame(step)
+ }
+ function resume(){
+  if(!active||frame||document.hidden)return
+  lastAt=performance.now();frame=requestAnimationFrame(step)
+ }
+ function start(text,immediate=false){
+  stop();value=text;count=elapsed=0;active=true
+  if(immediate||!value.length)finish()
+  else resume()
+ }
+ return {start,stop,pause,resume,finish}
+}
 // The first number is the last completed mission. The archive follows the existing save.
 const wildChronicle=(()=>{
  const pages=[
@@ -27,9 +60,9 @@ const wildChronicle=(()=>{
  const ro=()=>gameLocale.value==='ro'
  const word=(en,r)=>ro()?r:en
  const key=()=> 'wilds.tale.'+faction
- let index,end,complete,text,timer,turn,short,chapter
+ let index,end,complete,text,turn,short,chapter,textNode
+ const typing=createStoryTyping(s=>textNode.appendData(s),done)
  function done(){
-  clearInterval(timer);body.textContent=text
   if(index===end-1)next.textContent=chapter===0?word('BEGIN CAMPAIGN','ÎNCEPE CAMPANIA'):word('RETURN TO MAP','ÎNAPOI LA HARTĂ')
  }
  function render(){
@@ -39,14 +72,13 @@ const wildChronicle=(()=>{
   count.textContent=word('THE AWAKENING','TREZIREA')+'   ·   '+(index+1)+' / '+end
   title.textContent=p[+ro()]
   text=p[2+Number(ro())]
-  body.textContent=''
+  textNode=document.createTextNode('');body.replaceChildren(textNode)
   next.textContent=word('Continue ›','Continuă ›')
-  if(short)done()
-  else timer=setInterval(()=>{body.textContent=text.slice(0,body.textContent.length+1);if(body.textContent===text)done()},27)
+  typing.start(text,short)
  }
  function close(){
   if(root.hidden)return
-  clearInterval(timer);turn?.cancel();turn=null;folio.querySelector('.leaf')?.remove()
+  typing.stop();turn?.cancel();turn=null;folio.querySelector('.leaf')?.remove()
   root.hidden=true;score.pause();score.currentTime=0
   for(const el of [world,game,campaigns,home])el.inert=false
   try{campaignStore.setItem(key(),Math.max(chapter,Number(campaignStore.getItem(key())??-1)))}catch{}
@@ -54,7 +86,7 @@ const wildChronicle=(()=>{
  }
  function advance(){
   if(turn)return
-  if(body.textContent!==text){done();return}
+  if(body.textContent!==text){typing.finish();return}
   if(++index>=end){close();return}
   paper.volume=effects.value/100;paper.currentTime=0;paper.play().catch(()=>{})
   if(short){render();return}
@@ -94,6 +126,10 @@ const wildChronicle=(()=>{
   if(e.key==='Escape'){e.preventDefault();close()}
   else if(['Enter',' ','ArrowRight'].includes(e.key)){e.preventDefault();if(!e.repeat)(document.activeElement===skip?close():advance())}
  },true)
- document.addEventListener('visibilitychange',()=>{if(!root.hidden)document.hidden?score.pause():score.play().catch(()=>{})})
+ document.addEventListener('visibilitychange',()=>{
+  if(root.hidden)return
+  if(document.hidden){typing.pause();turn?.pause();score.pause()}
+  else{typing.resume();turn?.play();score.play().catch(()=>{})}
+ })
  return {open,replay:()=>open(marks.filter(n=>n<=progress[faction]).at(-1),()=>{},true)}
 })()

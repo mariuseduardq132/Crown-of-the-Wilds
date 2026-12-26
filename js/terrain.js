@@ -78,7 +78,7 @@ function placeGates(){
 function plan(){
  region=session==='Story'?regionAt(level,faction):{flow:1}
  pilotBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
- channel=null;woodPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
+ channel=null;woodPlan=null;tributaryPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
  const coords=patterns[level%6],layoutFoe=campaignLayoutEnemy()
  nodes=coords.map(([x,y],i)=>({x:x+Math.round(9*Math.cos(faction*2+i)),y:y+Math.round(4*Math.sin(faction+i)),o:0,n:0,castle:[1,4,2,5][faction%4]==i||[1,4,2,5][layoutFoe%4]==i||i==3&&level%2==1}))
  links=[[[1,0],[0,2],[0,3],[3,6],[4,6],[6,5],[1,4],[2,5]],
@@ -172,7 +172,7 @@ function surfaceGrainPixels(size,road){
  return pixels
 }
 const surfaceTiles=[]
-function surfaceGrain(g,road=false){
+function surfaceGrain(g,road=false,scale=road?.5:1){
  const i=Number(road)
  if(!surfaceTiles[i]){
   const tile=document.createElement('canvas');tile.width=tile.height=128
@@ -181,7 +181,7 @@ function surfaceGrain(g,road=false){
   surfaceTiles[i]=tile
  }
  const pattern=g.createPattern(surfaceTiles[i],'repeat')
- pattern.setTransform(new DOMMatrix().scale(road?.5:1))
+ pattern.setTransform(new DOMMatrix().scale(scale))
  return pattern
 }
 function terrainFinish(g,detail=false){
@@ -192,9 +192,163 @@ function terrainFinish(g,detail=false){
  light.addColorStop(0,'#ffe9b619');light.addColorStop(.4,'#ffe9b605')
  light.addColorStop(.62,'#142d3e00');light.addColorStop(1,'#142d3e17')
  g.fillStyle=light;g.fillRect(0,0,640,332)
- if(detail){g.globalAlpha*=.15;g.fillStyle=surfaceGrain(g,true);g.fillRect(0,0,640,332)}
+ if(detail){g.globalAlpha*=.72;g.fillStyle=surfaceGrain(g,false,.34);g.fillRect(0,0,640,332)}
  g.restore()
 }
+// Visual tributaries: a separate cached hydrography layer. These never feed
+// navigation, waterY, the road mask, site placement, saves, or the game RNG.
+let tributaryPlan=null
+const tributaryEase=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
+function tributaryDistance(p,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/Math.max(.00001,dx*dx+dy*dy),0,1)
+ return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t)
+}
+function tributaryBoxDistance(p,b){return Math.hypot(Math.max(b.left-p.x,p.x-b.right,0),Math.max(b.top-p.y,p.y-b.bottom,0))}
+// A 24px spatial index makes checking exact road segments and the complete
+// site/parcel/carved-bridge footprints cheap even on a crowded map.
+function tributaryClearance(opts){
+ const cells=new Map(),cell=24,key=(x,y)=>x+40*y
+ const reserve=(box,entry,expand=10)=>{
+  for(let j=Math.floor((box.top-expand)/cell);j<=Math.floor((box.bottom+expand)/cell);j++)for(let i=Math.floor((box.left-expand)/cell);i<=Math.floor((box.right+expand)/cell);i++){
+   const k=key(i,j);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(entry)
+  }
+ }
+ const box=(left,right,top,bottom)=>{const b={left,right,top,bottom};reserve(b,{b})}
+ for(const lane of opts.lanes)for(let k=1;k<lane.length;k++){
+  const a=lane[k-1],b=lane[k],r=ROAD/2+4.5
+  reserve({left:Math.min(a.x,b.x)-r,right:Math.max(a.x,b.x)+r,top:Math.min(a.y,b.y)-r,bottom:Math.max(a.y,b.y)+r},{a,b,r})
+ }
+ for(const a of opts.nodes){const w=a.castle?30:a.tower?19:23,top=a.castle?45:a.tower?46:34;box(a.x-w,a.x+w,a.y-top,a.y+10)}
+ for(const a of opts.lots)box(a.x-14,a.x+14,a.y-22,a.y+6)
+ for(const a of opts.crossings)box(a.x-34,a.x+34,a.y-25,a.y+25)
+ for(const a of opts.trees){const w=a.w;box(a.x-w*.55,a.x+w*.55,a.y-w*.68,a.y+w*.42)}
+ for(const a of opts.landmarks){const w=a.w;box(a.x-w*.58,a.x+w*.58,a.y-w*.58,a.y+w*.58)}
+ return p=>{
+  const margin=p.w+4.5
+  if(opts.guardian&&opts.guardian(p,margin+2))return false
+  for(const q of cells.get(key(Math.floor(p.x/cell),Math.floor(p.y/cell)))||[]){
+   if(q.r!=null?tributaryDistance(p,q.a,q.b)<q.r+margin:tributaryBoxDistance(p,q.b)<margin)return false
+  }
+  return true
+ }
+}
+function tributaryCurve(opts,clear,x,side,reach,run,bend){
+ const y=opts.water(x),dir=Math.sign(opts.flow),sx=x-dir*run,sy=y+side*reach
+ if(sx<10||sx>630||sy<10||sy>322||Math.abs(sy-opts.water(sx))<42||opts.lake(x)>10)return null
+ const x1=sx+dir*run*.23+bend,y1=sy-side*reach*.27,x2=x-dir*Math.max(10,run*.32),y2=y+side*reach*.18
+ const steps=Math.ceil((reach+run+Math.abs(bend)*.55)/2.65),points=[];let length=0
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,u=1-t,phase=x*.077+opts.seed*.13+side
+  // A small irregular meander is strongest inland, and vanishes at the
+  // spring and mouth so the confluence still joins in the downstream angle.
+  const meander=3.3*Math.sin(t*Math.PI*2.4+phase)*Math.sin(t*Math.PI)**2
+  const px=u*u*u*sx+3*u*u*t*x1+3*u*t*t*x2+t*t*t*x+meander
+  const py=u*u*u*sy+3*u*u*t*y1+3*u*t*t*y2+t*t*t*y+side*meander*.24
+  const width=.28+(3.15+.32*Math.sin(phase)+.29*Math.sin(t*19+phase))*Math.sin(Math.min(1,t/.56)*Math.PI*.5)*(1-tributaryEase((t-.9)/.1))
+  const bank=side*(py-opts.water(px))-opts.lake(px),p={x:px,y:py,w:width,bank,t,s:0}
+  if(px<8||px>632||py<8||py>324||bank<-.7-opts.lake(px)||t<.63&&bank<10+width||!clear(p))return null
+  if(i){length+=Math.hypot(px-points[i-1].x,py-points[i-1].y);p.s=length}
+  points.push(p)
+ }
+ if(length<42||length>166)return null
+ // Normals follow the curve (rather than fixed screen X/Y), and arc length
+ // is stored once for the few light fragments animated toward the mouth.
+ for(let i=0;i<points.length;i++){
+  const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1
+  points[i].nx=-dy/d;points[i].ny=dx/d
+ }
+ const score=length+3*Math.sin(x*.173+opts.seed*17+side)-Math.abs(x-320)*.005
+ return {points,length,side,mouth:x,score}
+}
+function surveyTributaries(opts){
+ // Town maps have baked ruin art, so leave them untouched. Dry maps cannot
+ // receive a new waterway; an obstructed map simply receives no branches.
+ if(!opts.flow||opts.town)return []
+ const clear=tributaryClearance(opts),candidates=[]
+ for(let x=36;x<=604;x+=19)for(const side of [-1,1]){
+  if(opts.crossings.some(b=>Math.abs(b.x-x)<42))continue
+  let best=null
+  for(const reach of [50,72,96,116])for(const run of [25,43,61])for(const bend of [-15,14]){
+   const b=tributaryCurve(opts,clear,x,side,reach,run,bend)
+   if(b&&(!best||b.score>best.score))best=b
+  }
+  if(best)candidates.push(best)
+ }
+ const result=[]
+ for(const b of candidates.sort((a,b)=>b.score-a.score)){
+  if(result.some(a=>Math.abs(a.mouth-b.mouth)<84||a.points.some(p=>b.points.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<p.w+q.w+12))))continue
+  result.push(b)
+  if(result.length===(opts.seed%3===0?1:2))break
+ }
+ return result
+}
+function tributaryNear(p,margin=0,plan=tributaryPlan){
+ return !!plan&&plan.some(b=>b.points.some((q,i)=>i&&tributaryDistance(p,b.points[i-1],q)<Math.max(q.w,b.points[i-1].w)+margin))
+}
+function tributarySample(branch,distance){
+ const p=branch.points,d=clamp(distance,0,branch.length)
+ let lo=0,hi=p.length-1
+ while(hi-lo>1){const mid=(lo+hi)>>1;if(p[mid].s<d)lo=mid;else hi=mid}
+ const a=p[lo],b=p[hi],t=clamp((d-a.s)/Math.max(.00001,b.s-a.s),0,1)
+ return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,w:a.w+(b.w-a.w)*t,nx:a.nx+(b.nx-a.nx)*t,ny:a.ny+(b.ny-a.ny)*t}
+}
+// Bank taper disappears into the existing main channel, leaving no brown
+// crossbar across the confluence. Water narrows naturally at the source.
+function tributaryBand(g,branch,scale,extra=0,bank=false){
+ const ps=branch.points
+ const width=p=>(p.w*scale+extra*tributaryEase(p.w/2))*(bank?tributaryEase((p.bank-4)/6):1)
+ g.beginPath()
+ for(let i=0;i<ps.length;i++){const p=ps[i],w=width(p);if(i)g.lineTo(p.x+p.nx*w,p.y+p.ny*w);else g.moveTo(p.x+p.nx*w,p.y+p.ny*w)}
+ for(let i=ps.length-1;i>=0;i--){const p=ps[i],w=width(p);g.lineTo(p.x-p.nx*w,p.y-p.ny*w)}
+ g.closePath()
+}
+function paintTributaries(g,plan){
+ if(!plan?.length)return
+ g.save();g.lineJoin=g.lineCap='round'
+ for(const b of plan){
+  const spring=b.points[0],soil=geology[landAt(spring.x,spring.y)]
+  // A small damp headwater patch and tiny mineral pebbles make the taper
+  // read as a natural seep rather than an abrupt pointed blue stripe.
+  const damp=g.createRadialGradient(spring.x,spring.y,0,spring.x,spring.y,3.8)
+  damp.addColorStop(0,soil[1]+'a0');damp.addColorStop(.5,soil[0]+'62');damp.addColorStop(1,soil[0]+'00');g.fillStyle=damp;g.fillRect(spring.x-4,spring.y-4,8,8)
+  for(let i=0;i<5;i++){const t=i*2.4+b.mouth,r=1.4+.39*i;g.fillStyle=soil[i%2?1:2]+'9a';g.beginPath();g.ellipse(spring.x+Math.cos(t)*r,spring.y+Math.sin(t)*r,.45+.12*(i%3),.33,t,0,7);g.fill()}
+  for(const [extra,tone] of [[2.1,'#432f274b'],[1.6,'#76563c99'],[.9,'#b1aa7d9a']]){
+   tributaryBand(g,b,1,extra,true);g.fillStyle=tone;g.fill()
+  }
+  // Sparse deterministic sediment fragments, never a call to rand().
+  for(let i=2;i<b.points.length-3;i+=2){const p=b.points[i];if(p.bank<10||p.w<1.1)continue
+   for(const side of [-1,1]){const x=p.x+p.nx*side*(p.w+1.35),y=p.y+p.ny*side*(p.w+1.35),soil=geology[landAt(x,y)],r=.45+.54*Math.sin(i*19+x*.7)**2
+    g.fillStyle=soil[i%3?0:2]+'a8';g.beginPath();g.ellipse(x,y,r,r*.59,Math.atan2(p.ny,p.nx),0,7);g.fill()
+   }
+  }
+  const a=b.points[0],z=b.points.at(-1)
+  const fill=(scale,tone)=>{tributaryBand(g,b,scale);const ink=g.createLinearGradient(a.x,a.y,z.x,z.y);ink.addColorStop(0,tone+'50');ink.addColorStop(.12,tone);ink.addColorStop(.87,tone);ink.addColorStop(1,tone+'00');g.fillStyle=ink;g.fill()}
+  fill(1,'#93c4b8')
+  for(let i=0;i<=8;i++){const t=i/8,col=[83,157,160].map((v,j)=>Math.round(v+([34,87,110][j]-v)*t));fill(.87-.49*t,'#'+col.map(v=>v.toString(16).padStart(2,'0')).join(''))}
+  // Delicate baked reflection arcs remain clear even in Low/still motion.
+  for(let i=3;i<b.points.length-3;i+=2){const p=b.points[i],q=b.points[i+1];if(p.w<1.3||p.bank<2)continue
+   const f=.72*Math.sin(i*7.13+b.mouth)
+   g.strokeStyle=i%4?'#c2ede65b':'#e4fff37a';g.lineWidth=.26+.13*Math.sin(i*2.3)**2
+   g.beginPath();g.moveTo(p.x+p.nx*p.w*f,p.y+p.ny*p.w*f);g.lineTo(q.x+q.nx*q.w*f,q.y+q.ny*q.w*f);g.stroke()
+  }
+ }
+ g.restore()
+}
+function tributaryCurrents(g,plan,now,small,medium,visible){
+ if(!plan?.length)return
+ const count=medium?3:small?5:7
+ g.save();g.lineCap='round'
+ for(const b of plan)for(let i=0;i<count;i++){
+  const d=((i*.618+now*(5.1+i%3*.55)/b.length)%1+1)%1*b.length
+  const start=tributarySample(b,d),end=tributarySample(b,Math.min(b.length,d+2.1+i%3))
+  if(start.w<1.1||end.w<.9||!visible(start.x,start.y,6))continue
+  const f=.55*Math.sin(i*11+b.mouth),alpha=.17+.23*Math.sin(Math.PI*d/b.length)
+  g.globalAlpha=alpha;g.strokeStyle=i%3?'#b9f1e8':'#e7fffc';g.lineWidth=i%3?.35:.52
+  g.beginPath();g.moveTo(start.x+start.nx*start.w*f,start.y+start.ny*start.w*f);g.lineTo(end.x+end.nx*end.w*f,end.y+end.ny*end.w*f);g.stroke()
+ }
+ g.restore()
+}
+
 function landscape(){
  detailTile=null;lastCamera=''
  const ground=document.createElement('canvas');ground.width=pilot()?1672:1920;ground.height=Math.round(ground.width*332/640)
@@ -505,6 +659,9 @@ function decorate(g,detail=false){
  if(!detail){forest.fill(0);aprons.clear();foreground=[];windTufts.length=0}
  const monuments=region.rivalry?rivalLandmarks():[]
  const props=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
+ // Geometry is planned once, after the existing forest, plots and guardian
+ // have been fixed. Territory and close-zoom rebakes use the same branches.
+ if(tributaryPlan===null)tributaryPlan=surveyTributaries({flow:region.flow,water:waterY,lake:lakeWidth,lanes,nodes,lots,crossings,trees:woodPlan||props,landmarks:monuments,guardian:typeof guardianClearance==='function'?guardianClearance:null,town:region.town,seed:level*67+faction})
  for(const p of props){
  const y=p.y+p.w*.33
  if(!detail)forest[indexAt({x:p.x,y})]=1
@@ -515,7 +672,12 @@ function decorate(g,detail=false){
  understory(g,props,!detail)
  if(region.rivalry)drawRivalLandmarks(g,monuments)
  else if(region.town)abandonedHomes(g,props)
- else if(session==='Story'&&!region.lake)roadsideFarm(g,props)
+ else if(session==='Story'&&!region.lake){
+  // A nearby decorative farm stays on dry land; its existing deterministic
+  // choice remains independent of battle state and the seeded random stream.
+  const bankProps=tributaryPlan.flatMap(b=>b.points.filter((_,i)=>i%3===0).map(p=>({x:p.x,y:p.y,w:13})))
+  roadsideFarm(g,bankProps.length?[...props,...bankProps]:props)
+ }
  // Match the shoulder plants to the adjacent biome, away from gates and river crossings.
  for(const lane of lanes)for(let j=7;j<58;j+=4){
  const p=lane[j],v=lane[j+1],d=dist(p,v)||1
@@ -528,7 +690,7 @@ function decorate(g,detail=false){
  if(j%3===0)rock(g,x+1,y+1,.6+rand()*1.25,soil)
  }
  if(!detail)grove=[];for(const p of props){
- treeGroundShadow(g,p)
+ treeGroundShadow(g,p,!detail)
  if(pilot()){if(!detail)foreground.push({...p,foot:p.y+p.w*.36});continue}
  if(detail){if(grove.some(q=>q.x===p.x&&q.y===p.y))continue}
  else if(!p.cluster&&p.biome!==7&&grove.length<26&&p.w>=30){grove.push(p);continue}
@@ -536,7 +698,8 @@ function decorate(g,detail=false){
  }
  const spans=crossings
  for(const a of nodes)courtyard(g,a)
- if(region.flow)river(g)
+ if(region.flow){river(g);paintTributaries(g,tributaryPlan)}
+ if(!detail&&tributaryPlan.length)for(let i=windTufts.length-1;i>=0;i--)if(tributaryNear(windTufts[i],4))windTufts.splice(i,1)
  if(!pilot())for(const p of spans)bridge(g,p.x,p.y,p.angle)
  let shade=g.createRadialGradient(320,160,130,320,160,370);shade.addColorStop(0,'#251e3000');shade.addColorStop(1,'#251e3099');g.fillStyle=shade;g.fillRect(0,0,640,332)
 }
@@ -768,18 +931,20 @@ quality.addEventListener('change',()=>{
 // At overview scale cache distant scenery with the static ground. Fall back
 // to sorted props when a unit actually needs to pass behind one.
 let cachedScenery=null
-// Native-source close zoom: redraw only an idle High-quality viewport from
-// the existing terrain and procedural decoration, not a 3x whole-world map.
+// Native-source close zoom: redraw only an idle High-quality viewport or
+// a deeply zoomed Medium viewport from the existing terrain and procedural
+// decoration, not a 3x whole-world map. Medium waits longer to settle.
 // This avoids enlarging a previously downsampled tree, road or stream tile.
 function drawZoomGround(scale){
  c.imageSmoothingQuality=quality.value.toLowerCase()
- if(quality.value!=='High'||view.z<1.8||fadingGround){
-  if(view.z<1.8||quality.value!=='High')detailTile=null
+ const threshold=quality.value==='High'?1.8:quality.value==='Medium'?2.35:Infinity
+ if(view.z<threshold||fadingGround){
+  if(view.z<threshold)detailTile=null
   c.drawImage(ground,0,0,640,332);return
  }
  const {x,y}=view,key=[x,y,scale].join('/')
  const now=performance.now()
- if(key!==lastCamera){lastCamera=key;stableAt=now+220}
+ if(key!==lastCamera){lastCamera=key;stableAt=now+(quality.value==='High'?220:380)}
  if(now>=stableAt&&detailTile?.key!==key){
   const tile=detailTile?.tile||document.createElement('canvas')
   tile.width=map.width;tile.height=map.height
@@ -807,7 +972,7 @@ function drawPilotGround(scale){
   const staticProps=new Set()
   if(scale<=2.65)g.drawImage(ground,0,0,640,332)
   else{
-   if(quality.value==='High'&&z>=1.8){paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true)}
+   if((quality.value==='High'&&z>=1.8)||(quality.value==='Medium'&&z>=2.35)){paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true)}
    else g.drawImage(pilotBase,0,0,640,332)
    try{roadPaint(g);guardianTrailArt(g);decorate(g,true)}finally{seed=saved}
   }
@@ -898,7 +1063,7 @@ function paintProp(p,list,moving,c=ctx){
   c.translate(x,foot)
   if(moving)c.transform(1,0,treeSway(x,p.y,moving),1,0,0)
   const row=flora[p.biome],id=row[Math.floor(x*19+p.y*23+10000)%row.length]
-  const tree=propFrame('t'+id,size,g=>{
+  const tree=propFrame('t'+id+':'+p.biome,size,g=>{
    g.translate(0,size*.48)
    treeArt(g,{...p,w:size},true)
   })
@@ -944,6 +1109,7 @@ function currentArt(){
    c.stroke()
   }
  }
+ if(flow&&quality.value!=='Low'&&pilotMotion())tributaryCurrents(c,tributaryPlan,time,small,quality.value==='Medium',lightVisible)
  if(!pilot())return
  // Wind follows existing road samples, never the simulation random stream.
  for(let i=0;i<lanes.length;i+=small?3:2){
