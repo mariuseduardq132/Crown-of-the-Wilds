@@ -71,7 +71,8 @@ function purchase(i,realm=false){
  organise(recruits)
  for(const u of recruits){equipRecruit(u,a);u.assigned=true;enter(u,a)}
  if(!realm)chosen=i
- if(typeof cue==='function')cue('recruit')
+ if(typeof troopCue==='function')troopCue('spawn',recruits[0])
+ else if(typeof cue==='function')cue('recruit')
  if(session==='Tutorial')closeMarket()
  selectUnits([])
  run=true;dirty=true;ui()
@@ -516,6 +517,7 @@ function recoverGarrisons(dt){
  v.max=v.hp=u.max-2*(u.veterancy||0)
  v.atk=u.atk/Math.pow(1.08,u.veterancy||0)
  enter(v,a)
+ if(typeof troopCue==='function')troopCue('spawn',v)
  if(picked.has(u.id)){picked.add(v.id);grouping=true}
  pulse(a,'+1 '+(troopTitle(u)),colors[u.o])
  dirty=true

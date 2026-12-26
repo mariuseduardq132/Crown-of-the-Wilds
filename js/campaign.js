@@ -43,6 +43,29 @@ function prepareSiege(){
 function goalText(){
  objective.textContent='Capture all sites · '+owned().length+'/'+nodes.length
 }
+// Prefer an already paid, complete company instead of delaying a scheduled
+// Story turn at an empty keep. During an urgent defense, use existing friendly
+// connections; an isolated or already threatened donor stays at its own site.
+// Opening missions, Easy, and other modes retain the previous behavior.
+function competitiveSource(forts,source,danger,urgency,risk){
+ if(session!=="Story"||level<2||difficulty.selectedIndex===0)return source
+ const route=(a,b)=>paths[nodes.indexOf(a)][nodes.indexOf(b)]
+ const ready=a=>readyCompanies(a).length>0
+ const connected=(a,b)=>route(a,b).p.every(p=>!nodes.includes(p)||p.o===a.o)
+ let candidates=forts.filter(a=>operational(a)&&risk(a)<=0&&ready(a))
+ if(urgency){
+  candidates=candidates.filter(a=>a!==danger&&connected(a,danger))
+  candidates.sort((a,b)=>route(a,danger).d-route(b,danger).d)
+  const nearest=candidates[0]
+  if(!nearest)return source
+  if(source!==danger&&ready(source)&&connected(source,danger)&&route(source,danger).d<=route(nearest,danger).d+20)return source
+  return nearest
+ }
+ if(ready(source))return source
+ const borderDistance=a=>Math.min(...nodes.filter(v=>v.o!==a.o).map(v=>route(a,v).d))
+ candidates.sort((a,b)=>borderDistance(a)-borderDistance(b))
+ return candidates[0]||source
+}
 function commander(side=2,budget=state){
  ai=time+14
  const forts=nodes.filter(n=>n.o===side)
@@ -52,9 +75,10 @@ function commander(side=2,budget=state){
  const risk=n=>pressure(n)-strength(n)
  const danger=forts.slice().sort((a,b)=>risk(b)-risk(a))[0]
  const urgency=risk(danger)>0
- const source=forts.filter(operational).sort((a,b)=>
+ let source=forts.filter(operational).sort((a,b)=>
  (defenders(b).length+Number(b.castle)*5-risk(b))-(defenders(a).length+Number(a.castle)*5-risk(a)))[0]
  if(!source)return
+ source=competitiveSource(forts,source,danger,urgency,risk)
  const plan=architecture(source)
  // Intercept the first hostile gate on the actual road, including a breach.
  const routes=paths[nodes.indexOf(source)]

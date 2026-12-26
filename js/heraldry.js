@@ -122,8 +122,7 @@ function insignia(b,u){
  for(let j=0;j<(u.veterancy||0);j++){c.fillStyle='#ffdd67';c.fillRect(-3+j*2.35,-10,1.9,1.9)}
 }
 // Joint coordinates on the finished miniature, in a 150 x 150 reference
-// square. Each polygon starts at the pivot. Profile sheets have separate
-// west-facing artwork for several troops, so they need separate cut lines.
+// square. The same side art and cut lines are mirrored for both headings.
 function limb(type,split,hip,...arm){return {type,split,hip,arm}}
 const sidePlans=[
  limb('blade',76,121,67,90,55,99,64,110,109,150,129,150,86,94,75,81),
@@ -157,16 +156,7 @@ const supportPlans={
  89:limb('blade',79,107,78,79,71,91,130,115,130,98,90,78,80,70),
  96:limb('blade',75,116,86,73,80,87,124,111,131,89,97,73,92,66)
 }
-const westPlans={
- 18:limb('blade',73,112,99,81,91,94,147,129,152,110,110,78,102,74),
- 21:limb('pike',73,112,95,83,87,95,148,129,148,109,105,79,99,73),
- 24:limb('blade',72,112,97,85,90,97,149,126,150,107,106,81,98,76),
- 25:limb('bow',73,110,82,70,74,83,111,98,123,124,132,96,123,26,109,27,114,79),
- 30:limb('hammer',70,111,99,85,86,94,118,106,150,106,146,56,126,53,109,81),
- 33:limb('blade',73,110,93,86,85,96,142,128,150,104,108,80,101,76),
- 34:limb('bow',74,111,83,71,77,85,114,96,112,119,132,113,131,31,113,18,115,78),
- 39:limb('pike',72,111,92,83,84,95,145,131,150,111,103,78,97,74)
-}
+
 const carts=[
  [34,109,15,19,91,122,15,18],[32,110,15,18,89,122,15,18],
  [30,108,15,18,86,122,14,17],[34,108,14,16,91,122,14,16],
@@ -177,11 +167,9 @@ function jointPlan(u){
  if(u.engine)return carts[u.nation??u.banner]||null
  if(!u.guard){
   if(u.skin!=null&&(u.skin<74||u.skin>129))return null
-  if(u.skin===117&&u.i===1)return sidePlans[18]
   return recruitPlans[u.i]||legacyPlans[u.i-7]||null
  }
  if(u.skin>=13&&u.skin<=17)return dynastyPlans[u.skin-13]
- if(u.face<0&&westPlans[u.skin])return westPlans[u.skin]
  return sidePlans[u.skin-18]||supportPlans[u.skin]||null
 }
 // Anticipation, release and opposing arm swing. The signed overshoot
@@ -284,16 +272,24 @@ function jointWheel(sheet,s,ax,ay,rx,ry,spin,index,face){
  c.drawImage(sheet,(cx-rx)*s,(175-ry)*s,rx*2*s,ry*2*s,-1,-1,2,2)
  c.restore()
 }
-// Front and back sheets do not share side pivots. Alternate the visible
-// soles in depth while keeping the torso and centre seam registered.
-function axialStep(img,z,h,p,u,pace,run){
+// Visual weight transfer from the existing envelope, not a second clock or
+// a gameplay change. Interleave only the lower texture at a shared hip seam;
+// preparation and release oppose each other, then return to neutral.
+function footedActor(u){return !u.engine&&(u.guard?u.skin!==26:![0,2,6].includes(u.i))}
+function attackFootAccent(type,wind,hit){
+ const gain={blade:.19,hammer:.21,pike:.155,shield:.13}[type]||0
+ return gain*(Math.max(0,Math.min(1,hit))-.65*Math.max(0,Math.min(1,wind)))
+}
+function axialStep(img,z,h,p,u,pace,run,attack=0,vertical=true){
  const size=img.width,s=size/150,amount=p.blend*pace
  const depth=p.stride*amount*(u.heading==='north'?-1:1)
+ const direction=vertical?(u.heading==='north'?-1:1):(u.face<0?-1:1)
  c.save();c.translate(-z*.5,-h);c.scale(z/150,h/150)
  c.drawImage(img,0,0,size,s*115,0,0,150,115)
  const lift=(run?.42:.32)*amount*Math.cos(p.beat)
- jointBoot(img,s,0,75,115,-depth*.13,Math.max(0,lift)+depth*.08)
- jointBoot(img,s,75,75,115,depth*.13,Math.max(0,-lift)-depth*.08)
+ const stance=attack*direction
+ jointBoot(img,s,0,75,115,-depth*.13+stance,Math.max(0,Math.min(.42,lift+stance*.24))+Math.max(0,depth*.08))
+ jointBoot(img,s,75,75,115,depth*.13-stance,Math.max(0,Math.min(.42,-lift-stance*.24))+Math.max(0,-depth*.08))
  c.restore()
 }
 function drawJoints(img,plan,u,z,h,p,pace,run,wind,hit){
@@ -302,17 +298,18 @@ function drawJoints(img,plan,u,z,h,p,pace,run,wind,hit){
  const sheet=parts.canvas,size=sheet.width/2,s=size/150,arm=plan.arm
  const speed=pace*p.blend,step=p.stride*speed,idle=p.idle*(1-p.blend)
  const rider=plan.type==='rider',wing=plan.type==='wing'
+ const stance=footedActor(u)&&!(u.range>22)?attackFootAccent(plan.type,wind,hit):0
  c.save();c.translate(-z*.5,-h);c.scale(z/150,h/150)
  if(plan.wheels){
   c.drawImage(sheet,0,0,size,size,0,0,150,150)
   const w=plan.wheels
   for(let i=0;i<8;i+=4)jointWheel(sheet,s,face<0?150-w[i]:w[i],w[i+1],w[i+2],w[i+3],face*p.beat*2,i,face)
- }else if(speed>.001){
+ }else if(speed>.001||Math.abs(stance)>.001){
   const x=face<0?150-plan.split:plan.split,y=plan.hip
-  const arc=step*(rider?.42:run?.48:.34),lift=Math.cos(p.beat)*speed*(run?.35:.25)
+  const arc=step*(rider?.42:run?.48:.34)+face*stance,lift=Math.cos(p.beat)*speed*(run?.35:.25)+stance*.29
   c.drawImage(sheet,0,0,img.width,y*s,0,0,150,y)
-  jointBoot(sheet,s,0,x,y,arc,Math.max(0,face*lift))
-  jointBoot(sheet,s,x,150-x,y,-arc,Math.max(0,-face*lift))
+  jointBoot(sheet,s,0,x,y,arc,Math.max(0,Math.min(.42,face*lift)))
+  jointBoot(sheet,s,x,150-x,y,-arc,Math.max(0,Math.min(.42,-face*lift)))
  }else c.drawImage(sheet,0,0,size,size,0,0,150,150)
  const ax=face<0?150-arm[0]:arm[0],ay=arm[1]
  c.translate(ax,ay)
@@ -334,9 +331,13 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
  c.save();c.translate(x,y)
  // Two offset support phases keep one boot planted under the hips.
  const vertical=u.heading==='north'||u.heading==='south'
- const plan=detailed&&(!vertical||u.engine)&&pose.layers!==false?jointPlan(u):null
- const axial=detailed&&vertical&&nativeArt&&walk&&!u.engine&&pose.layers!==false
- const legs=!plan&&!nativeArt&&!u.engine&&(u.guard?u.skin!==26:![0,2,6].includes(u.i))
+ const rig=jointPlan(u),plan=detailed&&(!vertical||u.engine)&&pose.layers!==false?rig:null
+ const footed=footedActor(u)
+ const stance=!pose.quiet&&footed&&!(u.range>22)?attackFootAccent(rig?.type||'blade',wind,thrust):0
+ // On Low or a crowded view this is only three existing-image draws during
+ // the short active attack. No new frame allocations or texture readbacks.
+ const axial=!plan&&footed&&!pose.quiet&&((vertical&&detailed&&pose.layers!==false&&walk)||Math.abs(stance)>.001)
+ const legs=!plan&&!axial&&!nativeArt&&!u.engine&&footed
  if(walk&&legs&&detailed){
  const support=Math.cos(beat)
  c.lineCap='round'
@@ -369,7 +370,7 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
  c.translate(0,(u.heading==='north'?-1:1)*(thrust*.36-wind*.22))
  }else c.rotate(u.face*(lean+(detailed?pose.lag*.33:0)))
  const crop=walk&&legs&&detailed?pace*.105:0
- if(axial)axialStep(img,z,h,pose,u,pace,run)
+ if(axial)axialStep(img,z,h,pose,u,pace,run,stance,vertical)
  else if(!plan||!drawJoints(img,plan,u,z,h,pose,pace,run,wind,thrust)){
   c.drawImage(img,0,0,img.width,img.height*(1-crop),-z*.5,-h,z,h*(1-crop))
  }
@@ -380,7 +381,7 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
   c.strokeStyle='#fff4dc';c.lineWidth=.22;c.beginPath();c.moveTo(1.7,-2.3);c.lineTo(1.7-wind*2.7,0);c.lineTo(1.7,2.3);c.stroke()
   c.restore()
  }
- if(!plan&&!nativeArt&&!u.engine&&!vertical&&quality.value!=='Low'&&(thrust||wind||defend)){
+ if(!plan&&!axial&&!nativeArt&&!u.engine&&!vertical&&quality.value!=='Low'&&(thrust||wind||defend)){
  c.rotate(-u.face*pose.lag);c.scale(u.face*z/8,z/8);c.translate(1.7-swing*pace*.43+(role===2?thrust*1.6:0),-3.3-wind*.43)
  c.lineCap='round'
  if((defend&&!thrust)||role===3){

@@ -15,6 +15,7 @@ function raiseCompany(a,nation,role,realm=true,budget=state,key='foe'){
  if(a.o>1&&nodes.includes(a))enter(u,a)
  }
  budget[key]-=price
+ if(typeof troopCue==='function')troopCue('spawn',group[0])
  return group
 }
 function readyCompanies(a){

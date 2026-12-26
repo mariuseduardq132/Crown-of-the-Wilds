@@ -1,5 +1,6 @@
 const roster=['Slime','Goblin','Magic Wolf','Orc','Lizardfolk','Mage','Dragon']
-const prices=[100,100,180,180,120,200,300]
+// The ranged guild skirmisher was unusually efficient in HP and attack per coin.
+const prices=[100,100,180,180,140,200,300]
 const gates=[0,0,1,2,3,4,5]
 const powers=['Regenerate','Plunder','Frost bite','Siege rage','Venom','Chain lightning','Flame nova']
 let stock,selected,team,fx,view,chosen,learn,mode,dirty,stampUI,flash
@@ -7,7 +8,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const available=i=>session!='Story'||licensed(faction,i)
 const pay=cost=>cost.every((v,i)=>stock[i]>=v)
 function charge(cost){cost.forEach((v,i)=>stock[i]-=v)}
-function begin(){
+function begin(resumeSaved=false){
  fingers.clear();clearTimeout(holdTimer);drag=null
  cameraTarget=orderMark=null
  closeMarket();radar.hidden=true;radarToggle.setAttribute("aria-expanded","false")
@@ -15,7 +16,7 @@ function begin(){
  run=false
  stock=[100,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Recruit';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
  learn=roster.map(()=>({rank:0,xp:0,branch:0}))
- for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();if(typeof freezeWaterClimate==='function')freezeWaterClimate();layoutPlots();spawnGuardian();for(const a of nodes)a.n=a.cap
+ for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart(resumeSaved);if(typeof freezeWaterClimate==='function')freezeWaterClimate();layoutPlots();spawnGuardian();for(const a of nodes)a.n=a.cap
  if(session==='Tutorial')resetLesson()
  stageTerrain()
  ui()
@@ -134,8 +135,8 @@ function tick(dt){
  separate(dt)
  guardianTick()
  admitSquads()
- for(let u of team)if(u.o==1&&u.hp<=0){state.loss++;state.morale=Math.max(15,state.morale-.6)}
- for(const u of team)if(u.o>1&&u.hp<=0){const b=state.realms?.[u.o]||state;b.enemyMorale=Math.max(15,(b.enemyMorale??80)-.6)}
+ for(let u of team)if(u.o==1&&u.hp<=0){if(typeof troopCue==='function')troopCue('death',u);state.loss++;state.morale=Math.max(15,state.morale-.6)}
+ for(const u of team)if(u.o>1&&u.hp<=0){if(typeof troopCue==='function')troopCue('death',u);const b=state.realms?.[u.o]||state;b.enemyMorale=Math.max(15,(b.enemyMorale??80)-.6)}
  team=team.filter(u=>u.hp>0)
  if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)));dirty=true}
  if(waveMode()){if(!owned().length)finish(false);else if(session=='Survival'&&state.wave>=8&&!team.some(u=>u.o==2))finish(true);if(time-stampUI>.15||dirty)ui();return}

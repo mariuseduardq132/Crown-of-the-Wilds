@@ -11,15 +11,80 @@ const effectSpecs={
 const effectBuffers=new Map(),effectVoices=new Set(),effectLast=new Map(),effectVariants=new Map(),streams=[]
 let effectContext=null,effectMaster=null,effectLimiter=null,effectUnavailable=false,effectUnlocked=false,combatAudioAt=-Infinity
 let ambientVoice=null,ambientBuffer=null
+// Unit lifecycle is deliberately separate from repeated attack/action cues.
+// Keys identify stable troop models, not mutable stats, names, IDs or RNG.
+const troopSpawned=new WeakSet(),troopEnded=new WeakSet(),troopCacheKeys=new Set(),troopFallback=new Map()
+const troopBurst={spawn:-Infinity,death:-Infinity}
+const troopCacheLimit=32
+const troopBurstGap={spawn:180,death:150}
+const troopBaseMaterial=[5,0,4,2,0,3,4,1,1,2,5,4,3]
+const troopNationMaterial=[[1,0,2],[6,1,6],[1,0,4],[0,3,2],[2,1,2],[5,0,5],[4,3,2],[3,3,1]]
+const unitIndex=(n,max)=>Number.isInteger(n)&&n>=0&&n<max?n:-1
+function troopSoundId(u){
+ const i=unitIndex(u.i,13),nation=unitIndex(u.nation,8),role=unitIndex(u.role,5),skin=unitIndex(u.skin,148)
+ if(u.boss)return u.title==='Varkhul'?149:u.title==='Morga'?150:u.title==='Seneth'?151:136+Math.max(0,i)
+ if(u.engine&&nation>=0)return 56+nation
+ if(u.guard&&role===4&&nation>=0&&nation<4)return nation===1&&!u.frostTroll?52:48+nation
+ if(u.guard&&role>=0&&role<3&&skin>=13&&skin<=17)return 64+(skin-13)*3+role
+ if(u.guard&&role>=0&&role<3&&nation>=0)return 16+nation*3+role
+ if(skin>=74&&skin<130)return 80+skin-74
+ return Math.max(0,i)
+}
+// Soft material gestures: cloth/wood, metal, heavy armour, magic, creatures,
+// water and crystalline frost. Each identity also has its own resonances.
+function troopSoundMaterial(id){
+ if(id<13)return troopBaseMaterial[id]
+ if(id>=16&&id<40){const n=Math.floor((id-16)/3),r=(id-16)%3;return troopNationMaterial[n][r]}
+ if(id>=48&&id<=52)return [3,6,0,1,3][id-48]
+ if(id>=56&&id<64)return 2
+ if(id>=64&&id<79)return [0,3,2,4,3][Math.floor((id-64)/3)]
+ if(id>=80&&id<136)return troopBaseMaterial[(id-80)%7]
+ return 2
+}
+function troopSoundKey(event,u){
+ const id=troopSoundId(u)
+ return 'troop-'+event+'-'+id+'-'+troopSoundMaterial(id)
+}
+function troopSpec(key){
+ const m=/^troop-(spawn|death)-(\d{1,3})-([0-6])$/.exec(key)
+ if(!m||+m[2]>151)return null
+ const spawn=m[1]==='spawn',id=+m[2],material=+m[3]
+ if(troopSoundMaterial(id)!==material)return null
+ const duration=(spawn?.24:.28)+[.01,.025,.065,.09,.04,.03,.075][material]+id%5*.006
+ return [duration,spawn?.36:.29,spawn?310:270,-1,{event:m[1],id,material}]
+}
+function silenceRestoredTroopDeaths(list){for(const u of list)if(u.hp<=0)troopEnded.add(u)}
+function troopCue(event,u){
+ if(!u||(event!=='spawn'&&event!=='death'))return
+ if(event==='spawn'?!(u.hp>0):!(u.hp<=0))return
+ const handled=event==='spawn'?troopSpawned:troopEnded
+ if(handled.has(u))return
+ handled.add(u)
+ // The purchase feedback is for a whole company. Enemy cues must not give
+ // away an unseen enemy behind fog, nor reveal a concealed new garrison.
+ try{
+  if(!effectUnlocked||!effectLevel()||!battleAudioActive()||performance.now()-troopBurst[event]<troopBurstGap[event])return
+  if(u.o!==1&&(typeof seen!=='function'||!seen(u)||event==='spawn'&&u.inside>=0))return
+  cue(troopSoundKey(event,u))
+ }catch{/* An audio error must never interrupt a game event. */}
+}
+// One small LRU for the new families; the ordinary action cues keep their
+// established cache. No synth work if muted, paused, throttled or voice-full.
+function troopCacheUse(id){
+ troopCacheKeys.delete(id);troopCacheKeys.add(id)
+ if(troopCacheKeys.size>troopCacheLimit){const first=troopCacheKeys.values().next().value;troopCacheKeys.delete(first);effectBuffers.delete(first)}
+}
 const masterScale=()=>effectLimiter ? .58 : .31
 const effectLevel=()=>Math.max(0,Math.min(1,(+effects.value||0)/100))
 const battleAudioActive=()=>!document.hidden&&!game.hidden&&!game.inert&&!paused&&!end&&!options.open&&!book.open
 // Fixed pseudo-random data per family/variant: independently seeded, never
 // calls game rand() or Math.random(). All sounds have a click-free envelope.
 function synthesizeEffect(key,variant,rate){
- const spec=effectSpecs[key],duration=spec[0],length=Math.ceil(duration*rate),data=new Float32Array(length)
+ const spec=effectSpecs[key]||troopSpec(key),duration=spec[0],length=Math.ceil(duration*rate),data=new Float32Array(length)
  let seed=(key.split('').reduce((n,v)=>Math.imul(n,31)+v.charCodeAt(0),981)+(variant+1)*7279)>>>0,lo=0,prev=0,metal=0
- const shift=.92+variant*.053
+ const shift=.92+variant*.053,troop=spec[4],birth=troop?.event==='spawn',id=troop?.id||0
+ const pitch=.87+(id%23)*.019+(Math.floor(id/23)%7)*.034,decay=birth?27:17
+ const echoAt=(birth?.077:.105)+(id%7-3)*.003
  const hit=(t,start,decay)=>t<start?0:Math.min(1,(t-start)/.003)*Math.exp(-(t-start)*decay)
  for(let i=0;i<length;i++){
   const t=i/rate
@@ -30,7 +95,24 @@ function synthesizeEffect(key,variant,rate){
   const ring=(f,d)=>Math.sin(6.2831853*f*shift*t)*Math.exp(-d*t)
   const thump=(f,d)=>Math.sin(6.2831853*shift*f*(t-t*t*.5))*Math.exp(-d*t)
   let v=0
-  switch(key){
+  if(troop){
+   const material=troop.material
+   const burst=hit(t,.009,decay),echo=hit(t,echoAt,decay*1.1)
+   const fade=Math.sin(Math.PI*Math.min(1,t/duration))**2
+   const resonance=(f,d)=>ring(f*pitch,d)
+   const base=thump((birth?151:86)*pitch,decay*.75)
+   switch(material){
+    case 0:v=(lo*.54+metal*.41)*burst+.17*base+.31*metal*echo+.12*resonance(593,30);break
+    case 1:v=(hi*.20+metal*.38)*burst+.18*base+.20*resonance(1213,28)+.11*resonance(2017,38)+.27*metal*echo;break
+    case 2:v=lo*.88*burst+.30*base+.38*metal*echo+.16*resonance(447,22)+.09*resonance(991,26);break
+    case 3:v=(metal*.45+.17*resonance(874,9)+.12*resonance(1477,13))*fade+.23*lo*burst+.10*base;break
+    case 4:v=(lo*.75+metal*.19)*burst+.29*base+.27*lo*echo+.10*resonance(373,17);break
+    case 5:v=(lo*.67+metal*.22)*fade+.18*base+.23*metal*echo+.07*resonance(663,18);break
+    case 6:v=(hi*.13+metal*.44)*burst+.14*base+.17*resonance(1649,24)+.10*resonance(2731,32)+.23*metal*echo;break
+   }
+   // Different envelopes keep appearance lively and disappearance soft.
+   v*=birth?1:.86*(1-t/duration)
+  }else switch(key){
    case 'melee':v=(hi*.24+metal*.35)*hit(t,0,27)+.17*ring(1387,31)+.11*ring(2371,38)+.26*thump(126,21)+lo*.25*hit(t,.035,16);break
    case 'arrow':v=(hi*.19+metal*.56)*Math.sin(Math.PI*Math.min(1,t/.18))**2+.12*ring(1971,42)+(lo*.7+n*.12)*hit(t,.20,33);break
    case 'guardian':v=.36*thump(78,17)+lo*.89*hit(t,0,13)+metal*.58*hit(t,.018,22)+.12*ring(413,25)+lo*.52*hit(t,.19,21)+metal*.24*hit(t,.23,28);break
@@ -59,11 +141,13 @@ function stopEffects(){
  for(const voice of effectVoices){try{voice.stop()}catch{}try{voice.disconnect()}catch{}}
  effectVoices.clear()
  for(let i=0;i<4;i++)if(streams[i])streams[i].pause()
+ for(const a of troopFallback.values())a.pause()
 }
 function syncGameAudio(){
  const level=effectLevel()
  if(effectMaster)effectMaster.gain.value=level*masterScale()
  for(let i=0;i<4;i++)if(streams[i])streams[i].volume=level*.30
+ for(const a of troopFallback.values())a.volume=level*.22
  if(!level||document.hidden||!battleAudioActive())stopEffects()
  ambience()
 }
@@ -89,12 +173,13 @@ function unlockGameAudio(){
  ambience()
 }
 function cue(i){
- const key=typeof i==='number'?['melee','spell','build','upgrade'][i]:i,spec=effectSpecs[key]
+ const key=typeof i==='number'?['melee','spell','build','upgrade'][i]:i,spec=effectSpecs[key]||troopSpec(key)
  if(!spec||!effectUnlocked||!effectLevel()||document.hidden)return
  if(key!=='click'&&!battleAudioActive())return
- const now=performance.now(),combat=['melee','arrow','siege','spell-hit','guardian'].includes(key)
- if(now-(effectLast.get(key)??-Infinity)<spec[2]||combat&&now-combatAudioAt<120)return
+ const now=performance.now(),combat=['melee','arrow','siege','spell-hit','guardian'].includes(key),troop=spec[4]
+ if(now-(effectLast.get(key)??-Infinity)<spec[2]||combat&&now-combatAudioAt<120||troop&&now-troopBurst[troop.event]<troopBurstGap[troop.event])return
  effectLast.set(key,now);if(combat)combatAudioAt=now
+ if(troop)troopBurst[troop.event]=now
  if(effectContext?.state==='running'&&effectMaster){
   if(effectVoices.size>=8)return
   const variant=(effectVariants.get(key)||0)%4;effectVariants.set(key,variant+1)
@@ -104,16 +189,45 @@ function cue(i){
     const rate=effectContext.sampleRate||44100,samples=synthesizeEffect(key,variant,rate),a=effectContext.createBuffer(1,samples.length,rate)
     a.getChannelData(0).set(samples);effectBuffers.set(id,a)
    }
+   if(troop)troopCacheUse(id)
    const voice=effectContext.createBufferSource(),gain=effectContext.createGain()
    gain.gain.value=spec[1];voice.buffer=effectBuffers.get(id);voice.connect(gain);gain.connect(effectMaster)
    effectVoices.add(voice)
    voice.onended=()=>{effectVoices.delete(voice);try{voice.disconnect();gain.disconnect()}catch{}}
    try{voice.start()}catch{voice.onended()}
   }catch{/* Audio failure must not interfere with input or simulation. */}
+ }else if(effectUnavailable&&troop){
+  // Retain distinct synthesized unit effects even on the media fallback.
+  // At most one HTMLAudio element per lifecycle event; no accumulation.
+  try{
+   const variant=(effectVariants.get(key)||0)%4;effectVariants.set(key,variant+1)
+   let a=troopFallback.get(troop.event)
+   if(!a){a=new Audio();troopFallback.set(troop.event,a)}else a.pause()
+   a.src=troopWaveURI(synthesizeEffect(key,variant,12000),12000);a.volume=effectLevel()*.22
+   startMedia(a)
+  }catch{}
  }else if(effectUnavailable&&spec[3]>=0){
   const a=mediaFor(spec[3]);a.volume=effectLevel()*.30
   try{a.currentTime=0}catch{}startMedia(a)
  }
+}
+// Tiny PCM WAV URI, dependency-free; fallback does not require Blob URLs
+// or extra audio files. Limited rate keeps media effects inexpensive.
+function troopWaveURI(samples,rate){
+ const bytes=new Uint8Array(44+samples.length*2),view=new DataView(bytes.buffer)
+ function tag(n,v){for(let i=0;i<v.length;i++)bytes[n+i]=v.charCodeAt(i)}
+ tag(0,'RIFF');view.setUint32(4,bytes.length-8,true);tag(8,'WAVE');tag(12,'fmt ')
+ view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true)
+ view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true)
+ tag(36,'data');view.setUint32(40,samples.length*2,true)
+ for(let i=0;i<samples.length;i++)view.setInt16(44+i*2,Math.round(samples[i]*32767),true)
+ const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+ let encoded=''
+ for(let i=0;i<bytes.length;i+=3){
+  const n=(bytes[i]<<16)|((bytes[i+1]||0)<<8)|(bytes[i+2]||0)
+  encoded+=alphabet[n>>>18]+alphabet[n>>>12&63]+(i+1<bytes.length?alphabet[n>>>6&63]:'=')+(i+2<bytes.length?alphabet[n&63]:'=')
+ }
+ return 'data:audio/wav;base64,'+encoded
 }
 // Quiet, non-musical airy wind and rustle; six seconds are generated once,
 // with zero-ended envelope for an unobtrusive loop. Kept separate from the

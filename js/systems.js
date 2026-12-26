@@ -28,7 +28,7 @@ const owned=()=>nodes.filter(a=>a.o==1)
 const has=n=>nodes.some(a=>a.o==1&&a.extra?.includes(n))
 const capacity=()=>1400+owned().length*55+owned().filter(n=>n.extra.includes(4)).length*300
 const waveMode=()=>session=='Survival'||session=='Endless'
-function worldStart(){
+function worldStart(resumeSaved=false){
  combatUntil=-1;makeGrid();scene=session=='Story'?enemy:custom.land
  loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=session==='Story'&&level===0?32/mod():12
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:100,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
@@ -37,6 +37,7 @@ function worldStart(){
  if(session==="Story"){
  frontierCourts()
  state.deadline=missionDeadline();prepareStarGoals()
+ if(!resumeSaved)adjustStartingTerritory()
  }
  for(let a of nodes){a.extra=[];a.heat=0}
  try{journal=JSON.parse(campaignStore.getItem('wilds.notes'+faction))||{}}catch{}
@@ -186,6 +187,55 @@ function report(){
  journal[level]={order:!!(sideOrder||journal[level]?.order),stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
  try{campaignStore.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
  return (sideOrder?' · Order fulfilled':'')+' · '+clockText(time)+' · '+tr('Earned')+' '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★ · '+starGuide(true)
+}
+
+// Opening ownership is assigned only after the authored road graph and realm
+// borders exist. Never move a site, change its role, remove a home castle or
+// transfer an isolated interior parcel. A challenge replay starts this way;
+// loading a saved battle keeps its existing map state and medal deadline.
+// Curated zero-based campaign levels. Values select the first or second
+// eligible edge village in descending route distance from home. Paired
+// Normal/Hard play probes ruled out other boundaries. No new map geometry.
+const openingTransfers=[
+ {11:1,22:1},
+ {5:0,11:0,22:1},
+ {2:0,3:0,5:0,9:0,11:0,14:0,20:0,22:0},
+ {2:0,9:0,11:1,14:0,22:1},
+ {2:0},
+ {9:0,22:0},
+ {10:0,21:0,22:1},
+ {12:1,21:1,22:0}
+]
+function adjustStartingTerritory(){
+ if(session!=="Story"||level<2||(typeof sideMission!=="undefined"&&sideMission>=0)||smallFront()||nodes.length<9)return
+ const choice=openingTransfers[faction]?.[level]
+ if(choice==null)return
+ const player=owned(),home=nodes[state.origin]
+ if(player.length<4||home?.o!==1)return
+ const native=landmark(level,faction).realms
+ if(native.length===1&&native[0]===faction&&player.length>nodes.length/2&&player.length-1<=nodes.length/2)return
+ const adjacent=nodes.map(()=>[])
+ for(const [a,b] of links){adjacent[a].push(b);adjacent[b].push(a)}
+ const reachable=skip=>{
+  const seen=new Set([state.origin])
+  for(const i of seen)for(const j of adjacent[i])if(j!==skip&&nodes[j].o===1)seen.add(j)
+  return seen
+ }
+ const connected=reachable(-1)
+ const candidates=[]
+ for(const [i,a] of nodes.entries()){
+  if(a.o!==1||a===home||a.castle||a.tower)continue
+  const neighbors=adjacent[i].filter(j=>nodes[j].o>1)
+  if(!neighbors.length)continue
+  const rest=reachable(i)
+  if([...connected].some(j=>j!==i&&!rest.has(j)))continue
+  neighbors.sort((x,y)=>paths[i][x].d-paths[i][y].d||x-y)
+  candidates.push({i,to:neighbors[0],distance:paths[state.origin][i].d})
+ }
+ candidates.sort((a,b)=>b.distance-a.distance||a.i-b.i)
+ if(!candidates[choice])return
+ const {i,to}=candidates[choice],side=nodes[to].o
+ nodes[i].o=side;nodes[i].realm=state.realms?.[side]?.nation??nodes[to].realm??enemy
 }
 
 // A bit per army lets occupation and first-capture rewards share the same IDs.
