@@ -1,7 +1,7 @@
 name: Dawn picker viewport checks
 on:
   push:
-    branches: [codita/art031]
+    branches: [codita/rc031]
 permissions:
   contents: read
 jobs:
