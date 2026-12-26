@@ -32,3 +32,20 @@ test('preserves existing best stars and purchases during startup', () => {
   assert.deepEqual(loadMedals(record, { 1: { stars: 1 } }, 2), record)
 })
 
+
+test('corrupt medal fields recover valid entries without making the star balance invalid', () => {
+  const result = loadMedals({scores: [99, 'bad', 2, -4], gifts: [true,false], paid: [2,2,7,'bad',5], edicts: [0,0,9,'bad']}, {1: {stars:3}}, 2)
+  assert.deepEqual(result.scores.slice(0,4), [3,3,2,0])
+  assert.equal(result.gifts.length,7)
+  assert.equal(result.gifts[0],true)
+  assert.deepEqual(result.paid,[2,5])
+  assert.deepEqual(result.edicts,[0])
+})
+
+test('non-array legacy purchase fields recover safely', () => {
+  const result=loadMedals({scores:[1],gifts:{0:true},paid: {},edicts:'invalid'}, {}, 1)
+  assert.deepEqual(result.scores.slice(0,2),[1,0])
+  assert.deepEqual(result.paid,[])
+  assert.deepEqual(result.edicts,[])
+  assert.equal(result.gifts.length,7)
+})
