@@ -3,7 +3,7 @@ import http.server, threading, subprocess, re, json, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-old='6b97d8c8580f9fd863ebcab47205b2589b42a9b4'
+old='9ce0da2570154e63f8e1dba04bf316638ecdbad8'
 def git_file(name):return subprocess.check_output(['git','show',old+':'+name],cwd=ROOT)
 def manifest(blob):return json.loads(re.search(rb',hashes=(\{.+?\});',blob.splitlines()[0]).group(1))
 old_worker=git_file('sw.js')
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)))
  t.goto(url,wait_until='domcontentloaded')
  t.wait_for_function("() => navigator.serviceWorker.controller && document.body.innerText.includes('Offline ready')",timeout=120000)
- assert '0.33.30' in t.locator('#home').inner_text()
+ assert '0.33.31' in t.locator('#home').inner_text()
  t.evaluate("localStorage.setItem('save-test','kept')")
  stage='new';requests.clear()
  t.locator('#home small[role=button]').click()
@@ -49,7 +49,7 @@ with sync_playwright() as pw:
  assert t.evaluate("localStorage.getItem('save-test')")=='kept'
  asset_gets={p for s,p in requests if p.startswith('assets/')}
  assert not {p for p in asset_gets if old_hash.get(p)==new_hash.get(p)},asset_gets
- assert {'assets/models/units/hosts-front.webp','assets/models/units/hosts-rear.webp'} <= asset_gets,asset_gets
+ assert {'assets/models/units/hosts-front.webp','assets/models/units/hosts-rear.webp'}.isdisjoint(asset_gets),asset_gets
  ctx.set_offline(True)
  t.reload(wait_until='domcontentloaded')
  assert new_version in t.locator('#home').inner_text()

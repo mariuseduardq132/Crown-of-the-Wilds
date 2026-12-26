@@ -7,6 +7,60 @@ const assert=require('node:assert')
  w.on('pageerror',console.error)
  w.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
  await w.waitForSelector('#start')
+ const prefs=await app.evaluate(({BrowserWindow})=>{
+  const p=BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences()
+  return [p.sandbox,p.contextIsolation,p.nodeIntegration,p.webSecurity!==false]
+ })
+ assert.deepStrictEqual(prefs,[true,true,false,true])
+ const security=await w.evaluate(async()=>{
+  const page=await fetch(location.href)
+  return {policy:page.headers.get('content-security-policy'),node:typeof window.require,version:window.CROWN_BUILD_VERSION}
+ })
+ assert.match(security.policy,/script-src 'self';/)
+ assert.match(security.policy,/frame-ancestors 'none'/)
+ assert.equal(security.node,'undefined')
+ assert.equal(security.version,require('../package.json').version)
+ console.log('PASS packaged desktop isolation, security policy and version')
+ // Only the disposable test process intercepts shell handoffs. No checkout request.
+ await app.evaluate(({shell})=>{
+  globalThis.externalCalls=[]
+  shell.openExternal=async url=>{globalThis.externalCalls.push(url)}
+  if(!shell.openExternal.toString().includes('externalCalls'))throw Error('External navigation mock unavailable')
+ })
+ // Electron may report navigator.onLine=true for local protocols even when
+ // network requests are blocked. Verify transport using an ephemeral loopback server.
+ const probe=require('node:http').createServer((_req,res)=>res.end('local-only'))
+ await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve))
+ const probeUrl='http://127.0.0.1:'+probe.address().port+'/'
+ try{
+  for(const offline of [false,true]){
+   const reachable=await app.evaluate(async({session},{offline,probeUrl})=>{
+    const s=session.defaultSession
+    let blocked=false
+    s.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*']},offline?(details,done)=>{if(details.url===probeUrl)blocked=true;done({cancel:true})}:null)
+    try{return await (await s.fetch(probeUrl,{cache:'no-store'})).text()==='local-only'}
+    catch(e){if(!offline||!blocked)throw e;return false}
+   },{offline,probeUrl})
+   assert.equal(reachable,!offline)
+   await w.reload({waitUntil:'domcontentloaded'})
+   await w.waitForSelector('#start')
+   const result=await w.evaluate(async()=>{
+    const response=await fetch(location.href)
+    const link=expansionConfig.checkout
+    window.open(link,'_blank','noopener,noreferrer')
+    return {link,policy:response.headers.get('content-security-policy')}
+   })
+   assert.equal(result.policy,security.policy)
+   assert.equal(new URL(result.link).origin,'https://buy.stripe.com')
+   assert.deepStrictEqual(await app.evaluate(()=>globalThis.externalCalls.splice(0)),[result.link])
+   assert.equal(w.url(),'wilds://game/index.html')
+   console.log('PASS CSP and intercepted checkout handoff',offline?'offline':'online')
+  }
+ }finally{
+  probe.close()
+  await app.evaluate(({session})=>session.defaultSession.webRequest.onBeforeRequest(null))
+ }
+
  console.log(await w.title(),await w.evaluate(()=>window.crownDesktop.call('status')))
  await w.click('nav button:has-text("Settings")')
  await w.selectOption('#menuMotion','off')

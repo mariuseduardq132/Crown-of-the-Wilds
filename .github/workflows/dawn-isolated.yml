@@ -1,7 +1,7 @@
-name: Dawn isolated visual QA
+name: Security 0.33.32 upgrade QA
 on:
   push:
-    branches: [codita/rc031]
+    branches: [codita/security032]
     paths-ignore: ['tests/dawn-layout.py', '.github/workflows/dawn-viewport.yml', '.github/workflows/dawn-isolated.yml']
 permissions:
   contents: read
@@ -16,7 +16,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: npm test
+      - run: node build/mobile.cjs && node tests/check-032.cjs && git diff --exit-code -- sw.js mobile/version.js
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps ${{ matrix.engine }}
       - run: python tests/feature-browser-qa.py ${{ matrix.engine }}
@@ -42,14 +46,23 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - run: node tests/check-032.cjs --installer
       - name: Exercise installed Windows game
         shell: pwsh
         run: |
           $setup = (Get-ChildItem dist/Crown-Setup-*.exe)[0]
           $target = Join-Path $env:RUNNER_TEMP WildsTest
+          $baseline = Join-Path $env:RUNNER_TEMP 'Crown-Setup-0.33.31-x64.exe'
+          Invoke-WebRequest 'https://github.com/mariuseduardq132/Crown-of-the-Wilds/releases/download/v0.33.31/Crown-Setup-0.33.31-x64.exe' -OutFile $baseline
+          if ((Get-FileHash -Algorithm SHA512 $baseline).Hash -ne 'ede946f97ebba6cebc80f16197a19ffa96ac026711171c428d94a336d183b918e4f8a3704c075ac8e7dc06172e9fb7d8171c1cbdfc184a6e15420e992dec5dd0') { throw 'Baseline integrity check failed' }
+          $prior = Start-Process $baseline -ArgumentList "/S /D=$target" -Wait -PassThru
+          $game = Join-Path $target 'Crown of the Wilds.exe'
+          if ($prior.ExitCode -ne 0 -or (Get-Item $game).VersionInfo.ProductVersion -notlike '0.33.31*') { throw 'Baseline installation failed' }
           $proc = Start-Process $setup.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw "Setup failed" }
           $env:PACKAGED_GAME = Join-Path $target 'Crown of the Wilds.exe'
+          if ((Get-Item $game).VersionInfo.ProductVersion -notlike "0.33.32*") { throw "Upgrade failed" }
+          Write-Host "PASS Windows installer upgrade 0.33.31 to 0.33.32"
           if (!(Test-Path $env:PACKAGED_GAME)) { throw "Missing application" }
           npm install --no-save --ignore-scripts playwright@1.58.2
           node tests/electron.cjs
