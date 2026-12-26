@@ -40,16 +40,22 @@ async function waitUntil(check,ms=180000){
  throw Error('Timed out waiting for installed update'+(last?': '+last.message:''))
 }
 ;(async()=>{
- let app,profilePath
+ let app,profilePath,phase='start loopback server'
+ const mark=s=>{phase=s;console.log('QA phase:',s)}
+ const watchdog=setTimeout(()=>{console.error('QA watchdog: timed out at',phase);process.exit(1)},8*60000)
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   const url='http://127.0.0.1:'+server.address().port+'/'
+  mark('launch installed fixture')
   app=await _electron.launch({executablePath:game,timeout:60000})
-  const w=await app.firstWindow({timeout:60000});await w.waitForSelector('#start')
+  mark('wait for initial window and home')
+  const w=await app.firstWindow({timeout:60000});w.setDefaultTimeout(20000);await w.waitForSelector('#start')
   assert.equal(await w.evaluate(()=>window.CROWN_BUILD_VERSION),from)
   // Wait for the ordinary boot check to finish, then intercept only this test's
   // update provider. The executable's own locked production settings are intact.
+  mark('wait for ordinary boot check')
   await w.waitForFunction(async()=>['current','failed'].includes((await window.crownDesktop.call('status')).status),{},{timeout:90000})
+  mark('set loopback test feed and dialog handler')
   profilePath=await app.evaluate(({app,dialog},url)=>{
    const req=process.getBuiltinModule('module').createRequire(app.getAppPath()+'/desktop/main.cjs')
    const up=req('electron-updater').autoUpdater,original=up.setFeedURL.bind(up)
@@ -58,34 +64,46 @@ async function waitUntil(check,ms=180000){
    dialog.showMessageBox=(win,options)=>options?.message?.startsWith('Update to ')?Promise.resolve({response:1}):message(win,options)
    return app.getPath('userData')
   },url)
+  mark('save disposable profile marker')
   await w.evaluate(()=>localStorage.setItem('wilds.qa.silent-update','preserved'))
+  mark('open Settings and Updates')
   await w.click('nav button:has-text("Settings")')
   await w.click('[data-id="updates"]')
+  mark('check loopback update')
   await w.click('#updater [data-id="check"]')
+  mark('wait for verified download')
   await w.waitForFunction(async()=>(await window.crownDesktop.call('status')).status==='ready',{},{timeout:180000})
   assert(requests.some(r=>r.name===installer&&r.method==='GET'),'Actual installer was not fetched from the verified loopback fixture')
   const oldPid=app.process().pid
   const exit=new Promise(resolve=>app.process().once('exit',resolve))
+  mark('click update and restart')
   try{await w.click('#updater [data-id="install"]',{timeout:15000})}catch(e){if(!/closed|target/i.test(String(e)))throw e}
   // No interaction with the setup program. It must update the same custom
   // installation path silently and relaunch the game by itself.
+  mark('wait for old process exit')
   await Promise.race([exit,delay(45000).then(()=>{throw Error('Old app did not exit after update')} )])
   app=null
+  mark('wait for same path update and automatic restart')
   await waitUntil(()=>installedVersion().startsWith(to)&&running().some(pid=>pid!==oldPid)&&!fs.existsSync(path.join(profilePath,'pending.json')))
   assert.equal(JSON.parse(fs.readFileSync(path.join(profilePath,'before-update.json'),'utf8'))['wilds.qa.silent-update'],'preserved')
   console.log('PASS real updater applied silently at same path and restarted',from,to)
   // Close the restarted CI instance by its exact test executable path, then
   // re-open under Playwright to inspect the actual retained browser profile.
+  mark('close restarted disposable process')
   ps("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $env:CROWN_QA_GAME } | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }")
   await waitUntil(()=>running().length===0,30000)
   app=await _electron.launch({executablePath:game,timeout:60000})
+  mark('read restarted profile')
   const after=await app.firstWindow({timeout:60000});await after.waitForSelector('#start')
   assert.equal(await after.evaluate(()=>window.CROWN_BUILD_VERSION),to)
   assert.equal(await after.evaluate(()=>localStorage.getItem('wilds.qa.silent-update')),'preserved')
   assert.equal(await app.evaluate(({app})=>app.getPath('userData')),profilePath)
   console.log('PASS profile retained; network requests',JSON.stringify(requests))
+ }catch(e){
+  console.error('QA failed at',phase, e);throw e
  }finally{
-  if(app)await app.close().catch(()=>{})
-  server.close()
+  console.log('QA cleanup');server.closeAllConnections();server.close()
+  if(app){try{await Promise.race([app.close(),delay(10000).then(()=>{throw Error('QA app close timed out')})])}catch(e){console.error(e);app.process().kill();throw e}}
+  clearTimeout(watchdog)
  }
-})().catch(e=>{console.error(e);process.exitCode=1})
+})().catch(e=>{console.error(e);process.exit(1)})

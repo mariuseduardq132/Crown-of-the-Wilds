@@ -13,6 +13,8 @@ jobs:
         engine: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -67,4 +69,5 @@ jobs:
           node tests/check-032.cjs --installer
           Copy-Item dist/Crown-Setup-0.33.35-x64.exe, dist/Crown-Setup-0.33.35-x64.exe.blockmap, dist/latest.yml $env:TEST_RELEASE_DIR
       - name: Actual silent launcher update and restart
+        timeout-minutes: 9
         run: node tests/launcher-real-update.cjs
