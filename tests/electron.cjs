@@ -62,10 +62,15 @@ const assert=require('node:assert')
  await w.evaluate(()=>{selectUnits(team);ui()})
  assert(await w.isVisible('#squadAbility'))
  assert.equal(await w.locator('#squadAbility svg').count(),1)
- const beforeSkill=await w.evaluate(()=>stock[1])
+ // Measure the exact synchronous click transaction rather than allowing
+ // live resource regeneration between separate Playwright round trips.
+ await w.evaluate(()=>{
+  squadAbilityButton.addEventListener('click',()=>{window.qaSkillBefore=stock[1]}, {capture:true,once:true})
+  squadAbilityButton.addEventListener('click',()=>{window.qaSkillAfter=stock[1]}, {once:true})
+ })
  await w.click('#squadAbility')
- assert(await w.evaluate(()=>selected.cool>time&&stock[1]<25))
- assert((await w.evaluate(()=>stock[1]))<=beforeSkill-7.5)
+ const paid=await w.evaluate(()=>({cost:window.qaSkillBefore-window.qaSkillAfter,cooldown:selected.cool-time}))
+ assert(Math.abs(paid.cost-8)<.001&&paid.cooldown>0,'Ability did not charge exactly 8 mana or set cooldown')
  assert(await w.locator('#squadAbility').isDisabled())
  await w.evaluate(()=>{selectUnits([]);ui()})
  console.log('PASS contextual ability icon, mana and cooldown')
