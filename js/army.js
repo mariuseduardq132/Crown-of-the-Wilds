@@ -71,6 +71,7 @@ function purchase(i,realm=false){
  organise(recruits)
  for(const u of recruits){equipRecruit(u,a);u.assigned=true;enter(u,a)}
  if(!realm)chosen=i
+ if(typeof cue==='function')cue('recruit')
  if(session==='Tutorial')closeMarket()
  selectUnits([])
  run=true;dirty=true;ui()
@@ -209,6 +210,7 @@ function sendFormation(dest,site){
  const target=movementTarget(dest,site)
  if(!target)return false
  orderMark={x:target.x,y:target.y,at:time,attack:site&&site.o!==1}
+ if(typeof cue==='function')cue('order')
  marchUnits(expandSquads(selection()),target);selectUnits([]);dirty=true;ui()
  return true
 }

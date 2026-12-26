@@ -4,7 +4,7 @@ function part(n,start,end){const t=read(n);return t.slice(t.indexOf(start),end?t
 const exists=fs.existsSync(path.join(__dirname,'../js/guardian.js'))
 const source=`let nodes,session='Story',grove,woodPlan,districts,fadingGround,lastRadar,level,enemy,route,faction,oldLayout=false,view,state,stock,time=0,dirty=false,seed=12
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-const capacity=()=>1400,pulse=()=>{},alertGame=()=>{},fog={checked:false}
+const capacity=()=>1400,pulse=()=>{},alertGame=()=>{},fog={checked:false},sounds=[],effectSpecs={guardian:true},cue=s=>sounds.push(s)
 `+read('plots')+read('army')+part('battle','function stats','function strike')+read('routes')+read('navigation')+part('terrain','const ROAD','function landscape')+part('strongholds','function expandMap','function ruin')+part('chronicle','const frontierOrders')+part('campaign','const rivalries','function sideScores')+part('campaign','function expedition','function battle')+(exists?read('guardian'):'')+`
 function setup(f,j,optional=-1){
  faction=f
@@ -39,13 +39,14 @@ function combat(){
  const enemy={...unit,o:2,dest:g.approach},passer={...unit,dest:{x:1,y:1}}
  field=[enemy,passer];guardianTick(.05)
  const passive=[g.hp,stock[0],passer.hp,enemy.hp]
+ const silent=sounds.length
  const hero={...unit,dest:{...g.approach},atk:60}
  field=[hero,enemy];guardianTick(.05)
  const active=[g.hp,hero.hp,enemy.hp,hero.cd]
  for(let i=0;i<5;i++){time+=1;hero.cd=0;guardianTick(.05)}
  const reward=[g.claimed,g.hp,stock[0],hero.hp]
  const old=stock[0];hero.cd=0;guardianTick(.05)
- return {passive,active,reward,after:stock[0],old,valid:validGuardian(JSON.parse(JSON.stringify(g)))}
+ return {passive,active,reward,after:stock[0],old,valid:validGuardian(JSON.parse(JSON.stringify(g))),silent,sounds:[...sounds]}
 }
 return {sweep,combat}
 `
@@ -64,4 +65,5 @@ test('only explicit player orders trigger a tough guardian, then reward is grant
  assert.ok(r.active[0]<150&&r.active[1]<25&&r.active[2]===25&&r.active[3]>0)
  assert.deepEqual(r.reward.slice(0,3),[true,0,320])
  assert.equal(r.after,r.old);assert.equal(r.valid,true)
+ assert.equal(r.silent,0);assert.deepEqual(r.sounds,['guardian'],'one strike cue at the actual damage event')
 })

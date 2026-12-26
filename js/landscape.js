@@ -121,7 +121,7 @@ function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.
  // Leaves, branches and the rock face keep their original transparency.
  if(baseTone){
   const base=g.createLinearGradient(0,canvas.height*.64,0,canvas.height)
-  base.addColorStop(0,baseTone+'00');base.addColorStop(.55,baseTone+'08');base.addColorStop(1,baseTone+'62')
+  base.addColorStop(0,baseTone+'00');base.addColorStop(.48,baseTone+'10');base.addColorStop(.78,baseTone+'49');base.addColorStop(1,baseTone+'96')
   g.fillStyle=base;g.fillRect(0,0,canvas.width,canvas.height)
   g.globalCompositeOperation='destination-in'
   const fade=g.createLinearGradient(0,0,0,canvas.height)
@@ -130,6 +130,31 @@ function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.
  }
  g.globalCompositeOperation='source-over';frames.set(key,canvas)
  return canvas
+}
+// A miniature projected silhouette of only the object's lower portion.
+// Alpha remains in the original frame. Each mask is cached with its source
+// in a WeakMap, shared by all copies of the atlas species or architecture.
+const groundedFootprints=new WeakMap()
+function groundedFootprint(frame){
+ if(groundedFootprints.has(frame))return groundedFootprints.get(frame)
+ const mask=document.createElement('canvas');mask.width=128;mask.height=48
+ const ink=mask.getContext('2d'),h=frame.height
+ ink.drawImage(frame,0,h*.53,frame.width,h*.47,8,8,112,32)
+ ink.globalCompositeOperation='source-in';ink.fillStyle='#201c19b8';ink.fillRect(0,0,128,48)
+ const soft=document.createElement('canvas');soft.width=128;soft.height=48
+ const g=soft.getContext('2d')
+ for(const [dx,dy] of [[-3,0],[3,0],[0,-2],[0,2]]){
+  g.globalAlpha=.19;g.drawImage(mask,dx,dy)
+ }
+ g.globalAlpha=.68;g.drawImage(mask,0,0)
+ groundedFootprints.set(frame,soft)
+ return soft
+}
+function groundedContact(g,frame,x,y,rx,ry,strength){
+ const opacity=g.globalAlpha
+ g.globalAlpha=opacity*strength
+ g.drawImage(groundedFootprint(frame),x-rx,y-ry,rx*2,ry*2)
+ g.globalAlpha=opacity
 }
 // A compact irregular patch of local leaf litter and fine scree. All eight
 // biomes share four deterministic variants (32 small sprites, 1 MiB RGBA).
@@ -217,6 +242,8 @@ function treeGroundShadow(g,p,record=false){
  g.save();const opacity=g.globalAlpha
  g.globalAlpha=opacity*.36;contactShadow(g,x+w*.12,base,w*.60,w*.15)
  g.globalAlpha=opacity*.69;contactShadow(g,x+w*.015,base-w*.025,w*.40,w*.085)
+ g.globalAlpha=opacity
+ if(typeof treeFrame==='function'){const tree=treeFrame(p);if(tree)groundedContact(g,tree,x,base-w*.035,w*.54,w*.105,.67)}
  g.restore()
 }
 // Shear around the rooted foot, never slide the tree or animate at Low or when
@@ -435,6 +462,15 @@ function courtyard(g,a){
  aprons.set(a,front)
  // The gate stays open. Small banks and local foliage overlap the outer courses.
  const oldSeed=seed
+ const local=landAt(x,y)
+ // Match the outer foot to the actual soil rather than the controlling
+ // faction, and leave the gate and existing road approaches unobstructed.
+ for(const side of [-1,1]){
+  const dx=side*w*.82,dy=gateY-1
+  const localX=x+dx,localY=y+dy
+  if([-5,0,5].every(u=>!onPath(dx+u,dy)&&!onRoadAt(localX+u,localY)&&landAt(localX+u,localY)===local)&&!lots.some(q=>dist(q,{x:localX,y:localY})<13))
+   h.drawImage(sceneryContactFrame(local,Math.floor(sceneryNoise(x,y,side+3)*4)),dx-6,dy-2.5,12,5)
+ }
  seed=41+Math.floor(113*x+53*y)
  for(const side of [-1,1]){
   for(let i=0;i<5;i++){
@@ -551,7 +587,7 @@ function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1){
  g.filter='none'
  g.shadowColor='transparent'
  const wash=g.createLinearGradient(0,346,0,452)
- wash.addColorStop(0,'#0000');wash.addColorStop(.83,geology[nation][1]+'35');wash.addColorStop(1,geology[nation][0]+'99')
+ wash.addColorStop(0,'#0000');wash.addColorStop(.63,geology[nation][1]+'24');wash.addColorStop(.85,geology[nation][0]+'52');wash.addColorStop(1,geology[nation][0]+'a8')
  g.globalCompositeOperation='source-atop';g.fillStyle=wash;g.fillRect(0,346,480,108)
  const edge=g.createLinearGradient(0,391,0,450)
  edge.addColorStop(0,'#000');edge.addColorStop(1,'#0000')
@@ -589,6 +625,7 @@ function basalt(g,x,y,w,realm){
   const bright=[1,7].includes(realm)?'#dcf4ff24':'#ffe6b224'
   const groundColour=geology[realm][realm===0||realm===5?3:0]
   const stone=sceneryFrame(crags,realm,sx*(realm%4)+2,sy*(realm>>2)+1,sx-4,sy-2,bright,'#1918262b',groundColour,.76)
+  groundedContact(g,stone,0,w*.018,w*.57,w*.12,.75)
   g.drawImage(stone,-w*.5,-w*.64,w,w*.76)
  }
  g.restore()
@@ -868,8 +905,125 @@ function abandonedHomes(g,trees){
  return occupied.length
 }
 
+// Sparse facet-lit stones and grain at the base of the mine. Leave the
+// front-left rail approach free and keep every bit of paint inside the
+// already surveyed parcel. Stable variants never consult the game RNG.
+function mineFootingStones(variant){
+ const roots=[[-11.7,-3.3],[-9.9,-2.7],[-12.2,-5.2],[4.4,4.1],[6.2,3.7],[9.3,4.2],[11.8,2.1],[12.3,-.7],[10.8,-3.8]]
+ return roots.map(([x,y],i)=>{
+  const w=.7+.96*sceneryNoise(variant,i,41),h=w*(.5+.2*sceneryNoise(i,variant,37))
+  return {x:x+.23*Math.sin(variant*3+i*2),y:y+.2*Math.cos(variant+i*4),w,h}
+ })
+}
+const mineGroundFrames=new Map()
+function mineGroundFrame(realm,variant){
+ const key=realm*4+variant
+ if(mineGroundFrames.has(key))return mineGroundFrames.get(key)
+ const tile=document.createElement('canvas');tile.width=224;tile.height=112
+ const g=tile.getContext('2d'),p=geology[realm]
+ g.scale(8,8);g.translate(14,8)
+ // Irregular ground pigments and small faceted aggregate, like the
+ // existing road shoulder, rather than a large uniform soil disk.
+ for(const [x,y,w,h] of [[-10,-2,3.1,1.7],[-6,1.5,3.6,1.7],[2,2.6,4.1,1.9],[8,2.4,3.8,2.1],[11,-2.5,2.6,2.3]]){
+  softSpot(g,x,y,w,h,p[0]+'8a')
+  softSpot(g,x+.24,y+.15,w*.77,h*.65,p[1]+'63')
+ }
+ for(let i=0;i<65;i++){
+  const a=i*2.4+variant*.7,r=.52+.48*sceneryNoise(variant,i,51)
+  const x=Math.cos(a)*12.5*r,y=Math.sin(a)*5.1*r-.7
+  if(x<1&&y>-1)continue
+  const w=.16+.49*sceneryNoise(i,variant,53)
+  g.fillStyle=p[i%3]+'9e';g.beginPath();g.ellipse(x,y,w,w*.45,a,0,7);g.fill()
+ }
+ // A broad, feathered cast shadow beneath the building and tight dark
+ // contact at the stone foot. No frame-sized shadow raster or new paths
+ // are allocated by drawPlots.
+ g.globalAlpha=.58;contactShadow(g,4,1.7,9.5,3.9)
+ g.globalAlpha=.43;contactShadow(g,2,-.3,10,4.7)
+ g.globalAlpha=.76;contactShadow(g,1,-.9,8.7,2.8)
+ g.globalAlpha=1
+ for(const a of mineFootingStones(variant))sceneryPebble(g,a.x,a.y,a.w,a.h,p)
+ mineGroundFrames.set(key,tile);return tile
+}
+function farmEdgeStones(n){
+ const roots=[[-24.9,4.1],[-23.4,5.4],[-24.7,6.4],[-17.5,8.1],[-16.3,7.8],[-11.1,9.9],[-10.3,11],[-4.6,10.7],[-3.8,11.4],[1.8,6.3],[17.6,5.5],[19.2,3.6]]
+ return roots.map(([x,y],i)=>{
+  const w=.48+1.23*sceneryNoise(n,i,49),h=w*(.53+.15*sceneryNoise(i,n,47))
+  return {x:x+.3*Math.sin(n*2+i*3.1),y:y+.18*Math.cos(n+i*2),w,h}
+ })
+}
+function farmEdgeArt(g,n){
+ const p=geology[n]
+ for(const [i,a] of farmEdgeStones(n).entries()){
+  softSpot(g,a.x,a.y,a.w*1.45,a.h*1.65,p[0]+'8a')
+  for(let j=0;j<5;j++){
+   const angle=j*2.4+i*1.7,r=.65+.6*sceneryNoise(n,i,j+73)
+   const u=a.x+a.w*r*Math.cos(angle),v=a.y+a.h*r*Math.sin(angle)
+   const size=.16+.25*sceneryNoise(n,i,j+79)
+   g.fillStyle=p[j%3]+'b0';g.beginPath();g.ellipse(u,v,size,size*.51,angle,0,7);g.fill()
+  }
+  sceneryPebble(g,a.x,a.y,a.w,a.h,p)
+ }
+}
+// A single decorative homestead remains within its existing footprint.
+let farmBreezeTufts=[]
+const cropTones=[['#756b2e','#c7aa43','#f0d67f'],['#52696b','#9cbaaa','#e2e7c5'],['#9e6633','#ddb24b','#ffe19a'],['#5d334f','#a35f87','#d99aba'],['#744425','#c98248','#e7b16c'],['#37685a','#6ba653','#b1cb80'],['#79461c','#d8943b','#f4cf74'],['#3b597c','#719ac6','#c1d9f0']]
+function farmCropLayout(n){
+ const rows=[]
+ for(let row=0;row<9;row++)for(let j=0;j<15;j++){
+  const u=1.1+j*1.39+.34*Math.sin(j*13+row*11+n),v=1.15+row*2.17+.21*Math.sin(j*.8+row*2+n)
+  if(Math.sin(j*7.1+row*5+n)<-.78)continue
+  rows.push({u,v,h:.65+.75*Math.sin(j*3.7+row*2.2+n)**2,phase:j*1.8+row*3})
+ }
+ return rows
+}
+function farmCropTip(x,y,h,now){return {x:x+.21*h*Math.sin(now*2+x*.19+y*.07),y:y-h}}
+function farmField(g,n,x,y,flip,record){
+ const soil=geology[n],crop=cropTones[n]
+ g.save();g.transform(1,.21,-.57,.58,-15,-7)
+ // Feather the tilled soil into the same ground the farm sits on. The
+ // raised furrows end naturally rather than forming a clipped rectangle.
+ for(let row=0;row<9;row++){
+  const v=1.15+row*2.17,start=.55+.65*Math.sin(row*1.9)**2,end=21.45-.65*Math.cos(row*1.7)**2
+  for(let j=1;j<11;j++)softSpot(g,j*2,v,2.35,1.35,soil[0]+'8a')
+  g.lineCap='round'
+  for(const [off,w,col] of [[.63,1.1,soil[1]+'a4'],[-.43,1.25,soil[0]+'db'],[-.63,.35,soil[2]+'71']]){
+   g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(start,v+off)
+   for(let j=start+1.9;j<end;j+=1.9)g.lineTo(j,v+off+.28*Math.sin(j*.58+row*1.7)+.10*Math.sin(j*2.1))
+   g.lineTo(end,v+off);g.stroke()
+  }
+ }
+ for(let i=0;i<165;i++){
+  const u=.35+sceneryNoise(n,i,17)*21.3,v=.3+sceneryNoise(i,n,19)*19.4,r=.10+.32*sceneryNoise(i,n,21)
+  g.fillStyle=soil[i%3]+'9a';g.beginPath();g.ellipse(u,v,r,r*.52,i*.83,0,7);g.fill()
+ }
+ g.restore()
+ // Rooted stems are drawn upright in world space, rather than flattened
+ // solid bands of rectangles. A few small head highlights sway separately.
+ for(const [i,p] of farmCropLayout(n).entries()){
+  const u=p.u-.57*p.v-15,v=.21*p.u+.58*p.v-7,h=p.h
+  const tip=farmCropTip(u,v,h,0),lean=.2*Math.sin(p.phase)
+  g.strokeStyle=soil[1]+'a6';g.lineWidth=.28;g.beginPath();g.moveTo(u,v);g.lineTo(u+h*.54,v+h*.19);g.stroke()
+  g.strokeStyle=crop[0];g.lineWidth=.24;g.beginPath();g.moveTo(u,v);g.quadraticCurveTo(u+lean,v-h*.5,tip.x,tip.y);g.stroke()
+  g.fillStyle=crop[1];g.beginPath();g.ellipse(tip.x,tip.y+.15,.22+.12*Math.sin(p.phase)**2,.36+.15*Math.cos(p.phase)**2,lean,0,7);g.fill()
+  g.beginPath();g.moveTo(u,v-.1);g.quadraticCurveTo(u-.34,v-h*.38,u-.46,v-h*.67);g.quadraticCurveTo(u+.02,v-h*.49,u+.06,v);g.fill()
+  g.fillStyle=crop[2]+'a5';g.beginPath();g.ellipse(tip.x-.08,tip.y-.09,.14,.26,-.18,0,7);g.fill()
+  if(record&&u<-3&&farmBreezeTufts.length<14&&i%9===0)farmBreezeTufts.push({x:x+flip*u,y:y+v,h,realm:n})
+ }
+}
+function farmBreeze(){
+ if(quality.value==='Low'||!pilotMotion()||fadingGround)return
+ c.save();c.globalAlpha=.56
+ for(const p of farmBreezeTufts){
+  if(!lightVisible(p.x,p.y,4))continue
+  const t=farmCropTip(p.x,p.y,p.h,time)
+  c.fillStyle=cropTones[p.realm][2];c.beginPath();c.ellipse(t.x,t.y,.14,.26,-.18,0,7);c.fill()
+ }
+ c.restore()
+}
+
 // A small roadside homestead, seeded independently of combat and decoration order.
-function roadsideFarm(g,trees){
+function roadsideFarm(g,trees,record=false){
  const candidates=[]
  for(let i=0;i<lanes.length;i++){
   const lane=lanes[i]
@@ -889,15 +1043,14 @@ function roadsideFarm(g,trees){
  const {x,y}=candidates[(level*17+faction*7)%candidates.length],n=landAt(x,y)
  g.save();g.translate(x,y)
  if(level%2)g.scale(-1,1)
- softSpot(g,0,2,27,13,'#39291092')
- g.save();g.transform(1,.21,-.57,.58,-15,-7)
- for(let row=0;row<10;row++){
-  g.fillStyle='#59452d';g.fillRect(0,row*2,22,2)
-  g.fillStyle=['#c5ad42','#b5bb9b','#e6b14f','#955778','#ad6633','#6aad5b','#dc9135','#648dc0'][n]
-  for(let j=0;j<20;j++)g.fillRect(j,row*2+.21,1,.65+.72*Math.sin(row*13+j*.3)**2)
- }
- g.restore()
- softSpot(g,8,2,10,5,'#301e10c2')
+ const soil=geology[n],flip=level%2?-1:1
+ softSpot(g,-9,2,19,10,soil[1]+'82')
+ farmField(g,n,x,y,flip,record)
+ farmEdgeArt(g,n)
+ // The homestead gets the same rooted material contact as other plots.
+ g.drawImage(sceneryContactFrame(n,Math.floor(sceneryNoise(x,y,7)*4)),-6,-3,28,12)
+ g.save();g.globalAlpha=.58;contactShadow(g,11,3.2,10.9,4.5)
+ g.globalAlpha=.91;contactShadow(g,8,3.8,8.4,2.4);g.restore()
  plotArt(g,{o:2,realm:n},5,-2,-15,21)
  g.restore()
 }
@@ -929,8 +1082,14 @@ function drawRivalLandmarks(g,sites){
  if(!rivalArt.naturalWidth)return
  const x=faction%2*384,y=faction>=2?384:0
  for(const p of sites){
-  const w=p.w
-  softSpot(g,p.x,p.y+w*.29,w*.51,w*.19,'#29132dad')
-  g.drawImage(rivalArt,x+2,y+2,380,376,p.x-w/2,p.y-w/2,w,w)
+  const w=p.w,realm=landAt(p.x,p.y+w*.29),soil=geology[realm],foot=p.y+w*.32
+  // Preserve the landmark's canopy, palisade, crystal or glowing rock.
+  // Its atlas dirt base alone is softened; no gameplay objects are added.
+  const frame=sceneryFrame(rivalArt,faction+':'+realm,x+2,y+2,380,376,'#ffffff06','#231c2415',soil[0],.82)
+  const tile=sceneryContactFrame(realm,Math.floor(sceneryNoise(p.x,p.y,5)*4))
+  g.drawImage(tile,p.x-w*.54,foot-w*.18,w*1.08,w*.36)
+  softSpot(g,p.x,foot,w*.48,w*.14,'#29132d97')
+  groundedContact(g,frame,p.x,foot,w*.54,w*.13,.65)
+  g.drawImage(frame,p.x-w/2,p.y-w/2,w,w)
  }
 }

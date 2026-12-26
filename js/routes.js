@@ -41,10 +41,70 @@ const wildOrders=[
  [8,7,6,2,9,10,11,1,0,3,4,5]
 ]
 const wildPoint=i=>[100*wildNodes[i][0]/732,100*wildNodes[i][1]/400]
+// Far Shores display-only atlas coordinates from the annotated 1352 × 762
+// map. The four circled approaches are the starts; the other 19 pink marks
+// are mission locations. The existing central flag is not a new location.
+// Keep landmark()/regionAt()/campaignEnemy() above/below unchanged: these
+// pins are presentation, not combat geography or saved mission identifiers.
+const shoreNodes=[
+ [368,213],[569,210],[598,65],[681,42],[805,23],[824,207],
+ [935,167],[1086,158],[1163,164],[1288,130],[1091,307],
+ [1298,434],[1235,522],[957,522],[1095,723],[928,672],
+ [912,410],[576,404],[530,581],[475,735],[187,642],[362,552],[274,363]
+]
+// Red trail centrelines, including the dashed gaps along the painted roads.
+// Northern volcanic coast is a terminal spur, not a shortcut across the sea.
+const shoreAtlasPaths=[
+ [0,1,'M368 213 C408 207 437 213 466 208 Q484 233 515 228 T569 210'],
+ [1,2,'M569 210 C599 196 626 174 629 144 Q631 133 649 130 C643 117 612 104 600 92 Q591 78 598 65'],
+ [5,3,'M824 207 C795 188 777 149 776 113 Q779 89 782 73 C759 66 742 65 725 56 Q701 43 681 42'],
+ [3,4,'M681 42 Q705 53 723 53 C749 46 773 27 805 23'],
+ [5,10,'M824 207 C850 219 874 228 899 241 Q922 261 944 260 C972 256 1006 264 1035 278 Q1065 296 1091 307'],
+ [10,8,'M1091 307 Q1125 288 1142 266 C1120 251 1139 220 1155 203 Q1170 183 1163 164'],
+ [8,7,'M1163 164 Q1147 153 1122 155 T1086 158'],
+ [7,6,'M1086 158 C1057 151 1039 150 1016 153 Q972 145 935 167'],
+ [8,9,'M1163 164 Q1177 137 1196 126 C1224 120 1260 122 1288 130'],
+ [10,16,'M1091 307 C1070 326 1043 344 1010 361 Q971 383 954 399 T912 410'],
+ [16,17,'M912 410 C878 396 853 382 831 370 Q808 378 784 377 C755 376 722 369 706 354 Q652 376 576 404'],
+ [17,18,'M576 404 C602 419 618 440 628 460 Q610 483 592 500 C590 532 567 566 530 581'],
+ [18,21,'M530 581 C506 581 472 576 445 569 Q405 548 362 552'],
+ [18,19,'M530 581 Q539 605 551 631 C534 647 479 643 442 652 Q412 659 405 678 C421 699 453 718 475 735'],
+ [19,20,'M475 735 Q449 715 418 704 C382 687 350 696 325 684 C278 667 236 647 187 642'],
+ [18,22,'M530 581 Q488 573 460 550 C450 524 429 503 405 485 Q367 454 336 424 C315 397 296 379 274 363'],
+ [22,0,'M274 363 Q236 353 236 331 C233 312 247 281 263 265 Q308 243 339 234 L368 213'],
+ [16,13,'M912 410 Q946 416 974 439 C950 459 921 473 899 505 Q867 538 850 575 L850 600 C884 575 927 548 957 522'],
+ [13,12,'M957 522 C1009 513 1068 518 1115 515 S1194 516 1235 522'],
+ [12,11,'M1235 522 Q1251 489 1271 476 C1284 469 1298 454 1298 434'],
+ [12,14,'M1235 522 C1277 515 1291 540 1272 570 Q1258 598 1231 613 C1200 630 1220 660 1191 680 Q1150 712 1095 723'],
+ [13,15,'M957 522 C941 547 918 574 937 591 Q950 605 972 606 C994 608 1001 623 986 640 Q982 654 1002 661 C987 674 947 673 928 672']
+]
+// A connected 12-location trail for each faction. The two legacy chapters
+// revisit these same places (missions 1–12 and 13–24); no new score slots.
+// A branch attaches to the most recently visited adjacent location, so
+// discovery can retrace a revealed route instead of cutting over terrain.
+const shoreOrders=[
+ [0,1,2,22,18,21,17,16,10,5,3,4],
+ [7,6,8,9,10,5,3,4,16,13,12,11],
+ [21,18,19,20,22,0,1,2,17,16,13,15],
+ [13,12,11,14,15,16,17,18,21,22,0,10]
+]
+const shorePoint=i=>[100*shoreNodes[i][0]/1352,100*shoreNodes[i][1]/762]
+function shoreRoutePaths(f){
+ const order=shoreOrders[f-4]
+ return order.slice(1).map((id,i)=>{
+  let edge
+  for(let k=i;k>=0&&!edge;k--){
+   const parent=order[k]
+   edge=shoreAtlasPaths.find(([a,b])=>a===parent&&b===id||b===parent&&a===id)
+  }
+  if(!edge)throw Error('Disconnected Far Shores atlas trail')
+  return [order.indexOf(edge[0]),order.indexOf(edge[1]),edge[2]]
+ })
+}
 const isWilds=f=>f<4
 function campaignPins(f,ch){
  if(isWilds(f,ch))return [...wildOrders[f%4],12,13,14,15].map(wildPoint)
- return Array.from({length:12},(_,i)=>landmark(ch*12+i,f).point)
+ return shoreOrders[f-4].map(shorePoint)
 }
 function localRivals(n,f){
  return landmark(n,f).realms.filter(id=>id!==f)

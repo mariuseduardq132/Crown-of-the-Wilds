@@ -39,7 +39,7 @@ for(let f=0;f<8;f++)for(let ch=0;ch<2;ch++){
  const sites=villages(f,ch,16,720,405,at)
  const owners=Uint8Array.from({length:cols*rows},(_,i)=>at(i%cols*200/720,Math.floor(i/cols)*200/405))
  const coverage=new Uint8Array(cols*rows)
- const {masks}=makeMasks(owners,cols,rows,sites,720,405)
+ const {masks}=makeMasks(owners,cols,rows,sites,720,405,f>=4?plan.campaignPins(f,ch):[])
  for(const m of masks){
   assert(m.alpha.some(a=>a>0))
   for(let y=0;y<m.height;y++)for(let x=0;x<m.width;x++)coverage[(y+m.top)*cols+x+m.left]+=m.alpha[y*m.width+x]

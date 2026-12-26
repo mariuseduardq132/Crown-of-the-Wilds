@@ -1,0 +1,22 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
+const src=n=>fs.readFileSync(__dirname+'/../js/'+n+'.js','utf8')
+test('grounded footprint is cached from the lower silhouette only, bounded, and preserves the original sprite',()=>{
+ const calls=[],stamps=[];let made=0
+ const ctx=()=>({globalAlpha:1,save(){},restore(){},drawImage(...a){calls.push(a)},fillRect(){},set globalCompositeOperation(v){stamps.push(v)}})
+ const scope=vm.createContext({document:{createElement(){made++;return{getContext:ctx}}},frame:{width:480,height:480},g:ctx()})
+ const s=src('landscape'),a=s.indexOf('const groundedFootprints='),b=s.indexOf('// A compact irregular patch',a)
+ assert(a>=0&&b>a);vm.runInContext(s.slice(a,b),scope)
+ const f=vm.runInContext('groundedFootprint(frame)',scope)
+ assert.equal(f,vm.runInContext('groundedFootprint(frame)',scope));assert.equal(made,2)
+ assert.equal(f.width,128);assert.equal(f.height,48)
+ assert.equal(calls[0][0],scope.frame);assert(calls[0][2]>=240)
+ assert(stamps.includes('source-in'))
+ vm.runInContext('groundedContact(g,frame,120,80,24,7,.55)',scope)
+ assert.equal(calls.at(-1)[0],f);assert.equal(calls.at(-1)[1],96);assert.equal(calls.at(-1)[2],73)
+})
+test('building and scenery use the new localized footprint without a whole-silhouette ice halo',()=>{
+ const a=src('settlements'),b=src('landscape')
+ assert(!a.includes('iceEdge'));assert.match(a,/groundedContact\(c,frame,/)
+ assert.match(b,/groundedContact\(g,tree,/);assert.match(b,/groundedContact\(g,stone,/)
+ assert.match(b,/function courtyard\(g,a\)/)
+})

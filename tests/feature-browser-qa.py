@@ -3,7 +3,7 @@ import http.server, threading, subprocess, re, json, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-old='89f9708a370f79c8015d623c99ecb402b72e75d3'
+old='c7b19f2472a6ddfa8e476c108d897423382515df'
 def git_file(name):return subprocess.check_output(['git','show',old+':'+name],cwd=ROOT)
 def manifest(blob):return json.loads(re.search(rb',hashes=(\{.+?\});',blob.splitlines()[0]).group(1))
 old_worker=git_file('sw.js')
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)))
  t.goto(url,wait_until='domcontentloaded')
  t.wait_for_function("() => navigator.serviceWorker.controller && document.body.innerText.includes('Offline ready')",timeout=120000)
- assert '0.33.26' in t.locator('#home').inner_text()
+ assert '0.33.27' in t.locator('#home').inner_text()
  t.evaluate("localStorage.setItem('save-test','kept')")
  stage='new';requests.clear()
  t.locator('#home small[role=button]').click()

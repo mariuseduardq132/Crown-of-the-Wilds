@@ -185,10 +185,17 @@ function conquestPlan(f,ch){
  // Keep each painted capital inside its own province, even where the flag
  // sits on the approach road instead of in the middle of the city.
  const seats=f>=4?[[19,22],[80,21],[18,68],[82,67]]:[[19,21],[83,20],[18,68],[82,68]]
- const capitals=seats.map(([x,y])=>[x,y,pins.reduce((best,p,i)=>{
-  const d=q=>(q[0]-x)**2+.36*(q[1]-y)**2
-  return d(p)<d(pins[best])?i:best
- },0)+1])
+ const capitals=seats.map(([x,y],i)=>{
+  // Far Shores pins sit on the marked approaches, not necessarily closest
+  // to the centre of the enormous painted castle. Claim its precinct with
+  // the corresponding starting flag when that flag is on this route.
+  const start=f>=4?shoreOrders[f-4].indexOf([0,7,21,13][i]):-1
+  const nearest=pins.reduce((best,p,j)=>{
+   const d=q=>(q[0]-x)**2+.36*(q[1]-y)**2
+   return d(p)<d(pins[best])?j:best
+  },0)
+  return [x,y,(start>=0?start:nearest)+1]
+ })
  return (x,y)=>{
   const u=x+.75*Math.sin(y*.52)+.34*Math.sin(y*1.6+x*.6)
   const v=y+1.15*Math.sin(x*.31)+.42*Math.cos(x*1.2-y*.33)
@@ -198,6 +205,10 @@ function conquestPlan(f,ch){
    const d=(dx*dx+.36*dy*dy)*(i===11?2.45:1)
    if(d<best){best=d;turn=i+1}
   }
+  // The annotated Far Shores trails place several distinct flags close
+  // to the same castle. Protect their local provinces before the coastal
+  // capital drainage, rather than letting one seat swallow a pink pin.
+  if(f>=4&&best<10)return turn
   // Coast beyond each capital drains to the same province as its flag.
   for(let i=0;i<capitals.length;i++){
    const [a,b,id]=capitals[i]
@@ -223,25 +234,21 @@ function occupiedVillages(f,ch,won,w,h,plan){
  return sites.filter(([x,y])=>plan(x/7.2,y/4.05)<=won)
   .map(([x,y,size,kind='village'])=>[x*w/720,y*h/405,size*w/720,kind])
 }
-// SVG progress dots and the road in the terrain bitmap use one centreline.
-function atlasCurve([x,y],[xx,yy]){
- // The northern pass crosses the meltwater at a narrow ford, not along its bank.
- if(x===50&&y===32&&xx===81)return 'M50 32 C58 34 61 34 65 28 S73 24 81 27'
- if(x===81&&xx===50&&yy===32)return 'M81 27 C73 24 69 22 65 28 S58 34 50 32'
- if(x===21&&xx===23)return 'M21 26 C24 34 15 37 19 43 S23 49 23 54'
- if(x===23&&xx===21)return 'M23 54 C23 49 23 49 19 43 S24 34 21 26'
- const dx=xx-x,dy=yy-y
- return 'M'+x+' '+y+' c'+[dx*.35-dy*.18,dy*.35+dx*.22,dx*.68+dy*.11,dy*.68-dx*.18,dx,dy].join(' ')
-}
 // Every sample has exactly one source: original atlas or illustrated faction atlas.
 // Ownership is stored as cropped binary masks. Neither image is tinted.
 let atlasLayer=null,arrival=null
-function provinceMasks(owner,cols,rows,sites,w,h){
+function provinceMasks(owner,cols,rows,sites,w,h,protectedPins=[]){
+ // The marked Far Shores approach flags can sit just outside a broad
+ // castle precinct. Keep their own local conquered terrain, without
+ // changing the existing Wilds masks or the original castle-art alignment.
+ const guardRadius=20*w/720,guard2=guardRadius*guardRadius
+ const guards=protectedPins.map(([x,y],i)=>({x:x*w/100,y:y*h/100,turn:i+1}))
  for(const [x,y,size,kind] of sites){
   const turn=owner[(y>>1)*cols+(x>>1)],radius=size*(kind==='castle'?.61:.52)
+  const nearby=guards.filter(p=>p.turn!==turn&&Math.hypot(p.x-x,p.y-y)<radius+guardRadius)
   for(let j=Math.max(0,(y-radius)>>1);j<rows&&2*j<=y+radius;j++)
    for(let i=Math.max(0,(x-radius)>>1);i<cols&&2*i<=x+radius;i++)
-    if((i*2-x)**2+(j*2-y)**2<radius*radius)owner[j*cols+i]=turn
+    if((i*2-x)**2+(j*2-y)**2<radius*radius&&(!nearby.length||!nearby.some(p=>(i*2-p.x)**2+(j*2-p.y)**2<guard2)))owner[j*cols+i]=turn
  }
  const masks=Array.from({length:owner.reduce((max,v)=>Math.max(max,v),0)},()=>({left:cols,right:0,top:rows,bottom:0}))
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
@@ -420,7 +427,8 @@ async function paintConquests(f,ch,done){
   owner[j*cols+i]=plan((200*i+100*dx)/w,(200*j+100*dy)/h)
  }
  const sites=occupiedVillages(f,ch,16,w,h,plan)
- const layer={f,ch,surface,base,land,owners:owner,count:0,pins:campaignPins(f,ch),...provinceMasks(owner,cols,rows,sites,w,h)}
+ const pins=campaignPins(f,ch)
+ const layer={f,ch,surface,base,land,owners:owner,count:0,pins,...provinceMasks(owner,cols,rows,sites,w,h,f>=4?pins:[])}
  atlasLayer=layer
  applyProvinces(layer,won,animate)
  surface.dataset.ready='true'
@@ -544,12 +552,9 @@ function dottedRoads(f,ch,done){
  const edges=[]
  const wild=isWilds(f,ch),order=wildOrders[f%4]
  const pins=campaignPins(f,ch),won=clamp(done,0,12)
- const paths=wild?wildPaths:pins.slice(1).map((p,i)=>{
-  const [x,y]=pins[i]
-  return [i,i+1,atlasCurve([x,y],p)]
- })
+ const paths=wild?wildPaths:shoreRoutePaths(f)
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
- svg.setAttribute('viewBox',wild?'0 0 732 400':'0 0 100 100')
+ svg.setAttribute('viewBox',wild?'0 0 732 400':'0 0 1352 762')
  svg.setAttribute('preserveAspectRatio','none')
  svg.setAttribute('aria-hidden','true')
  svg.classList.add('campaignTrails')
@@ -564,13 +569,13 @@ function dottedRoads(f,ch,done){
   const reverse=!optional&&orderOf(a)>orderOf(b)
   const path=document.createElementNS(svg.namespaceURI,'path')
   path.setAttribute('d',d)
-  const length=path.getTotalLength(),count=Math.max(2,Math.round(length/(wild?6.6:1.15)))
+  const length=path.getTotalLength(),count=Math.max(2,Math.round(length/(wild?6.6:12.2)))
   const dots=[]
   for(let i=1;i<count;i++){
    const p=path.getPointAtLength(length*(reverse?1-i/count:i/count))
-   dots.push('<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(wild?1.57:.23)+'"/>')
+   dots.push('<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(wild?1.57:2.9)+'"/>')
   }
-  svg.insertAdjacentHTML('beforeend','<g class="lit" stroke-width="'+(wild?.85:.12)+'">'+dots.join('')+'</g>')
+  svg.insertAdjacentHTML('beforeend','<g class="lit" stroke-width="'+(wild?.85:1.57)+'">'+dots.join('')+'</g>')
   if(reveal)edges.push({unlock,from:orderOf(reverse?b:a),to:optional?b:orderOf(reverse?a:b),dots:[...svg.lastElementChild.children]})
  }
  atlas.replaceChildren(svg)
@@ -618,6 +623,11 @@ function showWorld(){
  const b=document.createElement('button'),[x,y]=locate(j)
  const best=medals[faction].scores[j-1],active=j===done+1
  b.className='pin'+(active?' active':'')+(j%12===0?' finale':'')
+ if(faction>=4){
+  if(y<10)b.className+=' shoreNorth'
+  if(x>94)b.className+=' shoreEast'
+  if(y>89)b.className+=' shoreSouth'
+ }
  b.disabled=b.hidden=j>done+1
  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+shades[faction]
  const label=j+' · '+missionLabel(j)

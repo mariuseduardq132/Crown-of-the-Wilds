@@ -177,9 +177,10 @@ function yardFrame(realm){
  g.fillStyle=tint;g.fillRect(-14,-14,28,20)
  g.globalCompositeOperation='source-over'
  for(let j=0;j<37;j++){
- const t=j*2.4,r=1+.09*Math.sin(j*32)
+ const t=j*2.4,r=.88+.28*Math.sin(j*32)**2
  g.fillStyle=soil[j%3]+'68'
- g.beginPath();g.ellipse(10.8*r*Math.cos(t),-1+4.8*r*Math.sin(t),.27+j%4*.14,.25+j%3*.08,0,0,7);g.fill()
+ const x=10.8*r*Math.cos(t),y=-1+4.8*r*Math.sin(t)
+ groundFleck(g,x,y,.42+j%4*.2,.25+j%3*.11,j)
  }
  yardFrames.set(realm,img)
  return img
@@ -194,6 +195,89 @@ function plotArt(g,a,id,x,y,w){
  else if(id===0)mineArt(g,x,y,w)
  else tile(g,id,0,x,y,w)
 }
+// Field-only house and sanctum frames: retain the full roof, doorway and
+// sanctuary crystal. Only the lowest atlas pixels soften into the ground.
+// Menu cards, the decorative farm and animated mine keep their original art.
+const fieldPlotFrames=new Map()
+function fieldPlotFrame(a,id){
+ const n=architecture(a)
+ if(!realmPlots.naturalWidth||!Number.isInteger(n)||n<0||n>=8||(id!==5&&id!==3))return null
+ const key=n*2+Number(id===3)
+ if(fieldPlotFrames.has(key))return fieldPlotFrames.get(key)
+ const row=(n>=4?3:0)+(id===5?0:2),cuts=[0,255,500,764,1016,1256,1536]
+ const frame=document.createElement('canvas');frame.width=frame.height=256
+ const g=frame.getContext('2d')
+ g.drawImage(realmPlots,n%4*256,cuts[row],256,cuts[row+1]-cuts[row],0,0,256,256)
+ const fade=g.createLinearGradient(0,0,0,256)
+ fade.addColorStop(0,'#000');fade.addColorStop(.86,'#000');fade.addColorStop(.95,'#000d');fade.addColorStop(1,'#0003')
+ g.globalCompositeOperation='destination-in';g.fillStyle=fade;g.fillRect(0,0,256,256)
+ g.globalCompositeOperation='source-over'
+ fieldPlotFrames.set(key,frame);return frame
+}
+// Each native mine atlas tile has a loaded cart already painted on its
+// doorway rails. Keep that untouched for the menu and static quality modes.
+// The animated field uses a small per-realm cleaned base + two derived carts.
+const mineCartCuts=[[53,149,67,54],[48,146,67,55],[53,149,66,54],[46,148,67,56],[60,142,70,58],[67,141,69,59],[68,144,69,57],[67,141,69,59]]
+const mineFrames=new Map()
+function mineCartState(now,phase=0){
+ const t=((now+phase)%8+8)%8
+ const inbound=t<2.6,outbound=t>=4&&t<6.7
+ let progress=inbound?t/2.6:outbound?1-(t-4)/2.7:t<4?1:0
+ progress=progress*progress*(3-2*progress)
+ return {progress,loaded:!inbound,visible:progress<.94,alpha:1-clamp((progress-.72)/.22,0,1)}
+}
+function mineCartFrame(n){
+ if(mineFrames.has(n))return mineFrames.get(n)
+ if(!realmPlots.naturalWidth||!mineCartCuts[n])return null
+ const [x,y,w,h]=mineCartCuts[n],sy=n<4?255:1016,sh=n<4?245:240,base=document.createElement('canvas')
+ base.width=256;base.height=sh
+ const b=base.getContext('2d')
+ b.drawImage(realmPlots,n%4*256,sy,256,sh,0,0,256,sh)
+ const loaded=document.createElement('canvas');loaded.width=w;loaded.height=h
+ const k=loaded.getContext('2d')
+ const silhouette=[[.02,.35],[.16,.29],[.26,.13],[.4,.04],[.58,.01],[.75,.10],[.84,.19],[.98,.18],[.96,.36],[.88,.48],[.84,.70],[.76,.81],[.71,.92],[.62,.99],[.51,.93],[.48,.84],[.3,.81],[.25,.91],[.13,.89],[.1,.77],[.07,.56]]
+ function poly(g,pts,x,y,w,h){g.beginPath();pts.forEach(([u,v],i)=>i?g.lineTo(x+u*w,y+v*h):g.moveTo(x+u*w,y+v*h));g.closePath()}
+ k.save();poly(k,silhouette,0,0,w,h);k.clip();k.drawImage(base,x,y,w,h,0,0,w,h);k.restore()
+ const empty=document.createElement('canvas');empty.width=w;empty.height=h
+ const e=empty.getContext('2d')
+ e.save();poly(e,[[0,.32],[.99,.17],[1,1],[0,1]],0,0,w,h);e.clip();e.drawImage(loaded,0,0);e.restore()
+ // Cover the golden mound with the inside of the same wooden basket;
+ // the original sprite's wood, steel rims, wheels and highlights remain.
+ e.fillStyle='#593414';poly(e,[[.07,.37],[.68,.10],[.99,.20],[.55,.51]],0,0,w,h);e.fill()
+ e.fillStyle='#2b201c';poly(e,[[.17,.37],[.67,.16],[.88,.21],[.55,.42]],0,0,w,h);e.fill()
+ e.strokeStyle='#cf9b4e';e.lineWidth=1.9;poly(e,[[.07,.37],[.68,.10],[.99,.20],[.55,.51]],0,0,w,h);e.stroke()
+ // Local reversible paint mask, limited to the existing cart. Reconstruct
+ // the dark adit and continuation of the two existing rail lines beneath.
+ b.save();poly(b,silhouette,x-2,y-2,w+4,h+4);b.clip()
+ const shade=b.createLinearGradient(0,y,0,y+h)
+ shade.addColorStop(0,'#211a18');shade.addColorStop(.51,'#2e261e');shade.addColorStop(1,'#524031')
+ b.fillStyle=shade;b.fillRect(x-3,y-3,w+6,h+6)
+ function track(color,width,ax,ay,bx,by){b.beginPath();b.moveTo(ax,ay);b.lineTo(bx,by);b.strokeStyle=color;b.lineWidth=width;b.lineCap='round';b.stroke()}
+ for(let i=0;i<6;i++){const xx=x-17+i*11,yy=y+h+8-i*7.3;track('#2d2116',8,xx,yy,xx+34,yy+4);track('#846038',4.8,xx,yy-1,xx+34,yy+3)}
+ for(let i=0;i<2;i++){
+  const xx=x-32+i*34,yy=y+h+24
+  track('#26272b',5.6,xx,yy,xx+114,yy-77);track('#8e9197',2.7,xx,yy-1,xx+114,yy-78)
+  track('#d0c9be',.95,xx,yy-2,xx+114,yy-79)
+ }
+ b.restore()
+ const frame={base,empty,loaded,x,y,w,h,sh};mineFrames.set(n,frame);return frame
+}
+function mineMotionAllowed(moving,q,t,visible){return moving&&q!=='Low'&&t===1&&visible}
+function animatedMineArt(g,a,x,y,w,now,phase){
+ const n=architecture(a),frame=mineCartFrame(n)
+ if(!frame){plotArt(g,a,0,x,y,w);return}
+ const state=mineCartState(now,phase),m=frame
+ g.save();g.translate(x,y);g.scale(w/256,w/m.sh)
+ g.drawImage(m.base,0,0)
+ if(state.visible){
+  const dx=(state.progress-.36)*48,dy=-dx*.67
+  g.globalAlpha*=state.alpha
+  // The moving wheels retain a small contact shadow on the same rail.
+  const alpha=g.globalAlpha;g.globalAlpha=alpha*.74;contactShadow(g,m.x+dx+m.w*.48,m.y+dy+m.h*.86,m.w*.47,m.h*.12);g.globalAlpha=alpha
+  g.drawImage(state.loaded?m.loaded:m.empty,m.x+dx,m.y+dy)
+ }
+ g.restore()
+}
 function drawPlots(){
  const moving=pilotMotion(),now=moving?time:0
  for(const p of lots){
@@ -206,10 +290,24 @@ function drawPlots(){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()
  }
  // Reuse the small biome contact stamp rather than a flat dirt disk.
- if(id>=0)c.drawImage(sceneryContactFrame(architecture(a),Math.floor(sceneryNoise(x,y,7)*4)),-15,-6,30,13)
- contactShadow(c,1,-1,12.5,5.5)
+ const realm=id===0?architecture(a):landAt(x,y),variant=Math.floor(sceneryNoise(x,y,7)*4)
+ const frame=id>=0?fieldPlotFrame(a,id):null
+ // Preserve the dedicated mine grounding (including the rail-safe accents)
+ // and use the newer field-only foot masks for other plots.
+ if(id===0)c.drawImage(mineGroundFrame(landAt(x,y),variant),-14,-8,28,14)
+ else{
+  if(id>=0)c.drawImage(sceneryContactFrame(realm,variant),-14,-2.5,28,10)
+  if(id<0||!frame)contactShadow(c,1,-1,12.5,5.5)
+  else{
+   const w=id===3?25:23
+   const alpha=c.globalAlpha
+   c.globalAlpha=alpha*.53;contactShadow(c,1,2,w*.48,w*.12);c.globalAlpha=alpha
+   if(quality.value!=='Low')groundedContact(c,frame,0,2.5,w*.51,w*.11,.56)
+  }
+
+ }
  if(id<0){
- if(worksite.naturalWidth)c.drawImage(yardFrame(architecture(a)),-14,-14,28,20)
+ if(worksite.naturalWidth)c.drawImage(yardFrame(realm),-14,-14,28,20)
  if(a.o!==1){c.restore();continue}
  c.translate(0,-5.7+.28*beat);const zoom=touchPlots.matches?1.95:1.38;c.scale(zoom,zoom)
  if(active)c.scale(1.18,1.18)
@@ -222,10 +320,25 @@ function drawPlots(){
  const t=moving&&p.placed!=null?Math.min(1,Math.max(0,(time-p.placed)*1.8)):1
  const width=id===0?27:id===3?25:23
  if(t<1){
-  if(worksite.naturalWidth)c.drawImage(yardFrame(architecture(a)),-14,-14,28,20)
+  if(worksite.naturalWidth)c.drawImage(yardFrame(realm),-14,-14,28,20)
   c.save();c.beginPath();c.rect(-width/2,5-width*t,width,width*t);c.clip()
  }
- plotArt(c,a,id,-width/2,5-width,width)
+ if(id===0&&mineMotionAllowed(moving,quality.value,t,lightVisible(x,y,28)))animatedMineArt(c,a,-width/2,5-width,width,now,(x*.17+y*.13)%8)
+ else if(frame)c.drawImage(frame,-width/2,5-width,width,width)
+ else plotArt(c,a,id,-width/2,5-width,width)
+ if(frame&&t===1&&quality.value!=='Low'&&lightVisible(x,y,28)){
+  // Feather a little of the local ground over the two outer feet, never
+  // across the doorway, crystal or neighbouring parcel. Uses existing small
+  // material stamps rather than adding a fence or another solid object.
+  const opacity=c.globalAlpha
+  c.globalAlpha=opacity*.70
+  for(const side of [-1,1]){
+   const w=width*.28,xx=width*.40*side,yy=3.1+.3*side
+   const local=landAt(x+xx,y+yy)
+   c.drawImage(sceneryContactFrame(local,(variant+(side>0?1:0))%4),xx-w/2,yy-1.5,w,3)
+  }
+  c.globalAlpha=opacity
+ }
  if(t<1){
   c.restore();scaffoldFrame(1,width,width*.8,t)
   dustCloud(5*Math.sin(t*7),2-14*t,6,1-t)

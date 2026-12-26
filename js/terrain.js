@@ -78,7 +78,7 @@ function placeGates(){
 function plan(){
  region=session==='Story'?regionAt(level,faction):{flow:1}
  groundBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
- channel=null;woodPlan=null;tributaryPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
+ channel=null;woodPlan=null;tributaryPlan=null;riverClimate=riverStops=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
  const coords=patterns[level%6],layoutFoe=campaignLayoutEnemy()
  nodes=coords.map(([x,y],i)=>({x:x+Math.round(9*Math.cos(faction*2+i)),y:y+Math.round(4*Math.sin(faction+i)),o:0,n:0,castle:[1,4,2,5][faction%4]==i||[1,4,2,5][layoutFoe%4]==i||i==3&&level%2==1}))
  links=[[[1,0],[0,2],[0,3],[3,6],[4,6],[6,5],[1,4],[2,5]],
@@ -198,6 +198,71 @@ function terrainFinish(g,detail=false){
 // Visual tributaries: a separate cached hydrography layer. These never feed
 // navigation, waterY, the road mask, site placement, saves, or the game RNG.
 let tributaryPlan=null
+// The water remembers the original geographic biome layout. Capturing a
+// settlement may recolor land, but never abruptly repaints a river or stream.
+// Subtle offsets keep every realm recognizably blue/teal water.
+const waterRealmTint=[[-5,7,-6],[2,6,18],[15,5,-8],[13,-8,12],[12,-5,-5],[-6,8,2],[9,-5,-10],[9,4,17]]
+let riverClimate=null,riverStops=null
+function freezeWaterClimate(){
+ riverClimate=nodes.map(a=>({x:a.x,y:a.y,realm:architecture(a)}))
+ riverStops=null
+}
+function waterClimateAt(x,y){
+ if(!riverClimate)freezeWaterClimate()
+ let total=0,tint=[0,0,0]
+ for(const p of riverClimate){
+  const v=waterRealmTint[p.realm]||waterRealmTint[0],d=((p.x-x)**2+(p.y-y)**2)/(52*52)
+  const w=1/(1+d)**3;total+=w
+  for(let j=0;j<3;j++)tint[j]+=v[j]*w
+ }
+ return total?tint.map(v=>v/total):tint
+}
+function riverTintAt(x){
+ if(!riverStops)riverStops=Array.from({length:41},(_,i)=>waterClimateAt(i*16,waterY(i*16)))
+ const p=clamp(x/16,0,40),i=Math.min(39,Math.floor(p)),t=p-i
+ return riverStops[i].map((v,j)=>v+(riverStops[i+1][j]-v)*t)
+}
+function waterColor(base,tint,weight=1,alpha=1){
+ const rgb=base.map((v,j)=>Math.round(clamp(v+tint[j]*weight,0,255)))
+ return 'rgba('+rgb.join(',')+','+alpha+')'
+}
+function riverGradient(g,base,weight=1,alpha=1){
+ const ink=g.createLinearGradient(0,0,640,0)
+ for(let i=0;i<=40;i++)ink.addColorStop(i/40,waterColor(base,riverTintAt(i*16),weight,alpha))
+ return ink
+}
+function tributaryGradient(g,b,base,weight=1,water=false,alpha=1){
+ const a=b.points[0],z=b.points.at(-1),ink=g.createLinearGradient(a.x,a.y,z.x,z.y)
+ const mouth=riverTintAt(b.mouth)
+ for(const t of [0,.12,.24,.36,.48,.6,.72,.84,.92,1]){
+  const p=tributarySample(b,b.length*t),local=waterClimateAt(p.x,p.y),join=tributaryEase((t-.65)/.35)
+  const tint=local.map((v,j)=>v+(mouth[j]-v)*join)
+  const fade=water?(t===0?.32:t<.87?1:1-tributaryEase((t-.87)/.13)):1
+  ink.addColorStop(t,waterColor(base,tint,weight,alpha*fade))
+ }
+ return ink
+}
+// One tiny transparent material tile for both waterways. Seedless fine
+// mottling breaks the solid blue fill without adding per-frame paint work.
+let waterMaterialTile
+function waterMaterial(g){
+ if(!waterMaterialTile){
+  const tile=document.createElement('canvas');tile.width=160;tile.height=96
+  const ink=tile.getContext('2d')
+  function noise(i,k){let n=Math.imul(i+71,374761393)^Math.imul(k*83+101,668265263);n=Math.imul(n^n>>>13,1274126177);return ((n^n>>>16)>>>0)/4294967296}
+  for(let i=0;i<240;i++){
+   const x=noise(i,0)*160,y=noise(i,1)*96,a=noise(i,2),w=.7+2.6*noise(i,3),h=.42+.72*noise(i,4)
+   ink.fillStyle=i%5===0?'#d0fff337':i%3===0?'#b0e7dc29':'#15364832'
+   ink.beginPath();ink.ellipse(x,y,w,h,a*Math.PI,0,Math.PI*2);ink.fill()
+  }
+  waterMaterialTile=tile
+ }
+ const pattern=g.createPattern(waterMaterialTile,'repeat')
+ pattern.setTransform(new DOMMatrix().scale(.42));return pattern
+}
+function paintWaterMaterial(g){
+ g.save();g.clip();g.fillStyle=waterMaterial(g);g.fillRect(0,0,640,332);g.restore()
+}
 const tributaryEase=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 function tributaryDistance(p,a,b){
  const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/Math.max(.00001,dx*dx+dy*dy),0,1)
@@ -296,11 +361,88 @@ function tributarySample(branch,distance){
 // crossbar across the confluence. Water narrows naturally at the source.
 function tributaryBand(g,branch,scale,extra=0,bank=false){
  const ps=branch.points
- const width=p=>(p.w*scale+extra*tributaryEase(p.w/2))*(bank?tributaryEase((p.bank-4)/6):1)
+ // Only the painted bank's outer feather varies; keep the real water
+ // band and maximum surveyed clearance unchanged.
+ const width=(p,side)=>(p.w*scale+extra*tributaryEase(p.w/2)*(bank?.78+.22*Math.sin(p.x*.34+p.y*.21+side*2.8):1))*(bank?tributaryEase((p.bank-4)/6):1)
  g.beginPath()
- for(let i=0;i<ps.length;i++){const p=ps[i],w=width(p);if(i)g.lineTo(p.x+p.nx*w,p.y+p.ny*w);else g.moveTo(p.x+p.nx*w,p.y+p.ny*w)}
- for(let i=ps.length-1;i>=0;i--){const p=ps[i],w=width(p);g.lineTo(p.x-p.nx*w,p.y-p.ny*w)}
+ for(let i=0;i<ps.length;i++){const p=ps[i],w=width(p,1);if(i)g.lineTo(p.x+p.nx*w,p.y+p.ny*w);else g.moveTo(p.x+p.nx*w,p.y+p.ny*w)}
+ for(let i=ps.length-1;i>=0;i--){const p=ps[i],w=width(p,-1);g.lineTo(p.x-p.nx*w,p.y-p.ny*w)}
  g.closePath()
+}
+// The main channel and its branch need a single visual depth field at
+// the mouth. Taking the deeper of the overlapping channels removes the
+// artificial shallow stripe and triangular bright tip through the join.
+function confluenceDepth(b,x,y){
+ const mainWidth=5+lakeWidth(x),mainDepth=mainWidth-Math.abs(y-waterY(x)-Math.sin(x*.31)*.39)
+ let branchDepth=-Infinity,branchNorm=0
+ for(let i=b.points.length-1;i>0;i--){
+  const a=b.points[i-1],p=b.points[i],dx=p.x-a.x,dy=p.y-a.y
+  const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/Math.max(.00001,dx*dx+dy*dy),0,1)
+  const w=a.w+(p.w-a.w)*t,d=w-Math.hypot(x-a.x-dx*t,y-a.y-dy*t)
+  if(d>branchDepth){branchDepth=d;branchNorm=d/Math.max(.28,w)}
+ }
+ return {depth:clamp(Math.max(mainDepth/mainWidth,branchNorm),0,1),coverage:tributaryEase((Math.max(mainDepth,branchDepth)+.12)/.24),branchDepth,mainDepth}
+}
+function paintConfluence(g,b){
+ // Bounded, static detail patch (at most 256px each side). The fade is
+ // radial in world space, and never covers land outside either channel.
+ const cx=b.mouth,cy=waterY(cx),radius=15+Math.min(10,lakeWidth(cx)),size=Math.ceil(2*radius*5)
+ const tile=document.createElement('canvas');tile.width=tile.height=size
+ const ink=tile.getContext('2d'),image=ink.createImageData(size,size),data=image.data
+ const scale=2*radius/size
+ const palette=[[130,182,170],[83,157,160],[51,123,139],[34,87,110]]
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const x=cx-radius+(i+.5)*scale,y=cy-radius+(j+.5)*scale
+  const fade=1-tributaryEase((Math.hypot(x-cx,y-cy)/radius-.46)/.54)
+  if(fade<=0)continue
+  const {depth,coverage,branchDepth,mainDepth}=confluenceDepth(b,x,y)
+  if(coverage<=0)continue
+  const d=clamp(depth/.67,0,1)*3,k=Math.min(2,Math.floor(d)),f=d-k,tint=riverTintAt(x)
+  // Low-contrast strands oriented with the main river's flow.
+  const along=y-waterY(x),riverWeight=tributaryEase((mainDepth+1)/3)
+  // Retain a fine current texture across the reconstructed junction.
+  // Patch opacity is concentrated around the branch instead of washing
+  // away the existing water highlights on either side of the mouth.
+  const stripe=Math.sin(along*7.8+Math.sin(x*.8)*.7)
+  const glint=tributaryEase((stripe-.58)/.42)*tributaryEase((Math.sin(x*.94+Math.floor(along*2)*2.5)-.08)/.92)*24
+  const ripple=Math.sin(along*9+Math.sin(x*.8)*.7)*1.4+Math.sin(x*4.8+along*11)*1.1+riverWeight*glint
+  const localFade=1-tributaryEase((-branchDepth-.2)/4.3)
+  const n=(j*size+i)*4
+  for(let c=0;c<3;c++)data[n+c]=palette[k][c]+(palette[k+1][c]-palette[k][c])*f+tint[c]+ripple
+  data[n+3]=Math.round(255*fade*coverage*localFade)
+ }
+ ink.putImageData(image,0,0);g.drawImage(tile,cx-radius,cy-radius,2*radius,2*radius)
+}
+function tributaryBankAccents(b){
+ const accents=[]
+ for(let i=2;i<b.points.length-2;i++){
+  const p=b.points[i];if(p.bank<11||p.w<1.05)continue
+  for(const side of [-1,1]){
+   const phase=i*3.47+b.mouth*.37+side*2.9
+   if(Math.sin(phase)<-.2)continue
+   const r=.64+.47*Math.sin(phase*2)**2,offset=p.w+r+.2+1.05*Math.sin(phase*1.4)**2
+   accents.push({x:p.x+p.nx*side*offset,y:p.y+p.ny*side*offset,r,offset,width:p.w,grass:Math.cos(phase)>-.45,phase})
+  }
+ }
+ return accents
+}
+function paintTributaryAccents(g,b){
+ for(const a of tributaryBankAccents(b)){
+  const {x,y,r,grass,phase}=a,p=geology[landAt(x,y)]
+  // Mud contact, mottled sediment and short, rooted blades. Reuse the
+  // shore geology, not an artificial solid beige border or loose dots.
+  softSpot(g,x,y,r*1.18,r*.9,p[1]+'8a')
+  if(grass){
+   for(let j=0;j<4;j++){
+    const dx=Math.sin(phase+j*2.4)*r,dy=(.85+.65*Math.cos(phase+j)**2)*r
+    g.fillStyle=p[j===2?4:3]+'ed';g.beginPath();g.moveTo(x-r*.15,y);g.quadraticCurveTo(x+dx*.25,y-dy*.5,x+dx,y-dy);g.lineTo(x+r*.13,y);g.fill()
+   }
+  }else{
+   g.fillStyle=p[1]+'d3';g.beginPath();g.moveTo(x-r,y);g.lineTo(x-r*.61,y-r*.45);g.lineTo(x+r*.22,y-r*.62);g.lineTo(x+r*.9,y-r*.12);g.lineTo(x+r*.46,y+r*.27);g.closePath();g.fill()
+   g.fillStyle=p[2]+'ca';g.beginPath();g.moveTo(x-r*.61,y-r*.45);g.lineTo(x+r*.22,y-r*.62);g.lineTo(x+r*.9,y-r*.12);g.lineTo(x-r*.2,y-r*.08);g.closePath();g.fill()
+   g.fillStyle=p[2]+'95';g.beginPath();g.ellipse(x-r*.66,y+r*.35,r*.28,r*.19,phase,0,7);g.fill()
+  }
+ }
 }
 function paintTributaries(g,plan){
  if(!plan?.length)return
@@ -312,24 +454,72 @@ function paintTributaries(g,plan){
   const damp=g.createRadialGradient(spring.x,spring.y,0,spring.x,spring.y,3.8)
   damp.addColorStop(0,soil[1]+'a0');damp.addColorStop(.5,soil[0]+'62');damp.addColorStop(1,soil[0]+'00');g.fillStyle=damp;g.fillRect(spring.x-4,spring.y-4,8,8)
   for(let i=0;i<5;i++){const t=i*2.4+b.mouth,r=1.4+.39*i;g.fillStyle=soil[i%2?1:2]+'9a';g.beginPath();g.ellipse(spring.x+Math.cos(t)*r,spring.y+Math.sin(t)*r,.45+.12*(i%3),.33,t,0,7);g.fill()}
-  for(const [extra,tone] of [[2.1,'#432f274b'],[1.6,'#76563c99'],[.9,'#b1aa7d9a']]){
-   tributaryBand(g,b,1,extra,true);g.fillStyle=tone;g.fill()
+  // Broken, subdued damp earth shelves merge into the local material.
+  // The faint outer strip fades into the local soil; the next bands
+  // darken only the immediate contact edge. No hard parallel brown border.
+  for(const [extra,base,alpha] of [[2.1,[67,47,39],.08],[1.85,[67,47,39],.11],[1.5,[108,86,64],.22],[.86,[162,158,123],.25]]){
+   tributaryBand(g,b,1,extra,true);g.fillStyle=tributaryGradient(g,b,base,.48,false,alpha);g.fill()
+  }
+  for(let i=2;i<b.points.length-2;i+=3){
+   const p=b.points[i];if(p.bank<11||p.w<1.05)continue
+   for(const side of [-1,1]){
+    const offset=p.w+1.1+.5*Math.sin(i*3.4+side),x=p.x+p.nx*offset*side,y=p.y+p.ny*offset*side,soil=geology[landAt(x,y)]
+    softSpot(g,x,y,1.6+.5*Math.sin(i+side)**2,1.1,soil[0]+'63')
+   }
   }
   // Sparse deterministic sediment fragments, never a call to rand().
   for(let i=2;i<b.points.length-3;i+=2){const p=b.points[i];if(p.bank<10||p.w<1.1)continue
    for(const side of [-1,1]){const x=p.x+p.nx*side*(p.w+1.35),y=p.y+p.ny*side*(p.w+1.35),soil=geology[landAt(x,y)],r=.45+.54*Math.sin(i*19+x*.7)**2
-    g.fillStyle=soil[i%3?0:2]+'a8';g.beginPath();g.ellipse(x,y,r,r*.59,Math.atan2(p.ny,p.nx),0,7);g.fill()
+    // Irregular spacing/size avoids a chain of identical dots along the edge.
+    if(Math.sin(i*1.73+side*4.7)<-.43)continue
+    g.fillStyle=soil[0]+'62';g.beginPath();g.ellipse(x,y,r*1.6,r*.78,Math.atan2(p.ny,p.nx)+i*.27,0,7);g.fill()
+    g.fillStyle=soil[i%3?1:2]+'85';g.beginPath();g.ellipse(x,y,r,r*.59,Math.atan2(p.ny,p.nx)+i*.27,0,7);g.fill()
+    if(i%4===0){g.fillStyle=soil[3]+'77';g.beginPath();g.ellipse(x+p.nx*side*.8,y+p.ny*side*.8,r*.9,r*.43,Math.atan2(p.ny,p.nx),0,7);g.fill()}
    }
   }
-  const a=b.points[0],z=b.points.at(-1)
-  const fill=(scale,tone)=>{tributaryBand(g,b,scale);const ink=g.createLinearGradient(a.x,a.y,z.x,z.y);ink.addColorStop(0,tone+'50');ink.addColorStop(.12,tone);ink.addColorStop(.87,tone);ink.addColorStop(1,tone+'00');g.fillStyle=ink;g.fill()}
-  fill(1,'#93c4b8')
-  for(let i=0;i<=8;i++){const t=i/8,col=[83,157,160].map((v,j)=>Math.round(v+([34,87,110][j]-v)*t));fill(.87-.49*t,'#'+col.map(v=>v.toString(16).padStart(2,'0')).join(''))}
-  // Delicate baked reflection arcs remain clear even in Low/still motion.
-  for(let i=3;i<b.points.length-3;i+=2){const p=b.points[i],q=b.points[i+1];if(p.w<1.3||p.bank<2)continue
-   const f=.72*Math.sin(i*7.13+b.mouth)
-   g.strokeStyle=i%4?'#c2ede65b':'#e4fff37a';g.lineWidth=.26+.13*Math.sin(i*2.3)**2
-   g.beginPath();g.moveTo(p.x+p.nx*p.w*f,p.y+p.ny*p.w*f);g.lineTo(q.x+q.nx*q.w*f,q.y+q.ny*q.w*f);g.stroke()
+  paintTributaryAccents(g,b)
+  const fill=(scale,base,weight)=>{tributaryBand(g,b,scale);g.fillStyle=tributaryGradient(g,b,base,weight,true);g.fill()}
+  fill(1,[124,178,166],.72)
+  for(let i=0;i<=8;i++){const t=i/8,col=[83,157,160].map((v,j)=>Math.round(v+([34,87,110][j]-v)*t));fill(.87-.49*t,col,.8+.2*t)}
+  tributaryBand(g,b,.96);paintWaterMaterial(g)
+  // Varied broken reflections follow the flow, not an evenly spaced row
+  // of white dashes. Keep the highlights low enough for a narrow creek.
+  g.save();tributaryBand(g,b,.97);g.clip()
+  // A few slender continuous strands suggest water volume like the main
+  // channel. Their offsets undulate in the same downstream direction.
+  for(let j=0;j<5;j++){
+   const offset=(j-2)*.31
+   g.strokeStyle=tributaryGradient(g,b,j%3?[88,156,164]:[29,78,100],.7,true,j%3?.29:.23)
+   g.lineWidth=.22+.13*Math.sin(j*2.1)**2;g.beginPath()
+   for(let i=0;i<b.points.length;i++){
+    const p=b.points[i],d=p.w*(offset+.075*Math.sin(p.s*.23+j*1.7))
+    if(i)g.lineTo(p.x+p.nx*d,p.y+p.ny*d);else g.moveTo(p.x+p.nx*d,p.y+p.ny*d)
+   }
+   g.stroke()
+  }
+  for(let i=2;i<b.points.length-2;i++){
+   const p=b.points[i],q=b.points[i+1];if(p.w<1.15||p.bank<1||Math.sin(i*2.73+b.mouth)<-.68)continue
+   const tint=waterClimateAt(p.x,p.y)
+   for(let j=0;j<2;j++){
+    const f=.78*Math.sin(i*7.13+b.mouth+j*3.7),t=.25+.62*Math.sin(i*1.8+j)**2
+    const x=p.x+p.nx*p.w*f,y=p.y+p.ny*p.w*f,xx=x+(q.x-p.x)*t,yy=y+(q.y-p.y)*t
+    g.strokeStyle=waterColor(j?[194,237,230]:[228,255,243],tint,.45,j?.21:.30);g.lineWidth=.16+.17*Math.sin(i*2.3+j)**2
+    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo((x+xx)*.5+p.nx*.24,(y+yy)*.5+p.ny*.24,xx,yy);g.stroke()
+   }
+  }
+  g.restore()
+  paintConfluence(g,b)
+  // The joining water fans gently into the existing downstream current.
+  // This is a short visual reflection, not a new channel or collision.
+  const dir=Math.sign(region.flow)
+  if(dir){
+   g.save();waterBandPath(g,4.6,1);g.clip();const tint=riverTintAt(b.mouth)
+   for(let j=0;j<5;j++){
+    const x=b.mouth+dir*(.7+j*.95),u=x+dir*(2.4+j*.75),d=b.side*(1.8-j*.34)
+    g.strokeStyle=waterColor([211,248,238],tint,.36,.13+j*.022);g.lineWidth=.23+.11*Math.sin(j*2)**2
+    g.beginPath();g.moveTo(x,waterY(x)+d);g.quadraticCurveTo((x+u)*.5,waterY((x+u)*.5)+d*.68,u,waterY(u)+d*.28);g.stroke()
+   }
+   g.restore()
   }
  }
  g.restore()
@@ -730,7 +920,7 @@ scenery.onload=()=>ground=null
 scenery.src='assets/models/scenery/wilds.webp'
 let grove=[],woodPlan=null
 function decorate(g,detail=false){
- if(!detail){forest.fill(0);aprons.clear();foreground=[];windTufts.length=0}
+ if(!detail){forest.fill(0);aprons.clear();foreground=[];windTufts.length=0;farmBreezeTufts=[]}
  const monuments=region.rivalry?rivalLandmarks():[]
  const props=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
  // Geometry is planned once, after the existing forest, plots and guardian
@@ -750,7 +940,7 @@ function decorate(g,detail=false){
   // A nearby decorative farm stays on dry land; its existing deterministic
   // choice remains independent of battle state and the seeded random stream.
   const bankProps=tributaryPlan.flatMap(b=>b.points.filter((_,i)=>i%3===0).map(p=>({x:p.x,y:p.y,w:13})))
-  roadsideFarm(g,bankProps.length?[...props,...bankProps]:props)
+  roadsideFarm(g,bankProps.length?[...props,...bankProps]:props,!detail)
  }
  // Match the shoulder plants to the adjacent biome, away from gates and river crossings.
  for(const lane of lanes)for(let j=7;j<58;j+=4){
@@ -855,7 +1045,7 @@ function draw(){
  revealLand()
  if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
  c.imageSmoothingQuality=quality.value.toLowerCase()
- grassBreeze()
+ grassBreeze();farmBreeze()
  for(const p of grove){
  const {x,y,w}=p
  c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
@@ -920,11 +1110,12 @@ function river(g){
  const p=geology[landAt(x,y)]
  g.fillStyle=p[0]+'69'
  g.beginPath();g.ellipse(x,y,5,2.1,Math.atan2(waterY(x+2)-waterY(x-2),4),0,7);g.fill()
+ if(x%9===2)softSpot(g,x,y+side*.9,4.3,1.8,p[3]+'46')
  }
  // The same outer bank width as before, now with symmetric shallow shelves
  // and an expanding deep channel. A still lake shows both shores clearly.
- for(const [w,col] of [[8.5,'#432f274b'],[7,'#76563c99'],[6,'#b1aa7d9a'],[5,'#93c4b8']]){
-  waterBandPath(g,w,1);g.fillStyle=col;g.fill()
+ for(const [w,base,weight,alpha] of [[8.5,[67,47,39],.48,.10],[7.95,[67,47,39],.48,.12],[7.35,[108,86,64],.48,.28],[6.4,[162,158,123],.5,.40],[5,[130,182,170],.72,1]]){
+  waterBandPath(g,w,1);g.fillStyle=riverGradient(g,base,weight,alpha);g.fill()
  }
  // Interpolate the depth tint in narrow steps so a large pool transitions
  // from turquoise shallows to deep blue, rather than forming hard stripes.
@@ -933,9 +1124,10 @@ function river(g){
   const [a,b,light]=waterColours[k-1],[u,v,dark]=waterColours[k]
   for(let j=0;j<=8;j++){
    const f=j/8,col=light.map((n,i)=>Math.round(n+(dark[i]-n)*f))
-   waterBandPath(g,a+(u-a)*f,b+(v-b)*f);g.fillStyle='rgb('+col.join(',')+')';g.fill()
+   waterBandPath(g,a+(u-a)*f,b+(v-b)*f);g.fillStyle=riverGradient(g,col,.8+.2*(k-1+f)/2);g.fill()
   }
  }
+ waterBandPath(g,4.8,1);paintWaterMaterial(g)
  // Curved fragments of reflected light on the shallow shelf, clipped into
  // the water. They're spatially stable, without touching the seeded RNG.
  g.save();waterBandPath(g,4.7,1);g.clip();g.lineCap='round'
@@ -951,19 +1143,19 @@ function river(g){
  const off=(rand()-.5)*8
  g.beginPath()
  for(let x=0;x<=640;x+=2)g.lineTo(x,waterY(x)+off*(1+lakeWidth(x)/5)+Math.sin(x*.17+j)*.58)
- g.lineWidth=rand()*.86;g.strokeStyle=j%3?'#64dbce37':'#082f5140';g.stroke()
+ g.lineWidth=rand()*.86;g.strokeStyle=j%3?'#64dbce24':'#082f512a';g.stroke()
  }
  for(let i=0;i<2000;i++){
  let x=rand()*640,y=waterY(x),r=rand()
  if(r<.76){
  let side=rand()<.5?1:-1,d=side*(lakeWidth(x)+5+rand()*3.2)
  const stone=geology[landAt(x,y+d)]
- g.fillStyle=stone[i%5===0?2:i%3===0?1:0]+'c8'
- g.beginPath();g.ellipse(x,y+d,.28+rand()*1.1,.2+rand()*.65,0,0,7);g.fill()
+ g.fillStyle=stone[i%5===0?2:i%3===0?1:0]+'92'
+ g.beginPath();g.ellipse(x,y+d,.28+rand()*1.1,.2+rand()*.65,Math.sin(i*3.9),0,7);g.fill()
  }else{
  let d=(rand()-.5)*(8+2*lakeWidth(x)),len=rand()*6+.6
  g.beginPath();g.moveTo(x,y+d);g.lineTo(x+len,waterY(x+len)+d)
- g.strokeStyle=i%3?'#aeebea66':'#e7ffffaa';g.lineWidth=.2+rand()*.38;g.stroke()
+ g.strokeStyle=i%3?'#aeebea43':'#e7ffff73';g.lineWidth=.2+rand()*.38;g.stroke()
  }
  }
  // Shallows, foam and clusters of reeds are baked once with the ground.
@@ -1120,8 +1312,9 @@ function drawSpan(p){
  const size=quality.value==='Low'?128:view.z<1.6?192:touchPlots.matches?384:512
  const span=propFrame('span',size,g=>{
   g.scale(size/80,size/80)
-  bridge(g,0,0,p.angle)
+  bridge(g,0,0,p.angle,false)
  })
+ bridgeBankContact(c,p.x,p.y,p)
  c.drawImage(span,p.x-40,p.y-40,80,80)
 }
 function paintProp(p,list,moving,c=ctx){

@@ -38,17 +38,12 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  const surface=castle?keeps:hamlets
  if(!a.ruin&&surface.naturalWidth){
  const frame=keepFrame(surface,nation,castle,tower,a.tier)
- if(nation===1&&!frame.iceEdge){
-  const edge=document.createElement('canvas')
-  edge.width=frame.width;edge.height=frame.height
-  const ink=edge.getContext('2d')
-  ink.shadowColor='#0c243be6';ink.shadowBlur=12;ink.shadowOffsetY=5
-  ink.drawImage(frame,0,0);ink.drawImage(frame,0,0)
-  frame.iceEdge=edge
- }
  const strength=Math.min(1,a.n/a.cap)
  // Retain a grounding shadow as the building loses strength.
- if(quality.value!=='Low')contactShadow(c,x,y+h*.06,w*.64,h*.18)
+ if(quality.value!=='Low'){
+  contactShadow(c,x,y+h*.06,w*(tower?.47:.64),h*(tower?.14:.18))
+  groundedContact(c,frame,x,y+h*.055,w*(tower?.43:.56),h*.13,.80)
+ }
  c.save();c.globalAlpha=((nation===1?.65:.4)-.08*light.dusk)*strength
  const sw=w*1.5566*(quality.value==='Low'?1:1+.45*(light.spread-1))
  c.drawImage(frame.shadow,x-w*.566+w*light.dx*.13-(sw-w*1.5566)*.5,y-h*.33+h*(light.dy-.075)*.4,sw,h*.566)
@@ -95,7 +90,7 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  else if(sheet.naturalWidth){
  const pad=28/424
  const model=keepFrame(sheet,nation,castle,tower,a.tier)
- c.drawImage(model.iceEdge||model,x-w*(.5+pad),y-h*(1+pad)+w*.155,w*(1+2*pad),h*(1+2*pad))
+ c.drawImage(model,x-w*(.5+pad),y-h*(1+pad)+w*.155,w*(1+2*pad),h*(1+2*pad))
  }else if(tower)drawTower(a)
  c.restore()
  const lip=aprons.get(a)
@@ -195,28 +190,56 @@ const woodland=new Image()
 woodland.onload=()=>ground=null
 woodland.src='assets/models/scenery/woodland.webp'
 const flora=[[0,1,2,3],[4,5,6,7],[8,9],[13,13,14],[14],[10,11],[15,14],[1,3]]
+function treeFrame(p){
+ const {x,y}=p,biome=p.biome??landAt(x,y+p.w*.33),species=flora[biome]
+ const i=species[Math.floor(x*19+y*23+10000)%species.length],unit=woodland.width/4
+ if(!unit)return null
+ const light=[1,7].includes(biome)?'#deefff1c':'#ffeab21f'
+ const groundColour=geology[biome][biome===0||biome===5?3:0]
+ return sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.80)
+}
 function treeArt(g,p,animated=false){
- const {x,y,w}=p
- const biome=p.biome??landAt(x,y+w*.33),species=flora[biome],i=species[Math.floor(x*19+y*23+10000)%species.length]
- const unit=woodland.width/4
+ const {x,y,w}=p,biome=p.biome??landAt(x,y+w*.33)
  const left=animated?-w/2:x-w/2,top=animated?-w*.98:y-w*.62
+ const tree=treeFrame(p)
  if(biome===7){g.save();g.filter='hue-rotate(135deg) saturate(.8) brightness(1.37)'}
- if(unit){
-  const light=[1,7].includes(biome)?'#deefff1c':'#ffeab21f'
-  const groundColour=geology[biome][biome===0||biome===5?3:0]
-  const tree=sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.82)
-  g.drawImage(tree,left,top,w,w)
- }
+ if(tree)g.drawImage(tree,left,top,w,w)
  if(biome===7)g.restore()
-
 }
 const stoneBridge=new Image()
 stoneBridge.onload=()=>ground=null
 stoneBridge.src='assets/models/buildings/bridge.webp'
 // Bake the transparent stone-to-road transition once, in sprite space.
 let bridgeDeck
-function bridge(g,x,y,angle){
+// The bridge remains at its original position/orientation. Blend only
+// dry shoulder flecks beside existing abutments, never paint over the road,
+// water or a building parcel. Shared 128x64 biome stamps, no new texture cache.
+const bridgeContactCache=new WeakMap()
+function bridgeBankContact(g,x,y,cacheKey=null){
+ const version=typeof landKey==='string'?landKey:''
+ let entries=cacheKey?bridgeContactCache.get(cacheKey):null
+ if(entries?.version!==version){
+  const stamps=[]
+  for(const side of [-1,1])for(const end of [-1,1]){
+   const u=x+side*12,v=y+end*19,realm=landAt(u,v)
+   if(u<6||u>634||v<5||v>327||lots.some(q=>dist(q,{x:u,y:v})<25))continue
+   if(![-4,0,4].every(dx=>[-2,0,2].every(dy=>{
+    const a=u+dx,b=v+dy
+    return landAt(a,b)===realm&&!onRoadAt(a,b)&&Math.abs(b-waterY(a))>9+lakeWidth(a)&&
+     (typeof tributaryNear!=='function'||!tributaryNear({x:a,y:b},2))&&
+     (typeof guardianClearance!=='function'||!guardianClearance({x:a,y:b},2))
+   })))continue
+   const tile=sceneryContactFrame(realm,Math.floor(sceneryNoise(u,v,3)*4))
+   stamps.push([tile,u-4,v-2,8,4])
+  }
+  entries={version,stamps}
+  if(cacheKey)bridgeContactCache.set(cacheKey,entries)
+ }
+ for(const stamp of entries.stamps)g.drawImage(...stamp)
+}
+function bridge(g,x,y,angle,bank=true){
  if(stoneBridge.naturalWidth){
+ if(bank)bridgeBankContact(g,x,y)
  g.save();g.translate(x,y)
  if(!bridgeDeck){
   bridgeDeck=document.createElement('canvas')
@@ -233,10 +256,16 @@ function bridge(g,x,y,angle){
   softSpot(g,side*10,1,6,9,'#0c1820ca')
   softSpot(g,0,side*16,13,6,'#50331a85')
  }
- g.shadowColor='#201610b0';g.shadowBlur=7;g.shadowOffsetX=4;g.shadowOffsetY=6
+ const opacity=g.globalAlpha
+ for(const side of [-1,1]){
+  g.globalAlpha=opacity*.48
+  contactShadow(g,side*12+1.7,1.5,5.6,15.5)
+  g.globalAlpha=opacity*.59
+  for(const end of [-1,1])contactShadow(g,side*10+1,end*17,6,3.4)
+ }
+ g.globalAlpha=opacity
  g.imageSmoothingQuality='high'
  g.drawImage(bridgeDeck,-31,-21,62,42)
- g.shadowColor='transparent'
  // Stone parapets cast short shadows across the paving. Leave the masonry visible.
  for(const side of [-1,1]){
   const shade=g.createLinearGradient(8*side,0,3*side,0)

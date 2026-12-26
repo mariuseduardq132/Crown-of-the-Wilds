@@ -91,6 +91,7 @@ function guardianTick(){
  if(attackers.length&&time>=g.nextStrike){
   const target=attackers.reduce((a,b)=>dist(a,g)<dist(b,g)?a:b)
   g.nextStrike=time+2.1;target.hp-=10;target.hit=.15
+  if(typeof cue==='function')cue(typeof effectSpecs!=='undefined'&&effectSpecs.guardian?'guardian':0)
   pulse(target,'Stone strike','#ff8762')
  }
 }
@@ -98,61 +99,281 @@ function guardianTick(){
 function guardianTrailArt(g){
  const v=state?.guardian
  if(!v)return
- g.save();g.lineCap='round';g.lineJoin='round'
- g.beginPath();g.moveTo(v.anchor.x,v.anchor.y);g.lineTo(v.chest.x,v.chest.y)
- // The same muted layered surface as existing paths; deterministic grit
- // follows the spur, leaving the ordinary movement graph untouched.
- for(const [w,color] of [[17,'#44332a22'],[14,'#78614a55'],[11,'#aa8a6caa'],[8,'#c7aa86aa']]){
-  g.strokeStyle=color;g.lineWidth=w;g.stroke()
- }
- if(typeof surfaceGrain==='function'){
-  g.globalAlpha=.78;g.strokeStyle=surfaceGrain(g,true);g.lineWidth=9;g.stroke()
- }
  const dx=v.chest.x-v.anchor.x,dy=v.chest.y-v.anchor.y,d=Math.hypot(dx,dy)||1
- g.globalAlpha=.62
- for(let j=2;j<d-2;j+=1.8){
+ const ux=dx/d,uy=dy/d,angle=Math.atan2(dy,dx)
+ const dry=(x,y)=>x>4&&x<636&&y>5&&y<327&&!onRoadAt(x,y)&&Math.abs(y-waterY(x))>12+lakeWidth(x)
+ g.save();g.lineCap='round';g.lineJoin='round'
+ // Broken shoulders blend the established main road into the narrower
+ // approach. No new points are added to the route or collision data.
+ for(let j=5;j<d-4;j+=3.6)for(const side of [-1,1]){
+  const off=side*(6.3+1.05*Math.sin(j*.76+v.x*.19+side))
+  const x=v.anchor.x+ux*j-uy*off,y=v.anchor.y+uy*j+ux*off
+  if(!dry(x,y))continue
+  const realm=landAt(x,y),p=geology[realm],n=Math.sin(j*12.61+side)
+  g.fillStyle=p[1]+'35'
+  g.beginPath();g.ellipse(x,y,2.6+Math.abs(n)*1.3,1.4,angle,0,Math.PI*2);g.fill()
+  g.fillStyle=roadMetals[realm]+'50'
+  g.beginPath();g.ellipse(x,y,2.2+Math.abs(n)*.9,1,angle,0,Math.PI*2);g.fill()
+ }
+ g.beginPath();g.moveTo(v.anchor.x,v.anchor.y);g.lineTo(v.chest.x,v.chest.y)
+ // Retain the old exact widths and centerline. Use the same main-road
+ // pigment per biome, smoothly interpolated along the spur's real length.
+ const join=Math.min(.32,14/d)
+ for(const [w,color] of [[17,'#482b1628'],[14,'#81614051'],[11,'#b8977096'],[8,'#ceae849e']]){
+  const edge=g.createLinearGradient(v.anchor.x,v.anchor.y,v.chest.x,v.chest.y)
+  edge.addColorStop(0,color.slice(0,7)+'00');edge.addColorStop(join,color);edge.addColorStop(1,color)
+  g.strokeStyle=edge;g.lineWidth=w;g.stroke()
+ }
+ const material=g.createLinearGradient(v.anchor.x,v.anchor.y,v.chest.x,v.chest.y)
+ const count=Math.max(3,Math.ceil(d/8))
+ for(let i=0;i<=count;i++){
+  const t=i/count,x=v.anchor.x+dx*t,y=v.anchor.y+dy*t
+  const alpha=Math.round(255*Math.min(1,t/join)).toString(16).padStart(2,'0')
+  material.addColorStop(t,roadMetals[landAt(x,y)]+alpha)
+ }
+ g.strokeStyle=material
+ g.globalAlpha=.36;g.lineWidth=13;g.stroke()
+ g.globalAlpha=.76;g.lineWidth=9;g.stroke()
+ if(typeof surfaceGrain==='function'){
+  // The junction itself already has this grain on the main road. Avoid a
+  // second opaque stamp with a rounded cap there.
+  g.beginPath();g.moveTo(v.anchor.x+ux*6,v.anchor.y+uy*6);g.lineTo(v.chest.x,v.chest.y)
+  g.strokeStyle=surfaceGrain(g,true)
+  g.globalAlpha=.40;g.lineWidth=14;g.stroke()
+  g.globalAlpha=.91;g.lineWidth=9;g.stroke()
+ }
+ // Worn foot tracks inside the narrow trail rather than a wide roadway.
+ for(const side of [-1,1]){
+  g.beginPath()
+  for(let j=10;j<d-6;j+=3){
+   const off=side*(2.35+.24*Math.sin(j*.19+v.x))
+   const x=v.anchor.x+ux*j-uy*off,y=v.anchor.y+uy*j+ux*off
+   if(j===10)g.moveTo(x,y);else g.lineTo(x,y)
+  }
+  g.strokeStyle='#594b3928';g.globalAlpha=.8;g.lineWidth=.9;g.stroke()
+ }
+ // Small faceted gravel and irregular mineral flecks on the dry verge,
+ // sampled deterministically from world coordinates. Never repaint water
+ // or the existing main road at the junction.
+ g.globalAlpha=.84
+ for(let j=3;j<d-3;j+=1.9){
   const n=Math.sin(j*23.317+v.x*4.6),side=Math.sin(j*9.137+v.y)
-  const x=v.anchor.x+dx*j/d-dy/d*side*5.7,y=v.anchor.y+dy*j/d+dx/d*side*5.7
-  g.fillStyle=n>0?'#ead4ad88':'#60483577'
-  g.beginPath();g.ellipse(x,y,.4+Math.abs(n)*.85,.35+Math.abs(side)*.32,Math.atan2(dy,dx),0,Math.PI*2);g.fill()
+  const x=v.anchor.x+ux*j-uy*side*6.15,y=v.anchor.y+uy*j+ux*side*6.15
+  if(!dry(x,y))continue
+  const p=geology[landAt(x,y)]
+  if(Math.abs(n)>.79)sceneryPebble(g,x,y,.76+Math.abs(n)*.83,.52+Math.abs(side)*.38,p)
+  else{
+   g.fillStyle=(n>0?p[2]:p[1])+'98'
+   groundFleck(g,x,y,.45+Math.abs(n)*1.05,.26+Math.abs(side)*.38,j)
+  }
  }
  g.restore()
 }
-let guardianSprite=null
+// Visual assets only. The guardian remains the original stationary optional
+// encounter; no pose, body part, pebble or shadow participates in simulation.
+let guardianSprite=null,guardianParts=null
+const guardianChestCache=[],guardianGroundCache=new Map(),guardianVisualTracks=new WeakMap()
+function guardianPartsImage(){
+ if(!guardianParts&&typeof Image!=='undefined'){
+  guardianParts=new Image();guardianParts.fetchPriority='low'
+  guardianParts.onload=()=>{if(typeof loop==='function')loop.still=false}
+  guardianParts.src='assets/models/units/guardian-parts.webp'
+ }
+ return guardianParts
+}
+function guardianPolygon(g,points,fill,stroke=null,width=.35){
+ g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()
+ if(fill){g.fillStyle=fill;g.fill()}
+ if(stroke){g.lineWidth=width;g.strokeStyle=stroke;g.stroke()}
+}
+function guardianGradient(g,x,y,xx,yy,stops){
+ const ink=g.createLinearGradient(x,y,xx,yy)
+ stops.forEach(([at,color])=>ink.addColorStop(at,color));return ink
+}
+function guardianChestArt(open){
+ const key=Number(!!open)
+ if(guardianChestCache[key])return guardianChestCache[key]
+ // The existing 21×14 world footprint, rasterized once at close-up detail.
+ const pic=document.createElement('canvas');pic.width=256;pic.height=224
+ const g=pic.getContext('2d');g.translate(128,144);g.scale(8,8)
+ g.lineJoin='round';g.lineCap='round'
+ const dark='#382218',edge='#53331e'
+ const wood=guardianGradient(g,0,-6,0,6,[[0,'#c58a4c'],[.32,'#a96a36'],[.72,'#855024'],[1,'#462a18']])
+ const side=guardianGradient(g,7,-7,11,6,[[0,'#8d572d'],[.48,'#69401f'],[1,'#372316']])
+ const lid=guardianGradient(g,-8,-13,11,-4,[[0,'#d79b59'],[.55,'#ad7138'],[1,'#744322']])
+ const brass=guardianGradient(g,-1,-7,1,6,[[0,'#fff1b2'],[.16,'#d7a95b'],[.5,'#98622d'],[.72,'#c7984b'],[1,'#63401e']])
+ const front=[[-9,-5],[7,-5],[7,6],[-9,6]],right=[[7,-5],[11,-8],[11,2],[7,6]],top=[[-9,-5],[7,-5],[11,-8],[-5,-8]]
+ if(open){
+  // Open lid behind the box, leaving the dark, empty reward cavity clear.
+  guardianPolygon(g,[[-5,-8],[11,-8],[11,-15],[-5,-15]],guardianGradient(g,0,-15,0,-8,[[0,'#a26a37'],[1,'#4b2d1b']]),dark,.65)
+  guardianPolygon(g,[[-4.5,-14.5],[10.5,-14.5],[10.5,-13.8],[-4.5,-13.8]],brass,edge,.18)
+  g.fillStyle=brass;g.fillRect(-4.2,-14.7,1.1,6.6);g.fillRect(8.5,-14.7,1.1,6.6)
+ }
+ guardianPolygon(g,right,side,dark,.65);guardianPolygon(g,front,wood,dark,.65)
+ // Real plank seams plus fine curved grain, clipped to each painted face.
+ g.save();guardianPolygon(g,front,null);g.clip()
+ for(let row=0;row<4;row++){
+  const y=-5+row*2.75
+  if(row){g.strokeStyle='#4c2b1b';g.lineWidth=.28;g.beginPath();g.moveTo(-9,y);g.lineTo(7,y);g.stroke()}
+  g.strokeStyle='#e2a9689c';g.lineWidth=.18;g.beginPath();g.moveTo(-8.8,y+.35);g.lineTo(6.7,y+.35);g.stroke()
+  for(let k=0;k<4;k++){
+   const yy=y+.62+k*.44,phase=Math.sin(row*9+k*3.7)
+   g.strokeStyle=k%2?'#d5a06866':'#56321d80';g.lineWidth=.14
+   g.beginPath();g.moveTo(-9,yy);g.bezierCurveTo(-5,yy+phase*.35,-2,yy-.3,1,yy+.15);g.quadraticCurveTo(4,yy-.25,7,yy+.07);g.stroke()
+  }
+ }
+ for(const [x,y] of [[-4.6,-.7],[2.6,3.7]]){
+  g.strokeStyle='#51301e99';g.lineWidth=.2;g.beginPath();g.ellipse(x,y,1.1,.42,.18,0,Math.PI*2);g.stroke()
+  g.strokeStyle='#e0a76a77';g.beginPath();g.ellipse(x,y,1.65,.68,.18,0,Math.PI*2);g.stroke()
+ }
+ g.restore()
+ g.save();guardianPolygon(g,right,null);g.clip()
+ for(let i=0;i<6;i++){
+  const y=-4+i*1.7
+  g.strokeStyle=i%2?'#b17a4966':'#35221799';g.lineWidth=.25
+  g.beginPath();g.moveTo(7,y);g.lineTo(11,y-3.2);g.stroke()
+ }
+ g.restore()
+ guardianPolygon(g,top,open?'#2d1b13':lid,dark,.65)
+ if(open)guardianPolygon(g,[[-7,-5.3],[5.9,-5.3],[9.1,-7.2],[-4.2,-7.2]],'#17100c',edge,.3)
+ else{
+  g.save();guardianPolygon(g,top,null);g.clip()
+  for(let i=0;i<6;i++){
+   g.strokeStyle=i%2?'#efba7588':'#7a482b77';g.lineWidth=.17
+   g.beginPath();g.moveTo(-8+i*.68,-5.2-i*.36);g.lineTo(6.8+i*.68,-5.2-i*.36);g.stroke()
+  }
+  g.restore()
+ }
+ // Bevelled bronze bands wrap all three visible surfaces and carry rivets.
+ for(const x of [-7.8,4.5]){
+  guardianPolygon(g,[[x,-5],[x+1.7,-5],[x+1.7,5.8],[x,5.8]],brass,edge,.24)
+  if(!open)guardianPolygon(g,[[x,-5],[x+1.7,-5],[x+5.7,-8],[x+4,-8]],brass,edge,.22)
+  g.strokeStyle='#ffe5a1';g.lineWidth=.17;g.beginPath();g.moveTo(x+.38,-4.6);g.lineTo(x+.38,5.3);g.stroke()
+  for(const y of [-3.6,3.8]){
+   g.fillStyle='#4f301b';g.beginPath();g.arc(x+.85,y,.37,0,Math.PI*2);g.fill()
+   g.fillStyle='#ecc785';g.beginPath();g.arc(x+.77,y-.1,.18,0,Math.PI*2);g.fill()
+  }
+ }
+ guardianPolygon(g,[[9.5,-6.9],[10.5,-7.6],[10.5,2.4],[9.5,3.4]],brass,edge,.22)
+ g.strokeStyle='#e2b16c';g.lineWidth=.36;g.beginPath();g.moveTo(-8.8,-4.8);g.lineTo(6.9,-4.8);g.lineTo(10.7,-7.7);g.stroke()
+ // Recessed lock on the centre board, readable at both viewing scales.
+ guardianPolygon(g,[[-2.5,-2.8],[2.2,-2.8],[2.7,-2.2],[2.7,1.9],[2.1,2.5],[-2.5,2.5],[-3,1.9],[-3,-2.2]],'#39241a',dark,.3)
+ guardianPolygon(g,[[-2.3,-2.5],[1.9,-2.5],[2.3,-2.1],[2.3,1.7],[1.9,2.1],[-2.3,2.1],[-2.65,1.7],[-2.65,-2.1]],brass,edge,.22)
+ g.fillStyle='#302015';g.beginPath();g.arc(-.15,-.6,.56,0,Math.PI*2);g.fill();g.fillRect(-.39,-.3,.48,1.18)
+ g.strokeStyle='#f6d58e';g.lineWidth=.22;g.beginPath();g.moveTo(-2.2,-2.1);g.lineTo(1.8,-2.1);g.stroke()
+ guardianChestCache[key]=pic;return pic
+}
+function guardianGroundMark(kind,biome){
+ const key=kind+':'+biome
+ if(guardianGroundCache.has(key))return guardianGroundCache.get(key)
+ const pic=document.createElement('canvas');pic.width=160;pic.height=80
+ const g=pic.getContext('2d');g.translate(80,40);g.scale(4,4)
+ const p=geology[biome]||geology[0]
+ const radius=kind==='body'?19:12,fade=g.createRadialGradient(0,0,0,0,0,radius)
+ // A nearly transparent local soil blend with no extra geometry/collider.
+ fade.addColorStop(0,p[0]+'36');fade.addColorStop(.62,p[0]+'23');fade.addColorStop(1,p[0]+'00')
+ g.save();g.scale(1,.32);g.fillStyle=fade;g.fillRect(-radius,-radius,2*radius,2*radius);g.restore()
+ const stones=kind==='body'?[[-16,2,1.25],[-11,5,.9],[12,5,1.1],[17,2,.8],[4,7,.65]]:[[-10,3,.75],[9,4,1],[5,6,.65],[-6,6,.55]]
+ for(const [x,y,r] of stones){
+  g.fillStyle='#30251e66';g.beginPath();g.ellipse(x+.2,y+.35,r*1.22,r*.52,0,0,Math.PI*2);g.fill()
+  guardianPolygon(g,[[x-r,y],[x-r*.5,y-r*.58],[x+r*.35,y-r*.65],[x+r,y-r*.12],[x+r*.48,y+r*.38],[x-r*.64,y+r*.37]],p[1],null)
+  guardianPolygon(g,[[x-r,y],[x-r*.5,y-r*.58],[x+r*.35,y-r*.65],[x+r*.26,y-r*.15],[x-r*.2,y+r*.14]],p[2]+'ba',null)
+ }
+ guardianGroundCache.set(key,pic);return pic
+}
+function guardianPose(seconds,pace,gait,impact,hurt,quiet){
+ if(quiet)return {torsoY:0,torsoAngle:0,leftArm:0,rightArm:0,leftLeg:0,rightLeg:0,leftLift:0,rightLift:0,impact:0}
+ const sway=Math.sin(seconds*1.45),step=Math.sin(gait)*pace
+ // Heavy, opposing limb phases; small idle weight shifts keep both rocky
+ // feet grounded. Strike recovery is tied to the real existing hit event.
+ return {
+  torsoY:.30*sway-.7*Math.abs(step)+.8*impact+.45*hurt,
+  torsoAngle:.018*sway+.034*step+.065*impact-.045*hurt,
+  leftArm:-.028*sway-.15*step-.15*impact+.035*hurt,
+  rightArm:.028*sway+.15*step+.29*impact-.035*hurt,
+  leftLeg:.012*sway+.13*step-.047*impact,
+  rightLeg:-.012*sway-.13*step+.047*impact,
+  leftLift:Math.max(0,step)*1.1,
+  rightLift:Math.max(0,-step)*1.1,impact
+ }
+}
+function guardianVisualPose(g,seconds,quiet){
+ let track=guardianVisualTracks.get(g)
+ if(!track){track={x:g.x,y:g.y,t:seconds,hp:g.hp,gait:0,pace:0,hurtAt:-Infinity};guardianVisualTracks.set(g,track)}
+ const dt=seconds-track.t,travel=Math.hypot(g.x-track.x,g.y-track.y)
+ if(dt>0){
+  if(dt<.5&&travel<20){
+   track.gait=(track.gait+travel*.45)%(2*Math.PI)
+   track.pace+=(clamp(travel/dt/22,0,1)-track.pace)*(1-Math.exp(-dt*10))
+  }else track.pace=0
+ }
+ if(g.hp<track.hp)track.hurtAt=seconds
+ if(quiet)track.pace=0
+ Object.assign(track,{x:g.x,y:g.y,t:seconds,hp:g.hp})
+ const age=seconds-(g.nextStrike-2.1)
+ const impact=g.nextStrike>0&&age>=0&&age<.52?(1-age/.52)**2:0
+ const hurt=clamp(1-(seconds-track.hurtAt)/.18,0,1)
+ return guardianPose(seconds,track.pace,track.gait,impact,hurt,quiet)
+}
+function guardianLayer(g,image,slot,x,y,angle,pivotX,pivotY,lift=0){
+ const cell=320,w=50,h=45,px=pivotX*w/207,py=pivotY*h/198
+ g.save();g.translate(x+px,y+py-lift);g.rotate(angle)
+ g.drawImage(image,slot*cell,0,cell,cell,-px,-py,w,h);g.restore()
+}
 function guardianArt(){
  const g=state?.guardian
  if(!g||!seen(g))return
- c.save();c.translate(g.chest.x,g.chest.y)
- softSpot(c,0,4,13,5,'#2d231bb0')
- const wood=c.createLinearGradient(0,-7,0,6);wood.addColorStop(0,'#bc8145');wood.addColorStop(.4,'#925728');wood.addColorStop(1,'#482b15')
- const gold=c.createLinearGradient(-10,-8,8,7);gold.addColorStop(0,'#fff0b0');gold.addColorStop(.38,'#d6a64c');gold.addColorStop(1,'#8a5427')
- c.lineWidth=.8;c.strokeStyle='#352216';c.fillStyle=wood
- c.beginPath();c.moveTo(-9,-5);c.lineTo(7,-5);c.lineTo(11,-8);c.lineTo(11,2);c.lineTo(7,6);c.lineTo(-9,6);c.closePath();c.fill();c.stroke()
- c.fillStyle='#56371c';c.beginPath();c.moveTo(7,-5);c.lineTo(11,-8);c.lineTo(11,2);c.lineTo(7,6);c.closePath();c.fill()
- c.lineWidth=.65;c.strokeStyle='#db9c5955'
- for(let i=0;i<5;i++){c.beginPath();c.moveTo(-8,-3+i*1.7);c.lineTo(6,-3+i*1.7);c.stroke()}
- c.fillStyle=gold;c.fillRect(-8,-5,1.8,11);c.fillRect(4.5,-5,1.8,11);c.fillRect(-2.2,-2.5,4.4,5)
- c.strokeStyle='#6b441c';c.strokeRect(-2.2,-2.5,4.4,5);c.fillStyle='#432811';c.fillRect(-.65,-.6,1.3,1.5)
- c.fillStyle=g.claimed?'#372a1e':'#c38b47';c.strokeStyle='#51341a'
- c.beginPath();c.moveTo(-9,-5);c.lineTo(7,-5);c.lineTo(11,g.claimed?-15:-8);c.lineTo(-5,g.claimed?-15:-8);c.closePath();c.fill();c.stroke()
- c.strokeStyle=gold;c.lineWidth=1.1;c.beginPath();c.moveTo(-8,-5);c.lineTo(6,-5);c.lineTo(10,g.claimed?-15:-8);c.stroke()
- c.restore()
+ const quiet=quality.value==='Low'||quieterMotion.matches||paused||end
+ const bodyBiome=landAt(g.x,g.y),chestBiome=landAt(g.chest.x,g.chest.y)
+ // Local contact and scattered stones share the ground palette. Cached
+ // decals sit below the objects and never alter navigation or hit tests.
+ c.drawImage(guardianGroundMark('chest',chestBiome),g.chest.x-20,g.chest.y-8,40,20)
+ contactShadow(c,g.chest.x,g.chest.y+4,12,4.6)
+ c.drawImage(guardianChestArt(g.claimed),g.chest.x-16,g.chest.y-18,32,28)
  if(g.claimed)return
- c.save()
- softSpot(c,g.x,g.y+3,19,7,'#211d1999')
- if(!guardianSprite&&marchArt[1].naturalWidth){
-  // Use the alpha-clean front view of the existing Lava Golem march atlas.
-  const sprite=document.createElement('canvas');sprite.width=sprite.height=228
-  const ctx=sprite.getContext('2d');ctx.imageSmoothingQuality='high';ctx.filter='saturate(.58) brightness(.93)'
-  ctx.drawImage(marchArt[1],1,833,207,198,0,0,228,228);guardianSprite=sprite
- }
- if(guardianSprite){
-  const motion=quality.value!=='Low'&&!quieterMotion.matches&&!paused&&!end?Math.sin(time*1.5)*.8:0
-  c.drawImage(guardianSprite,g.x-25,g.y-38+motion,50,45-motion)
- }else{
-  c.fillStyle='#898e83';c.beginPath();c.arc(g.x,g.y-13,15,0,7);c.fill()
- }
+ const pose=guardianVisualPose(g,time,quiet)
+ c.drawImage(guardianGroundMark('body',bodyBiome),g.x-20,g.y-6,40,20)
+ contactShadow(c,g.x,g.y+3,19,6)
+ c.save();c.globalAlpha=.75
+ contactShadow(c,g.x-7,g.y+3,6,2.3)
+ contactShadow(c,g.x+7,g.y+3,6,2.3)
  c.restore()
+ // A brief grounded dust scatter follows the existing strike clock, not
+ // an extra hit or simulation event. It stays beneath the rocky silhouette.
+ if(pose.impact>.015){
+  const spread=1-Math.sqrt(pose.impact),p=geology[bodyBiome]||geology[0]
+  c.save();c.globalAlpha=.33*pose.impact;c.fillStyle=p[2]
+  for(let i=0;i<6;i++){
+   const a=i*Math.PI/3+.3,r=8+spread*12
+   c.beginPath();c.ellipse(g.x+Math.cos(a)*r,g.y+3+Math.sin(a)*r*.3,.6+spread*1.1,.35+spread*.45,0,0,Math.PI*2);c.fill()
+  }
+  c.restore()
+ }
+ const atlas=guardianPartsImage(),x=g.x-25,y=g.y-38
+ if(atlas?.naturalWidth===1920&&atlas.naturalHeight===320){
+  if(quiet)c.drawImage(atlas,0,0,320,320,x,y,50,45)
+  else{
+   guardianLayer(c,atlas,1,x,y,pose.leftLeg,77,115,pose.leftLift)
+   guardianLayer(c,atlas,2,x,y,pose.rightLeg,130,115,pose.rightLift)
+   // The head/torso and shoulders share a parent transform, maintaining
+   // overlapping rocky joints rather than separating cutout fragments.
+   c.save();c.translate(g.x,y+23+pose.torsoY);c.rotate(pose.torsoAngle);c.translate(-g.x,-y-23)
+   guardianLayer(c,atlas,3,x,y,0,104,96)
+   guardianLayer(c,atlas,4,x,y,pose.leftArm,63,55)
+   guardianLayer(c,atlas,5,x,y,pose.rightArm,144,55)
+   c.restore()
+  }
+ }else{
+  // Keep the original sprite available while the optional enhanced sheet
+  // loads, including offline installations without the new art yet.
+  if(!guardianSprite&&marchArt[1].naturalWidth){
+   const sprite=document.createElement('canvas');sprite.width=sprite.height=228
+   const ctx=sprite.getContext('2d');ctx.imageSmoothingQuality='high';ctx.filter='saturate(.58) brightness(.93)'
+   ctx.drawImage(marchArt[1],1,833,207,198,0,0,228,228);guardianSprite=sprite
+  }
+  if(guardianSprite)c.drawImage(guardianSprite,x,y,50,45)
+  else{c.fillStyle='#898e83';c.beginPath();c.arc(g.x,g.y-13,15,0,7);c.fill()}
+ }
  bar(g.x,g.y-41,g.hp/g.max,'#d4ba71')
  c.save();c.font='bold 5px Georgia';c.textAlign='center';c.lineWidth=1.2;c.strokeStyle='#241b13';c.fillStyle='#eeddac'
  c.strokeText('STONE GUARDIAN',g.x,g.y-45);c.fillText('STONE GUARDIAN',g.x,g.y-45);c.restore()

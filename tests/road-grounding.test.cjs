@@ -17,7 +17,9 @@ test('road shoulders and courtyard trails use the small shared fleck rather than
 })
 test('built plot footing reuses a biome stamp and cached contact shadow',()=>{
  const source=read('plots'),plots=source.slice(source.indexOf('function drawPlots'),source.indexOf('function placeBuilding'))
- assert.match(plots,/sceneryContactFrame\(architecture\(a\),/)
+ assert.match(plots,/realm=id===0\?architecture\(a\):landAt\(x,y\)/)
+ assert.match(plots,/sceneryContactFrame\(realm,/)
+ assert.match(plots,/mineGroundFrame\(landAt\(x,y\),/)
  assert.match(plots,/contactShadow\(c,/)
  assert.doesNotMatch(plots,/softSpot\(c,1,-1,13,6/)
 })
