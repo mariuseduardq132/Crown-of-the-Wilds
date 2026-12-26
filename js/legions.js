@@ -27,34 +27,50 @@ class MiniatureCache extends Map{
 const atlasCache=new MiniatureCache()
 // Keep the old 76px miniature for overview/Low and use larger, discrete
 // cache buckets only when a troop really occupies more backing pixels.
-function troopTextureSize(preset,pixels){
+function troopTextureSize(preset,pixels,zoom=1,count=Infinity,mobile=false){
  if(preset==='Low')return 76
- if(preset==='Medium')return pixels>80?152:76
- return pixels>152?228:pixels>65?152:76
+ // At a close, uncrowded view the previous 76px bucket can still be selected
+ // at a projected 50–80px. Sample the existing large atlas then; overview
+ // and crowded scenes keep the original thresholds and bounded LRU cache.
+ const close=zoom>=1.85&&count<=(mobile?72:100)
+ if(preset==='Medium')return pixels>80||close&&pixels>48?152:76
+ const deep=zoom>=2.45&&count<=(mobile?28:48)
+ return pixels>152||deep&&pixels>104?228:pixels>65||close&&pixels>48?152:76
 }
-function troopTextureFilter(preset,scale,count){
+function troopTextureFilter(preset,scale,count,zoom=1,mobile=false){
  if(preset==='Low')return 'low'
- // High-resolution art already carries the detail; avoid a costly high
- // quality resample per soldier on crowded frames.
- if(preset==='High')return scale>=3&&count<=60?'medium':'low'
+ // Only a small close-up group gets the highest quality sampling. Dense
+ // formations retain the cheaper .26 resampling path at every view scale.
+ if(preset==='High'){
+  if(zoom>=2.25&&scale>=6&&count<=(mobile?18:28))return 'high'
+  return scale>=3&&count<=60?'medium':'low'
+ }
  return scale>=4&&count<=24?'medium':'low'
 }
 // Only sprite presentation uses this scale. The simulation's positions,
 // footprints, formation spacing and input hit tests keep their original units.
-function troopDisplaySize(u,nation,cssScale=1,mobile=false){
- if(u.engine)return 13.4
+function troopDisplaySize(u,nation,cssScale=1,mobile=false,packed=false){
+ if(u.engine)return 14
  if(u.boss)return 19
- if(u.frostTroll===true)return u.trainingTier===3?15.5:13.7
- const veteran=u.veterancy===3?.8:0,dark=nation===3?.65:0
- const base=10.2+veteran+dark,floor=(mobile?11.4:10.6)+veteran+dark*.6
- return Math.max(base,Math.min(veteran?13:12.25,floor/Math.max(.5,cssScale)))
+ if(u.frostTroll===true)return u.trainingTier===3?16.4:14.7
+ const veteran=u.veterancy===3?.8:0,dark=nation===3?.6:0
+ // The square includes transparent margins on the source sprites. A modest
+ // second lift in apparent size helps the ~675 CSS px iPhone battlefield,
+ // while a conservative world-space cap preserves dense squad spacing.
+ const base=11.2+veteran+dark,floor=(mobile?12.7:11.5)+veteran+dark*.6
+ const ratio=Math.max(.5,cssScale),size=Math.max(base,Math.min(veteran?13.2:12.5,floor/ratio))
+ if(!packed)return size
+ // Road companies already compress visual depth to 3.4 world units. Keep
+ // half of the additional size there, instead of enlarging the overlap.
+ // This flag stays constant across the road company's facing/animation.
+ const oldDark=nation===3?.65:0,oldBase=10.2+veteran+oldDark,oldFloor=(mobile?11.4:10.6)+veteran+oldDark*.6
+ const old=Math.max(oldBase,Math.min(veteran?13:12.25,oldFloor/ratio))
+ return old+(size-old)*.55
 }
-// A smaller seal still receives its original, generous badgeAt hit radius.
-// Keep it readable on a small phone, and prevent zoomed seals dominating units.
-function badgeVisualScale(stationed,cssScale=1){
- const ratio=Math.max(.5,cssScale),base=stationed?.84:.72,min=(stationed?14:12.5)/(20*ratio),max=(stationed?30:26)/(20*ratio)
- return clamp(Math.max(min,Math.min(base,max)),.48,stationed?.95:.88)
-}
+function troopPacked(u){return !!u.company&&typeof formations!=='undefined'&&!!formations.get(u.company)?.road}
+// Keep the original field and garrison seal size. Soldier sprites may grow
+// independently; the existing badgeAt hit area remains unchanged.
+function badgeVisualScale(){return 1}
 // Lift material in the shadows and add an INNER directional rim. No alpha
 // values are changed: armour, weapons, limbs and transparency stay authentic.
 // Only the miniature's first cache bake pays this bounded pixel pass.
@@ -264,7 +280,7 @@ function drawRanks(){
  const sites=nodes.map((a,i)=>({a,i,foot:a.y+(a.ruin?0:a.castle?8:5)})).sort((a,b)=>a.foot-b.foot)
  const demo=pilot(),motion=pilotMotion(),animated=demo&&motion,light=sceneLighting(time,motion&&quality.value!=='Low')
  const cssScale=(map.clientWidth||640)*view.z/640
- const pixelScale=map.width*view.z/640,spriteQuality=troopTextureFilter(quality.value,pixelScale,list.length)
+ const pixelScale=map.width*view.z/640,spriteQuality=troopTextureFilter(quality.value,pixelScale,list.length,view.z,touchPlots.matches)
  if(demo){
   for(const p of foreground)if(!cachedScenery?.has(p)&&p.x+p.w>view.x&&p.x-p.w<right&&p.foot+p.w*.15>view.y&&p.foot-p.w<bottom)sites.push(p)
   sites.sort((a,b)=>a.foot-b.foot)
@@ -288,7 +304,7 @@ function drawRanks(){
  paintUntil(u.y)
  let k=colors[u.o]
  const nation=u.nation??u.banner??(u.o===1?faction:enemy)
- const z=troopDisplaySize(u,nation,cssScale,touchPlots.matches)
+ const z=troopDisplaySize(u,nation,cssScale,touchPlots.matches,troopPacked(u))
  const pace=u.frozen>time||!Number.isFinite(u.pace)?0:clamp(u.pace,0,1)
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
  const cycle=u.engine?.05:role===4?.38:running?.31:.21
@@ -325,7 +341,7 @@ function drawRanks(){
  c.strokeStyle='#abedff';c.lineWidth=.55
  c.beginPath();c.arc(x,y-z*.5,z*.64+pose.swing*.45,0,7);c.stroke()
  }
- const nativeArt=hasWildsArt(u),im=miniature(u,troopTextureSize(quality.value,z*pixelScale),role,nativeArt)
+ const nativeArt=hasWildsArt(u),im=miniature(u,troopTextureSize(quality.value,z*pixelScale,view.z,list.length,touchPlots.matches),role,nativeArt)
  if(u.hit>0)c.globalAlpha=.72
  if(quality.value!=='High'&&list.length>(quality.value==='Low'?42:110)&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
  // Keep a planted foot and a moving foot without rotating hundreds of canvases.
@@ -420,7 +436,7 @@ function drawBadges(){
  // Anchor the single badge over the larger part of a returning squad.
  if(b.stationed>b.count){b.unit=b.guard;b.site=b.guard.inside;b.count=b.stationed}
  const u=b.unit,site=nodes[b.site],sealScale=badgeVisualScale(!!site,cssScale),nation=u.nation??u.banner??(u.o===1?faction:enemy)
- const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-troopDisplaySize(u,nation,cssScale,touchPlots.matches)-10*sealScale-3.2}
+ const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-troopDisplaySize(u,nation,cssScale,touchPlots.matches,troopPacked(u))-10*sealScale-3.2}
  const left=view.x+10,right=view.x+640/view.z-10,top=view.y+10,bottom=view.y+332/view.z-10
  if(site&&atGate.get(b.site).length>1){
   const row=atGate.get(b.site),slot=row.indexOf(b)

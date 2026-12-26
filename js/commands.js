@@ -1,40 +1,58 @@
 const icons=['Coins','Mana'], symbols=['●','✦']
 const costText=v=>v.map((n,i)=>n?symbols[i]+n:'').filter(Boolean).join(' ')
 const buildings={0:'Mine',3:'Sanctum',5:'House'}
+// Preview the stable badge identity of a new recruit, without spawning or
+// adding a combatant. The shared field badgeRole picks the exact symbol.
+function recruitBadgeUnit(nation,role,tier,native=false,house=0){
+ if(!native)return {o:1,i:role,nation,guard:false,skin:74+nation*7+role,trainingTier:tier,title:recruitsByRealm[nation][role],initialSize:squadCaps[role]}
+ const unit={o:1,guard:true,role,trainingTier:tier,initialSize:realmCompanySize(nation,role)}
+ if(role===3)return {...unit,i:6,engine:true,nation,skin:140+nation,title:siegeNames[nation]+' Catapult'}
+ if(role===supportRole)return {...unit,i:supportUnits[nation],nation,skin:supportSkin(nation),title:realmTroopTitle(nation,role,tier),frostTroll:nation===1}
+ if(house)return {...unit,i:realmTypes[nation][role],skin:12+house,title:houseUnits[house][role]}
+ return {...unit,i:realmTypes[nation][role],nation,skin:nationalSkin(nation,role),title:units[nation][role]}
+}
 function panel(){
- dirty=false;shop.replaceChildren()
- function card(label,sub,action,idx,realmArt=false){
+ dirty=false;shop.replaceChildren();shop.classList.toggle('recruiting',mode==='Recruit')
+ function card(label,sub,action,unit){
  let b=document.createElement('button')
- if(idx!=null){let icon=document.createElement('canvas');icon.width=icon.height=84;portrait(icon.getContext('2d'),idx,0,0,84,realmArt);b.append(icon)}
+ if(unit){
+  const icon=document.createElement('canvas');icon.width=icon.height=100;icon.className='recruitSeal';icon.setAttribute('aria-hidden','true')
+  icon.getContext('2d').drawImage(seal(badgeRole(unit),unit.nation??unit.banner??faction,unit.trainingTier),0,0,100,100)
+  b.append(icon)
+ }
  let name=document.createElement('div'),detail=document.createElement('small')
  name.textContent=tr(label);detail.textContent=sub;b.append(name,detail);b.onclick=action;shop.append(b);return b
  }
  const site=nodes[sel]
  if(!site||site.o!==1)return
- if(mode=='Recruit')roster.forEach((v,i)=>{
- if(site&&!allows(site,i))return
- const n=squadCaps[i],price=priceAt(i),ok=unlockedAt(site,i)
- const b=card(recruitsByRealm[faction][i],ok?'':'Unlock · '+starPrices[i]+' ★',()=>recruit(i),74+7*faction+i)
- if(ok)showCost(b.lastChild,[price]);else b.classList.add('locked')
- b.title=(ok?recruitsByRealm[faction][i]:'Campaign map → Unlock recruits')+' · '+price+' coins · HP '+Math.round(Math.ceil(Math.round(stats(i).hp*traits[faction][0])*(decree(3)?1.12:1))*recruitBoost(site.tier))+' · Damage '+(stats(i).atk*traits[faction][1]*recruitBoost(site.tier)).toFixed(1)+' · Range '+stats(i).range
- b.title+=' · '+powers[i]+' · '+counters[classOf({i})]
- b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
- })
- if(mode==='Realm'){
+ function heading(label){const h=document.createElement('h4');h.className='recruitHeading';h.textContent=tr(label);shop.append(h)}
+ if(mode==='Recruit'){
+ heading('National troops')
  const house=blood()
  for(const i of site.tower&&wildsSupportAvailable(faction,house)?[0,1,2,4,3]:[0,1,2,3]){
  if(i<2&&!allows(site,i,true))continue
  const engine=i===3,support=i===supportRole,need=realmRecruitTier(i),locked=site.tier<need
  const v=realmTroopTitle(faction,i,Math.max(site.tier,need),house)
  const n=realmCompanySize(faction,i),price=priceAt(i,true)
- const icon=engine?140+faction:support?supportSkin(faction):house?12+house:nationalSkin(faction,i)
- const b=card(v,locked?'Unlock · Lv '+need:'● '+price+' · ×'+n,()=>levy(i),icon,!house)
+ const b=card(v,locked?'Unlock · Lv '+need:'● '+price+' · ×'+n,()=>levy(i),recruitBadgeUnit(faction,i,Math.max(site.tier,need),true,house))
+ b.dataset.kind='native';b.dataset.role=String(i)
  const [hp,atk,range]=engine?siegeStats[faction]:support?supportProfiles[faction]:profiles[faction][i]
  const boost=recruitBoost(Math.max(site.tier,need))
  b.title=v+' × '+n+' · HP '+Math.round(Math.ceil(hp*(decree(3)?1.12:1))*boost)+' · Attack '+(atk*boost).toFixed(1)+' · Range '+range+' · '+(engine?'Siege · Strong against walls':counters[nativeRoles[faction][i]])
  b.classList.toggle('locked',locked)
  b.can=()=>allows(site,i,true)&&site.o===1&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
  }
+ heading('Guild specialists')
+ roster.forEach((v,i)=>{
+ if(site&&!allows(site,i))return
+ const n=squadCaps[i],price=priceAt(i),ok=unlockedAt(site,i)
+ const b=card(recruitsByRealm[faction][i],ok?'':'Unlock · '+starPrices[i]+' ★',()=>recruit(i),recruitBadgeUnit(faction,i,site.tier))
+ b.dataset.kind='guild';b.dataset.role=String(i)
+ if(ok){showCost(b.lastChild,[price]);b.lastChild.append(document.createTextNode(' · ×'+n))}else b.classList.add('locked')
+ b.title=(ok?recruitsByRealm[faction][i]:'Campaign map → Unlock recruits')+' × '+n+' · '+price+' coins · HP '+Math.round(Math.ceil(Math.round(stats(i).hp*traits[faction][0])*(decree(3)?1.12:1))*recruitBoost(site.tier))+' · Damage '+(stats(i).atk*traits[faction][1]*recruitBoost(site.tier)).toFixed(1)+' · Range '+stats(i).range
+ b.title+=' · '+powers[i]+' · '+counters[classOf({i})]
+ b.can=()=>ok&&site?.o===1&&operational(site)&&stock[0]>=price&&availableSpace(1)>=n&&squadCount()<squadLimit()
+ })
  }
  if(mode==='Build'&&site){
  const a=site,slot=selectedSlot(a)
@@ -61,18 +79,17 @@ function ui(){
  const a=nodes[sel],u=selected
  statsLine.textContent=u?troopTitle(u)+' · HP '+Math.ceil(u.hp)+'/'+u.max+' · ATK '+u.atk.toFixed(1)+' · Range '+u.range:a?siteName(a)+' Lv.'+a.tier+' · Walls '+Math.floor(a.n)+'/'+a.cap+' · '+a.plots.filter(v=>v>=0).length+'/'+a.plots.length+' plots':'Select a site'
  hint.textContent=mode=='Build'?'Choose an empty plot. Build a House to field one more squad.':u?'Soldier selected. Tap terrain to move or a site to attack / reinforce.':a?'Recruit or select a garrison. Drag to pan.':'Select a friendly site or soldier. Capture every hostile site and claim all settlements.'
- tabs.querySelectorAll('button').forEach(b=>{if(b.dataset.mode=='Realm')b.disabled=!!a?.tower&&a.tier<2});if(a?.tower&&a.tier<2&&mode=='Realm'){mode='Recruit';dirty=true}
  if(marketSite&&(marketSite!==a||a.o!==1||end||casting))closeMarket()
  if(dirty)panel()
  if(marketSite)refreshMarket()
- for(let b of shop.children)b.disabled=paused||end||!!b.can&&!b.can()
+ for(let b of shop.querySelectorAll('button'))b.disabled=paused||end||!!b.can&&!b.can()
  for(let b of tabs.children)b.classList.toggle('on',b.dataset.mode==mode)
  squadUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
  clockBar.textContent=clockText(time)+(session==='Story'?'  '+'★'.repeat(missionScore()):'')
  clockBar.tabIndex=session==='Story'?0:-1
  clockBar.setAttribute('role',session==='Story'?'button':'timer')
  clockBar.title=seasons[seasonIndex()]+' · '+(session==='Story'?starGuide():session)
- if(mode==='Realm'&&!blood()&&!selected&&!casting&&!a?.rebuilding)hint.textContent=factions[faction]+' · '+nationTraits[faction]
+ if(mode==='Recruit'&&marketSite&&!blood()&&!selected&&!casting&&!a?.rebuilding)hint.textContent=factions[faction]+' · '+nationTraits[faction]
  if(state.until>time)hint.textContent=state.alert
  hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
  if(waveMode())objective.textContent='Wave '+state.wave+' · Next raid in '+Math.ceil(state.nextWave-time)+'s'
@@ -87,7 +104,7 @@ for(let b of tabs.querySelectorAll('button'))b.onclick=()=>{
  if(selected)selectUnits([])
 
  mode='Recruit'
- }else{transfer=false;mode=b.dataset.mode;if(mode=='Build')selectUnits([])}
+ }else{transfer=false;mode=b.dataset.mode;shop.scrollTop=0;if(mode=='Build')selectUnits([])}
  dirty=true;ui()
 }
 function aim(x,y){
@@ -217,7 +234,8 @@ function closeMarket(){
 
 }
 function openMarket(a){
- mode=a.tower?'Recruit':'Realm'
+ mode='Recruit'
+ shop.scrollTop=0
  if(!operational(a)||a.o!==1)return
  a.selectedAt=performance.now();marketSite=a
  foldMarket(false)
@@ -256,7 +274,6 @@ function refreshMarket(){
  }
  market.classList.toggle('building',mode==='Build')
  const tier=marketSite.tier
- marketButtons[1].hidden=marketSite.tower&&tier<2
  market.querySelector('strong').textContent=marketSite.place+' · '+['','I','II','III'][tier]
  upgradeBtn.disabled=tier>=3||stock[0]<tierCost(marketSite)||paused||end||!operational(marketSite)
  upgradeBtn.textContent=tier===3?'◆ Level III · Fully upgraded':'↑ Level '+(tier+1)+' · '+(faction<4&&!blood()&&session!=='Tutorial'?realmTroopTitle(faction,tier+1,tier+1):tier===1?units[faction][2]:'Catapult')+' · ● '+tierCost(marketSite)

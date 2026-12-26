@@ -44,7 +44,7 @@ upgradeBtn.id='upgradeSite'
 upgradeBtn.onclick=()=>{
  const a=marketSite
  if(a?.o!==1||paused||end||!buyTier(a,stock,0))return
- cue(2);mode='Realm';run=true;ui()
+ cue(2);mode='Recruit';run=true;ui()
 }
 const squadCard=document.createElement('div')
 squadCard.id='squadCard';squadCard.hidden=true

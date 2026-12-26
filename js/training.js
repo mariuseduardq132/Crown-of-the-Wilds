@@ -28,7 +28,7 @@ lessonExit.onclick=()=>exitBattle(false)
 graduateBtn.onclick=()=>{exitBattle(false);start.click()}
 function lessonTarget(){
  const homeBase=nodes[0],target=nodes[3]
- const findCard=label=>[...shop.children].find(b=>b.querySelector('div')?.textContent===tr(label))
+ const findCard=label=>[...shop.querySelectorAll('button')].find(b=>b.querySelector('div')?.textContent===tr(label))
  if(target.o===1&&!target.rebuilding)return [9,'Ready for battle','Your squad secured Frostford. In a campaign, capture every site. Beat the clock and protect every village for extra stars.',graduateBtn]
  if(target.o===1)return [8,'Hold the village','Your soldiers entered the ruins. Keep them inside to rebuild the walls. Garrisoned troops regain health once repairs finish.']
  if(target.ruin)return [7,'Secure the ruins','The walls have fallen. Keep your squad nearby until the village changes hands.']
@@ -38,7 +38,7 @@ function lessonTarget(){
  return [0,'Prepare your keep','Select the glowing + beside Crown Keep. Castles have three plots, villages and towers have two.']
  }
  if(!team.some(u=>u.o===1)){
- if(marketSite===homeBase&&mode==='Realm')return [3,'Recruit a squad','Click Swordsman. One purchase hires nine soldiers. They wait inside the castle until you give an order.',findCard('Swordsman')]
+ if(marketSite===homeBase&&mode==='Recruit')return [3,'Recruit a squad','Click Swordsman. One purchase hires nine soldiers. They wait inside the castle until you give an order.',findCard('Swordsman')]
  return [2,'Open Crown Keep','Your army now has five squad slots. Click the highlighted castle to see its troops. Villages and mage towers have smaller rosters.']
  }
  if(!selected)return [4,'Select your soldiers','Click the sword above Crown Keep to select the entire squad. The colored ring shrinks as soldiers fall.']

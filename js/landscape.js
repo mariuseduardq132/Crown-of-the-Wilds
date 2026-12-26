@@ -139,6 +139,19 @@ function sceneryNoise(x,y,j){
  const n=Math.imul(Math.round(x*17)+307,374761393)^Math.imul(Math.round(y*23)+j*59,668265263)
  return ((n^n>>>13)>>>0)/4294967296
 }
+// A few tiny angular pebbles have a shadow, body and sunlit facet.
+// This is sprite-space only; they are not new objects or blockers.
+function sceneryPebble(g,x,y,w,h,p){
+ function facet(tone,...points){
+  g.fillStyle=tone;g.beginPath()
+  for(let i=0;i<points.length;i+=2){const a=x+points[i]*w,b=y+points[i+1]*h;i?g.lineTo(a,b):g.moveTo(a,b)}
+  g.closePath();g.fill()
+ }
+ facet(p[1]+'82',-.49,.18,.40,.12,.56,.35,.13,.56,-.40,.47)
+ facet(p[1]+'e5',-.50,.15,-.36,-.36,.04,-.60,.46,-.15,.50,.19,.10,.34,-.28,.31)
+ facet(p[2]+'e8',-.50,.15,-.36,-.36,.04,-.60,.46,-.15,.03,.10,-.29,.03)
+ facet('#fff4d454',-.36,-.36,.04,-.60,.30,-.31,-.02,-.29)
+}
 function sceneryContactFrame(realm,variant=0){
  const key=realm*4+variant
  if(sceneryContacts.has(key))return sceneryContacts.get(key)
@@ -148,11 +161,16 @@ function sceneryContactFrame(realm,variant=0){
  // Fine pieces of soil, roots and chipped stone form broken edges rather
  // than a uniform colored disk around the atlas cutout.
  for(let j=0;j<44;j++){
-  const a=sceneryNoise(realm,variant,j*4)*Math.PI*2,r=.24+.76*sceneryNoise(variant,realm,j*4+1)
+  const a=sceneryNoise(realm,variant,j*4)*Math.PI*2,t=sceneryNoise(variant,realm,j*4+1)
+  // Replace six existing flecks, rather than increase global vegetation
+  // density. Place the pebbles near the visible outer fringe of the root.
+  const pebble=j%8===0,r=pebble?.64+.25*t:.24+.76*t
   const x=64+Math.cos(a)*r*53,y=32+Math.sin(a)*r*25
-  const w=1.3+sceneryNoise(realm,variant,j*4+2)*4,h=.8+sceneryNoise(variant,realm,j*4+3)*1.7
+  const u=sceneryNoise(realm,variant,j*4+2),v=sceneryNoise(variant,realm,j*4+3)
+  if(pebble){sceneryPebble(g,x,y,4+u*4,2+v*3,p);continue}
+  const w=1.3+u*4,h=.8+v*1.7
   const tone=j%5===0?p[4]:j%3===0?p[2]:j%2?p[3]:p[1]
-  g.fillStyle=tone+(j%5===0?'65':j%3===0?'88':'9c')
+  g.fillStyle=tone+(j%5===0||j%3===0?'88':'9c')
   g.beginPath();g.moveTo(x-w,y);g.lineTo(x+w*.38,y-h);g.lineTo(x+w,y+.2);g.lineTo(x-w*.15,y+h);g.closePath();g.fill()
  }
  sceneryContacts.set(key,tile)
@@ -181,7 +199,7 @@ function sceneryFringe(g,x,y,r,realm,record=false){
   for(let j=0;j<5;j++){
    const dx=sceneryNoise(u,v,j*2)*1.8-.9,tip=-.32-.78*sceneryNoise(v,u,j*2+1),lit=j%3===0
    if(tuft&&(j===0||j===2||j===4))tuft.blades.push([dx,tip,lit])
-   g.fillStyle=p[lit?4:3]+'ae'
+   g.fillStyle=p[lit?4:3]+(lit?'c0':'ae')
    g.beginPath();g.moveTo(u-.075*size,v)
    g.quadraticCurveTo(u+(dx*.37-.035)*size,v+tip*size*.58,u+dx*size,v+tip*size)
    g.quadraticCurveTo(u+(dx*.42+.045)*size,v+tip*size*.57,u+.075*size,v+.065*size)
@@ -310,6 +328,16 @@ function scatterStone(g,trees,detail){
  }
 }
 const aprons=new Map()
+// Irregular, softened chips are static paint, sampled at the same positions
+// as the old rectangles. Phase changes the edge without advancing rand().
+function groundFleck(g,x,y,w,h,phase=0){
+ const n=.14*Math.sin(phase*7.3+x*1.7+y),a=x+w,b=y+h
+ g.beginPath();g.moveTo(x+w*.17,y+h*.24)
+ g.quadraticCurveTo(x+w*(.42+n),y-h*.12,a-w*.13,y+h*.18)
+ g.quadraticCurveTo(a+w*.08,y+h*.53,a-w*.2,b-h*.12)
+ g.quadraticCurveTo(x+w*.43,b+h*.09,x+w*.06,b-h*.21)
+ g.quadraticCurveTo(x-w*.06,y+h*.55,x+w*.17,y+h*.24);g.closePath();g.fill()
+}
 function courtyard(g,a){
  const {x,y,castle,tower}=a,w=castle?26:tower?15:19,p=geology[architecture(a)]
  g.save();g.translate(x,y);g.lineCap='round'
@@ -365,15 +393,15 @@ function courtyard(g,a){
  if(a.o)for(const lot of lots)if(lot.a===a){
  const dx=lot.x-x,dy=lot.y-y
  if(Math.sign(y-waterY(x))===Math.sign(lot.y-waterY(lot.x)))pathTo(dx,dy,true)
- softSpot(g,dx,dy,18,11,p[0]+'dd')
- softSpot(g,dx,dy,14,7,'#956a3fb0')
+ softSpot(g,dx,dy,18,11,p[0]+'9f')
+ softSpot(g,dx,dy,14,7,p[1]+'43')
  }
  softSpot(g,0,gateY,w*.65,5,dust+'93')
  for(const q of trails){
  for(let j=0;j<11;j++){
  const xx=q.x+(rand()-.5)*q.r*2,yy=q.y+(rand()-.5)*q.r*1.55
- g.fillStyle=['#69473139','#fff1c859','#e7c39360',p[1]+'45'][j%4]
- g.fillRect(xx,yy,.5+rand()*1.45,.3+rand()*.45)
+ g.fillStyle=[p[1]+'35',p[2]+'58',p[2]+'45',p[0]+'55'][j%4]
+ groundFleck(g,xx,yy,.5+rand()*1.45,.3+rand()*.45,j)
  }
  }
  // Irregular courses extend beyond the wall, with broken flags merging into the road.
@@ -386,12 +414,12 @@ function courtyard(g,a){
  if(edge>.84+rand()*.32)continue
  g.save();g.translate(xx,yy);g.rotate(-.015*xx+.12*(rand()-.5))
  const r=step*(.39+rand()*.1)
- g.globalAlpha=Math.min(.92,Math.max(.16,2.4-edge*2))
+ g.globalAlpha=Math.min(.88,Math.max(.04,(1-edge)*1.45+.16))
  slab(r)
  g.fillStyle=p[1];g.fill();g.translate(0,-.32)
  slab(r)
  g.fillStyle=rand()<.72?p[2]:'#ceb593';g.fill()
- g.fillStyle='#ffedbc95';g.fillRect(-r+.54,-.74,r*1.26,.24)
+ g.fillStyle='#ffedbc65';groundFleck(g,-r+.54,-.74,r*1.26,.24,row)
  g.restore()
  }
  }

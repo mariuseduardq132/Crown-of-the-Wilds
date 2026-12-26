@@ -3,7 +3,7 @@ const read=n=>fs.readFileSync(path.join(__dirname,'../js/'+n+'.js'),'utf8')
 const exists=fs.existsSync(path.join(__dirname,'../js/abilities.js'))
 function build(){
  assert.ok(exists,'Ability HUD module absent')
- function el(){const targets={};return {hidden:false,disabled:false,dataset:{},classList:{add(){},toggle(){}},style:{setProperty(){}},getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},innerHTML:'',querySelector(k){return targets[k]||(targets[k]=el())},textContent:''}}
+ function el(){const targets={};return {hidden:false,disabled:false,dataset:{},classList:{add(){},toggle(){}},style:{setProperty(k,v){this[k]=v}},getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},innerHTML:'',querySelector(k){return targets[k]||(targets[k]=el())},textContent:''}}
  const magic=el(),hint=el(),skillAction=el(),fieldTools={append(){},insertBefore(){}},stock=[100,18],team=[]
  const context=vm.createContext({document:{createElement:el},magic,hint,fieldTools,stock,selected:null,team,nodes:[],cue(){},end:false,paused:false,faction:0,time:0,readyAt:0,casting:false,transfer:false,state:{},gameLocale:{value:'en'},ui(){},run:false,dirty:false,dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)})
  vm.runInContext(read('abilities'),context)
@@ -56,4 +56,37 @@ test('original global spell cast still deducts 18 mana and recharges in 22 or 16
  context.time=22;context.state={branch:2,mastery:true};stock[1]=18
  run('spellUI();magic.onclick();cast({x:0,y:0});spellUI()')
  assert.equal(stock[1],0);assert.equal(team[0].hp,30);assert.equal(context.readyAt,38);assert.match(magic['aria-label'],/16s/)
+})
+
+test('cooldown ring uses the original 22/16s durations and never changes the mana badge',()=>{
+ const {context,magic,run}=build()
+ run('spellUI()')
+ assert.match(magic.innerHTML,/ability-meter/)
+ assert.equal(magic.style['--ability-progress'],'360.0deg')
+ context.readyAt=22;context.time=0;run('spellUI()');assert.equal(magic.style['--ability-progress'],'0.0deg')
+ context.time=11;run('spellUI()');assert.equal(magic.style['--ability-progress'],'180.0deg')
+ context.state={branch:2,mastery:true};context.readyAt=27;run('spellUI()');assert.equal(magic.style['--ability-progress'],'0.0deg')
+ context.time=19;run('spellUI()');assert.equal(magic.style['--ability-progress'],'180.0deg')
+})
+test('target and effect painter preserves exact boundaries, finite arcs and reduced motion',()=>{
+ const {context,run}=build(),radii=[]
+ context.g={save(){},restore(){},beginPath(){},arc(x,y,r){assert.ok([x,y,r].every(Number.isFinite)&&r>=0);radii.push(r)},fill(){},stroke(){},moveTo(){},lineTo(){}}
+ context.p={x:100,y:140}
+ run("drawAbilityField(g,p,'spell1',true,0,1,false,false,48)")
+ assert.equal(radii[0],48);assert.ok(radii.every(r=>r<=48))
+ radii.length=0;run("drawAbilityField(g,p,'spell1',true,0,3,false,false,48)")
+ assert.equal(radii[0],48);assert.ok(radii.every(r=>r<=48))
+ radii.length=0;run("drawAbilityField(g,p,'spell3',false,.3,1,false,false,48)")
+ assert.equal(radii[0],48);assert.ok(radii.length>2&&radii.every(r=>r<=48))
+ radii.length=0;run("drawAbilityField(g,p,'skill2',false,.3,1,true,false,55)")
+ assert.deepEqual(radii,[55])
+ radii.length=0;run("drawAbilityField(g,p,'spell1',false,1,1,false,false,48)")
+ assert.deepEqual(radii,[]);assert.deepEqual(context.p,{x:100,y:140})
+})
+test('spell boundary remains inclusive and nothing outside it changes',()=>{
+ const {context,stock,team,run}=build()
+ team.push({o:1,x:48,y:0,hp:3,max:30},{o:1,x:48.01,y:0,hp:3,max:30})
+ run('cast({x:0,y:0})')
+ assert.deepEqual(team.map(u=>u.hp),[17,3]);assert.equal(stock[1],0)
+ assert.equal(run('wave.radius'),48);assert.equal(run('wave.key'),'spell0')
 })

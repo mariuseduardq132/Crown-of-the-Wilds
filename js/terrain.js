@@ -5,7 +5,7 @@ function loadLand(i){
  if(i>=4&&!terrainTwo.src)terrainTwo.src='assets/textures/terrain/shores.webp'
 }
 const ROAD=22
-let pilotBase,detailTile,foreground=[],stableAt=0,lastCamera=''
+let groundBase,detailTile,foreground=[],stableAt=0,lastCamera=''
 const tracks=[],lastStep=new WeakMap(),propCache=new Map()
 let links,paths,ground,lanes
 const patterns=[
@@ -77,7 +77,7 @@ function placeGates(){
 
 function plan(){
  region=session==='Story'?regionAt(level,faction):{flow:1}
- pilotBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
+ groundBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
  channel=null;woodPlan=null;tributaryPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
  const coords=patterns[level%6],layoutFoe=campaignLayoutEnemy()
  nodes=coords.map(([x,y],i)=>({x:x+Math.round(9*Math.cos(faction*2+i)),y:y+Math.round(4*Math.sin(faction+i)),o:0,n:0,castle:[1,4,2,5][faction%4]==i||[1,4,2,5][layoutFoe%4]==i||i==3&&level%2==1}))
@@ -351,17 +351,25 @@ function tributaryCurrents(g,plan,now,small,medium,visible){
 
 function landscape(){
  detailTile=null;lastCamera=''
- const ground=document.createElement('canvas');ground.width=pilot()?1672:1920;ground.height=Math.round(ground.width*332/640)
- const g=ground.getContext('2d',{willReadFrequently:true});g.scale(ground.width/640,ground.height/332);paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g)
- if(pilot()){
-  propCache.clear()
-  pilotBase=document.createElement('canvas')
-  pilotBase.width=ground.width;pilotBase.height=ground.height
-  pilotBase.getContext('2d').drawImage(ground,0,0)
-  detailTile=null
- }
+ const ground=document.createElement('canvas')
+ // High uses the already-bounded screen backing ratio at normal zoom.
+ // This avoids upscaling a 1920px world on a 2560px desktop canvas.
+ // Mobile remains at most 1920px; never allocate an entire 3x world.
+ ground.width=Math.max(pilot()?1672:1920,quality.value==='High'?640*screenRatio():0)
+ ground.height=Math.round(ground.width*332/640)
+ const g=ground.getContext('2d',{willReadFrequently:true});g.scale(ground.width/640,ground.height/332);paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true)
+ if(pilot())propCache.clear()
  roadPaint(g)
  guardianTrailArt(g)
+ // Camera scale must not recreate the ground's color, road strokes or
+ // grain. Preserve this canonical underlay before native scenery is added.
+ // Low never needs the second surface or settled viewport tile.
+ groundBase=null
+ if(quality.value!=='Low'){
+  groundBase=document.createElement('canvas')
+  groundBase.width=ground.width;groundBase.height=ground.height
+  groundBase.getContext('2d').drawImage(ground,0,0)
+ }
  return ground
 }
 // A world-space pigment mask keeps intersections continuous even where three
@@ -452,10 +460,19 @@ function roadPaint(g){
   connected.add(a)
   const hub=road.find(p=>p.junction!=null)
   if(hub){
+   // The apron ends beneath the gate, not in a hard rounded road cap.
+   // The center line, three stroke widths and road graph are unchanged.
+   // A short feathered gravel fan merges the wide road's end into
+   // the narrow gate approach without adding a road or changing its mask.
+   g.save();g.translate(hub.x,hub.y);g.rotate(Math.atan2(a.y-hub.y,a.x-hub.x))
+   softSpot(g,3,0,11,10,roadMetals[architecture(a)]+'59')
+   g.restore()
+   g.save();g.lineCap='butt'
    g.beginPath();g.moveTo(a.x,a.y);g.lineTo(hub.x,hub.y)
-   for(const [width,colour] of [[15,'#54372847'],[12,surface],[8,'#fff0cc29']]){
+   for(const [width,colour] of [[15,'#54372836'],[12,surface],[8,'#fff0cc20']]){
     g.strokeStyle=colour;g.lineWidth=width;g.stroke()
    }
+   g.restore()
   }
  }
  let distance=0,next=7,row=0
@@ -470,11 +487,11 @@ function roadPaint(g){
  const fade=(1-next/reach)*Math.min(1,(11-Math.abs(y))*.4)
  const noise=.5+.5*Math.sin(j*51+i*13+row*19)
  if(noise>fade+.32)continue
- g.globalAlpha=fade*.86
- g.fillStyle='#58402c';g.fillRect(0,y-1.4,2.2,2.81)
+ g.globalAlpha=fade**1.25*.68
+ g.fillStyle='#58402c';groundFleck(g,0,y-1.4,2.2,2.81,row+i)
  g.fillStyle=cold?(noise>.4?'#b9bbc2':'#969ca7'):(noise>.4?'#cead88':'#b49371')
- g.fillRect(0,y-1.4,1.92,2.6)
- g.fillStyle='#fff0c994';g.fillRect(0,y-1.4,1.85,.38)
+ groundFleck(g,0,y-1.4,1.92,2.6,row+i)
+ g.fillStyle='#fff0c963';groundFleck(g,0,y-1.35,1.7,.32,row+i)
  }
  g.restore();row++;next+=2.24
  }
@@ -504,30 +521,30 @@ function roadPaint(g){
   const width=1+rand()*2.2
   g.fillStyle=verge[1]+'74'
   g.beginPath();g.ellipse(0,edge,width,.62,.18*side,0,7);g.fill()
-  g.fillStyle=verge[2]+'ae';g.fillRect(-width*.8,edge-.5,width*1.35,.46)
+  g.fillStyle=verge[2]+'82';groundFleck(g,-width*.8,edge-.5,width*1.35,.46,j)
  }
  // Road masonry and soil speckles reflect the local stone.
  if(j%2===0){
-  g.fillStyle=stone[1]+'55'
-  g.fillRect(0,side*7,d*.85,.85)
-  g.fillStyle=stone[2]+'a8';g.fillRect(0,side*7-.33,d*.78,.38)
+  g.fillStyle=stone[1]+'38'
+  groundFleck(g,0,side*7,d*.85,.85,j+side)
+  g.fillStyle=stone[2]+'66';groundFleck(g,0,side*7-.33,d*.78,.38,j+side)
  }
  const rut=side*4+.3*Math.sin(j*.5)
  g.fillStyle=stone[1]+'22';g.fillRect(0,rut,d+.2,1.1)
  g.fillStyle=stone[2]+'62';g.fillRect(0,rut+1,d,.4)
  for(let m=0;m<d*2;m++){
  const x=rand()*d,y=side*(ROAD/2-2+rand()*4),w=.4+rand()*1.7
- g.fillStyle='#49372b66';g.fillRect(x,y,w,w*.69)
+ g.fillStyle=stone[1]+'54';groundFleck(g,x,y,w,w*.69,m)
  if(m%4===0){
  g.fillStyle=geology[landAt(a.x,a.y)][3]+'88'
  g.beginPath();g.ellipse(x,y+side*1.6,w,w*.6,.2,0,7);g.fill()
  }
- g.fillStyle=m%2?'#e7d0acac':'#a48461aa';g.fillRect(x,y-.32,w,w*.53)
+ g.fillStyle=stone[m%2?2:0]+(m%2?'83':'77');groundFleck(g,x,y-.32,w,w*.53,m)
  }
  }
  g.restore()
  }
- for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*lane.length)];g.fillStyle=n%2?'#61462845':'#fff6d474';g.fillRect(q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6)}
+ for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*lane.length)];const soil=geology[landAt(q.x,q.y)];g.fillStyle=soil[n%2?1:2]+(n%2?'34':'58');groundFleck(g,q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6,n)}
  }
 }
 const goods=new Image()
@@ -583,64 +600,121 @@ function overlays(){
  }
  c.restore()
 }
+// Projectile presentation only. The existing ray pool, ttl, flight/duration
+// and all strike/damage processing stay untouched; samples use effect age.
+const projectileFrames=new Map(),projectileCurveScratch={},projectileHeadScratch={},projectileTailA={},projectileTailB={}
+function projectileCurve(f,out={}){
+ const arrow=f.arrow&&!f.engine
+ const y=f.y-(arrow?5.8:6),endY=f.ty-(arrow?5:6),dx=f.tx-f.x,dy=endY-y,distance=Math.hypot(dx,dy)
+ out.x=f.x;out.y=y;out.dx=dx;out.dy=dy;out.distance=distance;out.lift=distance<1?0:f.engine?59:clamp(distance*.50,7,39)
+ out.kind=f.engine?'siege':arrow?'arrow':'magic'
+ return out
+}
+function projectilePoint(curve,progress,out={}){
+ const t=clamp(progress,0,1),s=t===0||t===1?t:t+.055*Math.sin(Math.PI*t)
+ // Mild release ease gives a smooth path, but the existing normalized
+ // flight endpoints and exact arrival time are unchanged for every shot.
+ out.x=curve.x+curve.dx*s;out.y=curve.y+curve.dy*s-curve.lift*s*(1-s)
+ out.angle=Math.atan2(curve.dy+curve.lift*(2*s-1),curve.dx);out.progress=s
+ return out
+}
+function projectileTrailBudget(preset,count,mobile,motion){
+ if(!motion)return 0
+ if(preset==='Low')return 1
+ if(preset==='Medium'||count>(mobile?36:64))return 2
+ return mobile?3:4
+}
+function projectileTrailStart(curve,progress){
+ const r=clamp(progress,0,1),max=curve.kind==='arrow'?15:curve.kind==='siege'?10:14
+ return Math.max(0,r-Math.min(.24,max/Math.max(1,curve.distance)))
+}
+function projectileVisualScale(cssScale){return clamp(1.13/Math.max(.5,cssScale),.9,1.32)}
+function projectileTone(tone){return /^#[0-9a-f]{6}$/i.test(tone)?tone.toLowerCase():'#ffd38e'}
+// Small pre-rendered, contrast-balanced vector emblems. The same bounded
+// cache is shared by all active volleys; never rasterise a stamp per frame.
+function projectileStamp(kind,tone){
+ const color=projectileTone(tone),key=kind==='siege'?kind:kind+':'+color
+ if(projectileFrames.has(key))return projectileFrames.get(key)
+ if(projectileFrames.size>=24)projectileFrames.delete(projectileFrames.keys().next().value)
+ const tile=document.createElement('canvas');tile.width=96;tile.height=48
+ const g=tile.getContext('2d');g.translate(66,24);g.scale(6,6);g.lineCap=g.lineJoin='round'
+ if(kind==='arrow'){
+  g.strokeStyle='#291d24';g.lineWidth=1.78;g.beginPath();g.moveTo(-9.5,0);g.lineTo(.15,0);g.stroke()
+  g.strokeStyle='#ffe6a2';g.lineWidth=.87;g.stroke()
+  g.strokeStyle='#fff9e4';g.lineWidth=.38;g.beginPath();g.moveTo(-7.2,-.14);g.lineTo(-.8,-.14);g.stroke()
+  g.fillStyle='#fff6d6';g.strokeStyle='#563a28';g.lineWidth=.28;g.beginPath();g.moveTo(1.05,0);g.lineTo(-1.95,-1.26);g.lineTo(-1.45,0);g.lineTo(-1.95,1.26);g.closePath();g.fill();g.stroke()
+  g.fillStyle=color;g.strokeStyle='#36253b';g.lineWidth=.25
+  for(const side of [-1,1]){g.beginPath();g.moveTo(-6.7,0);g.lineTo(-9.1,side*1.25);g.lineTo(-10.35,side*.97);g.lineTo(-8.5,0);g.closePath();g.fill();g.stroke()}
+ }else if(kind==='siege'){
+  g.fillStyle='#322b2c';g.strokeStyle='#e1b66b';g.lineWidth=.52;g.beginPath();g.arc(0,0,2.48,0,7);g.fill();g.stroke()
+  g.fillStyle='#967c67';g.beginPath();g.ellipse(-.68,-.85,1.35,.71,-.45,0,7);g.fill()
+  g.fillStyle='#eed6ad';g.fillRect(-1.32,-1.13,1.38,.48)
+ }else{
+  const glow=g.createRadialGradient(0,0,0,0,0,3.5)
+  glow.addColorStop(0,'#fff9d8');glow.addColorStop(.34,color);glow.addColorStop(.57,color+'b0');glow.addColorStop(1,color+'00');g.fillStyle=glow;g.fillRect(-3.5,-3.5,7,7)
+  g.strokeStyle='#221a32';g.lineWidth=.48;g.beginPath();g.arc(0,0,1.91,0,7);g.stroke()
+  g.fillStyle='#fffbe7';g.beginPath();g.arc(-.14,-.16,1.47,0,7);g.fill()
+ }
+ projectileFrames.set(key,tile);return tile
+}
+function projectileTrail(g,curve,r,tone,steps,scale){
+ if(!steps||r<=.004)return
+ const tail=projectileTrailStart(curve,r),span=r-tail,color=curve.kind==='arrow'?'#ffe7a8':curve.kind==='siege'?'#c2a081':projectileTone(tone)
+ projectilePoint(curve,tail,projectileTailA)
+ for(let i=1;i<=steps;i++){
+  const p=projectilePoint(curve,tail+span*i/steps,projectileTailB),q=projectileTailA,t=i/steps
+  // Successive samples follow the same curved trajectory rather than a
+  // long detached tangent. No fragment can precede the initial release.
+  g.globalAlpha=(curve.kind==='magic'?.73:.48)*t*t;g.strokeStyle=curve.kind==='magic'&&i===steps?'#eefcff':color;g.lineWidth=(curve.kind==='magic'?1.68:curve.kind==='siege'?1.16:.82)*scale*(.48+.52*t)
+  g.beginPath();g.moveTo(q.x,q.y);g.lineTo(p.x,p.y);g.stroke()
+  q.x=p.x;q.y=p.y
+ }
+ g.globalAlpha=1
+}
+function projectileImpact(g,f,x,y,r,scale,steps,motion,angle=0){
+ const t=clamp(r,0,1),fade=(1-t)*(1-t*.37),ease=1-(1-t)*(1-t),kind=f.engine?'siege':f.arrow&&f.ranged?'arrow':f.ranged?'magic':'melee',color=projectileTone(f.k)
+ const rich=motion&&quality.value==='High'&&fx.length<=(touchPlots.matches?36:64)
+ if(rich&&kind==='magic'){
+  g.save();g.globalCompositeOperation='screen';g.globalAlpha=fade*.46;bloomSpot(g,x,y,5.5+2*ease,5.5+2*ease,color);g.restore()
+ }
+ const radius=(kind==='siege'?2.2+5.7*ease:1.3+4.0*ease)*scale
+ // A crisp, expanding double-ring remains visible on Low and quiet motion.
+ g.globalAlpha=fade*.72;g.strokeStyle='#251b28';g.lineWidth=1.45*scale;g.beginPath();g.arc(x,y,radius,0,7);g.stroke()
+ g.strokeStyle=kind==='magic'?color:'#ffdf98';g.lineWidth=.76*scale;g.stroke()
+ g.globalAlpha=fade*.87;g.fillStyle='#fff8dd';g.beginPath();g.arc(x,y,(.52+1.28*(1-t))*scale,0,7);g.fill()
+ if(motion&&quality.value!=='Low'&&steps){
+  const count=steps>=3?5:3,length=(kind==='siege'?5.2:3.7)*scale
+  g.globalAlpha=fade*.8;g.strokeStyle=kind==='magic'?color:'#fff0b5';g.lineWidth=.64*scale
+  g.beginPath()
+  for(let i=0;i<count;i++){
+   const a=kind==='arrow'?angle+(i-(count-1)*.5)*.72:angle+i*2.399963,dx=Math.cos(a),dy=Math.sin(a),start=(1.25+4.3*ease)*scale
+   g.moveTo(x+dx*start,y+dy*start);g.lineTo(x+dx*(start+length*(1-t*.55)),y+dy*(start+length*(1-t*.55)))
+  }
+  g.stroke()
+ }
+}
 function strikeArt(f){
- const duration=f.duration||.35,flight=f.ranged?(f.flight||.21):0
- const age=clamp(duration-f.ttl,0,duration),t=age/duration
- const endY=f.ty-(f.arrow?4:6)
- c.save();c.lineCap='round';c.strokeStyle=f.k;c.fillStyle='#ffeca3';c.lineWidth=1.5
+ const duration=f.duration||.35,flight=f.ranged?(f.flight||.21):0,age=clamp(duration-f.ttl,0,duration),t=age/duration
+ const scale=projectileVisualScale((map.clientWidth||640)*view.z/640),motion=pilotMotion(),steps=projectileTrailBudget(quality.value,fx.length,touchPlots.matches,motion)
  if(f.ranged){
- const r=age/flight
- if(r<1){
- const dx=f.tx-f.x,startY=f.y-(f.arrow?4:6),dy=endY-startY
- const lift=f.engine?59:clamp(Math.hypot(dx,dy)*.44,6,36)
- if(f.arrow||f.engine){
- c.save()
- c.translate(f.x+dx*r,startY+dy*r-lift*r*(1-r))
- c.rotate(Math.atan2(dy+lift*(2*r-1),dx))
- if(quality.value!=='Low'){
- c.lineWidth=f.engine?2:.78;c.strokeStyle=f.engine?'#bb98777a':'#ffe6a697'
- c.beginPath();c.moveTo(-2,0);c.lineTo(-Math.min(r*90,f.engine?9:13),0);c.stroke()
+  const curve=projectileCurve(f,projectileCurveScratch)
+  if(age<flight){
+   const r=age/flight,p=projectilePoint(curve,r,projectileHeadScratch)
+   if(!lightVisible(p.x,p.y,24*scale))return
+   c.save();c.lineCap='round';projectileTrail(c,curve,r,f.k,steps,scale)
+   c.translate(p.x,p.y);c.rotate(p.angle);c.drawImage(projectileStamp(curve.kind,f.k),-11*scale,-4*scale,16*scale,8*scale);c.restore();return
+  }
+  const p=projectilePoint(curve,1,projectileHeadScratch)
+  if(!lightVisible(p.x,p.y,13*scale))return
+  c.save();c.lineCap='round';projectileImpact(c,f,p.x,p.y,clamp((age-flight)/Math.max(.001,duration-flight),0,1),scale,steps,motion,p.angle);c.restore();return
  }
- if(f.engine){
- c.fillStyle='#392d28';c.beginPath();c.arc(0,0,2.1,0,7);c.fill()
- c.fillStyle='#bc9565';c.fillRect(-1.35,-1.2,1.9,.8)
- }else{
- c.strokeStyle='#321e15';c.lineWidth=1.18
- c.beginPath();c.moveTo(-7,0);c.lineTo(0,0);c.stroke()
- c.strokeStyle='#f6cc83';c.lineWidth=.46;c.stroke()
- c.fillStyle='#fff7d6';c.beginPath();c.moveTo(.4,0);c.lineTo(-2,-1.08);c.lineTo(-1.6,0);c.lineTo(-2,1.08);c.fill()
- c.fillStyle=f.k
- for(const sign of [-1,1]){
- c.beginPath();c.moveTo(-5,0);c.lineTo(-7,sign*1.1);c.lineTo(-8,sign*.91);c.lineTo(-7,0);c.fill()
- }
- }
- c.restore()
- }else for(let i=0;i<6;i++){
- const s=Math.max(0,r-i*.038)
- c.globalAlpha=1-i/6;c.beginPath();c.arc(f.x+dx*s,startY+dy*s-lift*s*(1-s),2-i*.26,0,7);c.fillStyle=i?f.k:'#fff2a1';c.fill()
- }
- }
- }else{
- const angle=Math.atan2(f.y-f.ty,f.x-f.tx)
- c.globalAlpha=(1-t)*.9
- c.translate(f.tx,f.ty-6);c.rotate(angle+t*1.6-.8)
- c.beginPath();c.arc(0,0,6,-.83,.78);c.arc(0,.8,5.25,.78,-.83,true)
- c.fillStyle='#fff5cd';c.fill()
- c.rotate(-angle-t*1.6+.8);c.translate(-f.tx,6-f.ty)
- }
- const r=(age-flight)/(duration-flight)
- if(r>=0&&quality.value!=='Low'){
- if(quality.value==='High'&&f.ranged&&!f.arrow&&!f.engine&&fx.length<=(touchPlots.matches?36:64)){
-  c.save();c.globalCompositeOperation='screen';c.globalAlpha=(1-r)*.48
-  bloomSpot(c,f.tx,endY,5.5+2*r,5.5+2*r,f.k);c.restore()
- }
- c.globalAlpha=(1-r)*.58;c.fillStyle=f.k
- c.beginPath();c.arc(f.tx,endY,1+3*r,0,7);c.fill()
- c.fillStyle='#fff9dc';c.beginPath();c.arc(f.tx,endY,1.75*(1-r),0,7);c.fill()
- }
- if(r>=0){c.globalAlpha=1-r;c.strokeStyle='#ffe593';c.lineWidth=.68
- for(let i=0;i<5;i++){let x=Math.cos(i*2.7+f.tx),y=Math.sin(i*2.7+f.tx);c.beginPath();c.moveTo(f.tx+x*r*8,endY+y*r*8);c.lineTo(f.tx+x*(r*8+3),endY+y*(r*8+3));c.stroke()}}
- c.restore()
+ // Existing melee crescent, with a contrasting border and continuous ease.
+ const x=f.tx,y=f.ty-6
+ if(!lightVisible(x,y,13*scale))return
+ const angle=Math.atan2(f.y-f.ty,f.x-f.tx),sweep=t+.055*Math.sin(t*Math.PI)
+ c.save();c.lineCap='round';c.save();c.translate(x,y);c.rotate(angle+sweep*1.6-.8);c.scale(scale,scale);c.globalAlpha=(1-t)*.87
+ c.beginPath();c.arc(0,0,6.3,-.83,.78);c.arc(0,.8,5.32,.78,-.83,true);c.closePath();c.fillStyle='#fff5cd';c.fill();c.strokeStyle='#48312b';c.lineWidth=.5;c.stroke();c.restore()
+ projectileImpact(c,f,x,y,t,scale*.85,steps,motion,angle);c.restore()
 }
 map.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
@@ -708,7 +782,7 @@ const spellTips=['Restore 14 HP to nearby allies and settlements','Freeze enemy 
 let readyAt=0,casting=false,pointer=null,wave=null
 function spellUI(){
  const left=Math.max(0,Math.ceil(readyAt-time))
- const spell=renderAbility(magic,'spell'+faction,spells[faction],spellTips[faction],18,left,end||paused||(!casting&&(left>0||stock[1]<18)),casting)
+ const spell=renderAbility(magic,'spell'+faction,spells[faction],spellTips[faction],18,left,end||paused||(!casting&&(left>0||stock[1]<18)),casting,state.branch==2&&state.mastery?16:22)
  if(magic.getAttribute('aria-pressed')!==String(casting))magic.setAttribute('aria-pressed',String(casting))
  updateSquadAbility()
  if(casting)hint.textContent=spell.label+' · '+spell.description+' · '+(abilityLanguage()?'Atinge zona țintă':'Tap a target area')
@@ -718,7 +792,7 @@ function cast(p){
  if(time<readyAt||stock[1]<18||paused||end)return
  const targets=[...team,...nodes].filter(a=>dist(a,p)<=48&&([0,5,6].includes(faction)?a.o===1:a.o>1))
  if(!targets.some(a=>faction==4?a.castle!=null:[1,6,7].includes(faction)?a.hp!=null:true)){hint.textContent='No valid targets here. '+spellTips[faction];return}
- run=true;cue(1);stock[1]-=18;readyAt=time+(state.branch==2&&state.mastery?16:22);wave={...p,start:time};casting=false
+ run=true;cue(1);stock[1]-=18;readyAt=time+(state.branch==2&&state.mastery?16:22);wave={...p,start:time,key:"spell"+faction,radius:48};casting=false
  for(let a of targets){
  if(faction==4&&a.castle!=null)a.n=Math.max(.5,a.n-15)
  if(faction==5&&a.hp!=null){a.hp=Math.min(a.max,a.hp+10);a.slow=a.frozen=a.poison=0}
@@ -734,6 +808,8 @@ function cast(p){
 }
 function cursor(e){const q=local(e);return {x:view.x+q.x/view.z,y:view.y+q.y/view.z}}
 map.addEventListener('pointermove',e=>pointer=cursor(e))
+// Show exact aim on touch-down before the existing pointer-up cast.
+map.addEventListener('pointerdown',e=>{if(casting&&e.button===0)pointer=cursor(e)})
 map.onpointerleave=()=>pointer=null
 let previewPath
 function movePreview(source,p){
@@ -761,15 +837,11 @@ function tactics(){
  }
  }
  if(selected&&!grouping){c.strokeStyle='#fff9';c.beginPath();c.arc(selected.x,selected.y,selected.range,0,7);c.stroke()}
- const p=casting?pointer:wave
- if(p&&(casting||time-p.start<1)){
- c.globalAlpha=casting?.65:1-(time-p.start)
- c.fillStyle=tones[faction]+'44';c.strokeStyle=tones[faction];c.lineWidth=1.5
- c.beginPath();c.arc(p.x,p.y,48,0,7);c.fill();c.stroke()
- for(let j=0;j<16;j++){let t=j*Math.PI/8+time,r=casting?45:48*(time-p.start);c.fillStyle='#fff7ca';c.fillRect(p.x+Math.cos(t)*r,p.y+Math.sin(t)*r,2,2)}
- }
+ if(!casting&&wave&&time-wave.start<1)drawAbilityField(c,wave,wave.key||'spell'+faction,false,time-wave.start,view.z,quieterMotion.matches,quality.value==='Low',wave.radius||48)
  c.restore()
 }
+// The targeting guide is UI, not hidden-unit information; draw it over the fog.
+function abilityTargetPreview(){if(casting&&pointer)drawAbilityField(c,pointer,'spell'+faction,true,0,view.z,quieterMotion.matches,quality.value==='Low',48)}
 function draw(){
  refreshLands()
  const ratio=screenRatio()
@@ -789,7 +861,7 @@ function draw(){
  c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
  treeArt(c,p,true);c.restore()}
  cloudPass();groundMistPass();sunAndRiver();tactics();destinationArt();drawPlots();guardianArt()
- drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
+ drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();abilityTargetPreview();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w,realmArt=false){
  if(realmArt&&typeof drawWildsArt==='function'&&drawWildsArt(g,wildsArtColumn(i),3,x,y,w))return
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
@@ -926,19 +998,30 @@ function screenRatio(){
 }
 quality.addEventListener('change',()=>{
  propCache.clear();detailTile=null;cachedScenery=null;tracks.length=0
+ if(quality.value==='Low')groundBase=null
+ else if(!groundBase)ground=null
  if(typeof loop==='function')loop.still=false
 })
 // At overview scale cache distant scenery with the static ground. Fall back
 // to sorted props when a unit actually needs to pass behind one.
 let cachedScenery=null
-// Native-source close zoom: redraw only an idle High-quality viewport or
-// a deeply zoomed Medium viewport from the existing terrain and procedural
-// decoration, not a 3x whole-world map. Medium waits longer to settle.
-// This avoids enlarging a previously downsampled tree, road or stream tile.
+// Native-source close zoom: sharpen scenery in an idle viewport without
+// repainting the underlying soil and roads in camera coordinates. Preserve
+// their exact sampled detail and use the same preset resampling on both
+// sides of the cache switch. Only the scenery receives the native bake.
+function paintZoomScenery(g){
+ const saved=seed
+ try{
+  g.imageSmoothingQuality=quality.value.toLowerCase()
+  g.drawImage(groundBase,0,0,640,332)
+  g.imageSmoothingQuality='high'
+  decorate(g,true)
+ }finally{seed=saved}
+}
 function drawZoomGround(scale){
  c.imageSmoothingQuality=quality.value.toLowerCase()
  const threshold=quality.value==='High'?1.8:quality.value==='Medium'?2.35:Infinity
- if(view.z<threshold||fadingGround){
+ if(view.z<threshold||fadingGround||!groundBase){
   if(view.z<threshold)detailTile=null
   c.drawImage(ground,0,0,640,332);return
  }
@@ -948,10 +1031,9 @@ function drawZoomGround(scale){
  if(now>=stableAt&&detailTile?.key!==key){
   const tile=detailTile?.tile||document.createElement('canvas')
   tile.width=map.width;tile.height=map.height
-  const g=tile.getContext('2d',{willReadFrequently:true}),saved=seed
+  const g=tile.getContext('2d')
   g.setTransform(scale,0,0,scale,-x*scale,-y*scale)
-  g.imageSmoothingQuality='high'
-  try{paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true);roadPaint(g);guardianTrailArt(g);decorate(g,true)}finally{seed=saved}
+  paintZoomScenery(g)
   detailTile={key,tile}
  }
  if(detailTile?.key===key){c.save();c.resetTransform();c.drawImage(detailTile.tile,0,0);c.restore()}
@@ -963,19 +1045,15 @@ function drawPilotGround(scale){
  const key=[x,y,scale].join('/')
  if(key!==lastCamera){lastCamera=key;stableAt=performance.now()+120}
  // Only repaint once the camera settles. Never allocate a full 3x world.
- if(quality.value!=='Low'&&performance.now()>=stableAt&&detailTile?.key!==key&&pilotBase&&!fadingGround){
+ if(quality.value!=='Low'&&performance.now()>=stableAt&&detailTile?.key!==key&&groundBase&&!fadingGround){
   const tile=detailTile?.tile||document.createElement('canvas')
   tile.width=map.width;tile.height=map.height
-  const g=tile.getContext('2d'),saved=seed
+  const g=tile.getContext('2d')
   g.setTransform(scale,0,0,scale,-x*scale,-y*scale)
   g.imageSmoothingQuality='high'
   const staticProps=new Set()
   if(scale<=2.65)g.drawImage(ground,0,0,640,332)
-  else{
-   if((quality.value==='High'&&z>=1.8)||(quality.value==='Medium'&&z>=2.35)){paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true)}
-   else g.drawImage(pilotBase,0,0,640,332)
-   try{roadPaint(g);guardianTrailArt(g);decorate(g,true)}finally{seed=saved}
-  }
+  else paintZoomScenery(g)
   if(z===1){
    for(const p of foreground.slice().sort((a,b)=>a.foot-b.foot)){
     if(p.realm==null&&p.w>=30&&!p.cluster)continue

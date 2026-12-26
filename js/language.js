@@ -15,7 +15,7 @@ const romanian={
  'Music volume':'Volum muzică','Sound effects':'Efecte sonore','Graphics quality':'Calitate grafică','High':'Ridicată','Medium':'Medie','Low':'Scăzută',
  'Menu animations':'Animații în meniu','System':'Sistem','On':'Pornite','Off':'Oprite','Frame limit':'Limită FPS','Unlimited':'Fără limită',
  'Difficulty':'Dificultate','Easy':'Ușor','Hard':'Greu','Nightmare':'Coșmar','Hide distant enemy troops':'Ascunde inamicii îndepărtați','Show FPS':'Afișează FPS','Done':'Gata',
- 'Minimap':'Minihartă','Fit':'Încadrare','Recruit':'Recrutare','Realm':'Regat','Build':'Construiește','Garrison':'Garnizoană','All':'Toate',
+ 'Minimap':'Minihartă','Fit':'Încadrare','Recruit':'Recrutare','National troops':'Trupe naționale','Guild specialists':'Specialiști ai breslei','Realm':'Regat','Build':'Construiește','Garrison':'Garnizoană','All':'Toate',
  '‹ Main Menu':'‹ Meniu','Choose Your Campaign':'Alege campania','‹ Campaigns':'‹ Campanii','Close':'Închide','Campaign map':'Harta campaniei','Royal Council':'Consiliul regal',
  'Choose a kingdom. Each nation fights on its home continent.':'Alege un regat. Fiecare națiune luptă pe continentul său.',
  'Complete 12 Human levels':'Termină 12 niveluri ale oamenilor',

@@ -1,7 +1,7 @@
 #awakening{position:absolute;inset:0;z-index:3000;display:grid;place-items:center;background:radial-gradient(ellipse,#553122,#140e12 72%);font-family:Georgia,serif;color:#391e12;touch-action:manipulation;cursor:pointer}
 #awakening[hidden]{display:none}
 .folio{width:min(92%,145vh);aspect-ratio:1.88;display:flex;position:relative;perspective:1600px;container-type:inline-size;background:#371913;outline:4px double #b98941;box-shadow:0 0 0 10px #3a1c14,0 16px 35px #000b}
-.folio .scene,.folio article,.folio .leaf:after{width:50%;box-sizing:border-box;position:relative;background:url(../assets/awakening/15.webp) center/100% 100%;box-shadow:inset 0 0 22px #49200477,0 3px #ab773e,0 5px #e4be79,0 7px #835232}
+.folio .scene,.folio article{width:50%;box-sizing:border-box;position:relative;background:url(../assets/awakening/15.webp) center/100% 100%;box-shadow:inset 0 0 22px #49200477,0 3px #ab773e,0 5px #e4be79,0 7px #835232}
 .folio .scene{display:grid;place-items:center;overflow:hidden}
 .folio img,.folio aside{position:absolute;width:89%;height:84%;object-fit:cover;object-position:center;box-shadow:0 0 0 2px #623619,0 0 0 4px #b78946,inset 0 0 15px #110805;overflow:hidden}
 .folio aside:before,.folio aside:after{content:'';position:absolute;inset:20% -45% -20%;background:radial-gradient(ellipse,#ffedd451,transparent 58%);animation:drift 10s alternate infinite ease-in-out}
@@ -16,10 +16,14 @@
 #awakening button{background:linear-gradient(#8b3920,#461414);color:#ffe8ac;border:3px double #dca35a;border-radius:5px;font:bold max(12px,1.52cqw) Georgia;padding:1cqw 2cqw;box-shadow:0 3px 6px #42130077}
 #awakening .advance{animation:litSeal 2s alternate infinite}
 #awakening .omit{position:absolute;right:2%;top:2%;font-size:clamp(12px,1.5vw,19px);padding:6px 16px}
-.folio .leaf{position:absolute;inset:0 0 0 50%;transform-origin:left;transform-style:preserve-3d;pointer-events:none}
-.folio .leaf article,.folio .leaf:after{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden}
-.folio .leaf article{padding:10%}
-.folio .leaf:after{content:'';transform:rotateY(180deg)}
+/* Two opaque faces on a single perspective leaf. Never animate a filter
+   or opacity on the leaf: those grouping properties flatten preserve-3d. */
+.folio .leaf{position:absolute;inset:0 0 0 50%;z-index:3;transform-origin:left center;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;pointer-events:none}
+.folio .leaf-front,.folio .leaf-back{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.folio .leaf-front{padding:10% 10.4%;transform:translateZ(.15px)}
+.folio .leaf-back{transform:rotateY(180deg) translateZ(.15px)}
+.folio .leaf .advance{animation:none}
+.folio .leaf-front:after,.folio .leaf-back:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#3b1e1220,transparent 9%,transparent 92%,#3b1e1218)}
 #awakening.still *,#awakening.still aside:before,#awakening.still aside:after{animation:none}
 @keyframes litSeal{to{box-shadow:0 0 16px #db8217}}
 @keyframes drift{from{transform:translateX(-22%)}to{transform:translateX(24%)}}
