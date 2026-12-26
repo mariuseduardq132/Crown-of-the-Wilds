@@ -170,6 +170,11 @@ function report(){
 // A bit per army lets occupation and first-capture rewards share the same IDs.
 function frontierCourts(){
  if(typeof sideMission!=='undefined'&&sideMission>=0)return
+ if(wildsMonsterDuel(level,faction)&&enemy===3){
+  // Reuse the ordinary two-sided front; keep only the player and Monsters.
+  for(const a of nodes)a.realm=a.o===1?faction:enemy
+  return
+ }
  const rivals=localRivals(level,faction)
  if(rivals.length<2)return
  const nations=[faction,enemy,...rivals.filter(n=>n!==enemy)]

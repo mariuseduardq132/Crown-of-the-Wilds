@@ -194,16 +194,17 @@ woodland.src='assets/models/scenery/woodland.webp'
 const flora=[[0,1,2,3],[4,5,6,7],[8,9],[13,13,14],[14],[10,11],[15,14],[1,3]]
 function treeArt(g,p,animated=false){
  const {x,y,w}=p
- const species=flora[p.biome??landAt(x,y+w*.33)],i=species[Math.floor(x*19+y*23+10000)%species.length]
+ const biome=p.biome??landAt(x,y+w*.33),species=flora[biome],i=species[Math.floor(x*19+y*23+10000)%species.length]
  const unit=woodland.width/4
  const left=animated?-w/2:x-w/2,top=animated?-w*.98:y-w*.62
- if(p.biome===7){g.save();g.filter='hue-rotate(135deg) saturate(.8) brightness(1.37)'}
+ if(biome===7){g.save();g.filter='hue-rotate(135deg) saturate(.8) brightness(1.37)'}
  if(unit){
-  const light=[1,7].includes(p.biome)?'#deefff1c':'#ffeab21f'
-  const tree=sceneryFrame(woodland,i+':'+Number(p.biome===7),(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28')
+  const light=[1,7].includes(biome)?'#deefff1c':'#ffeab21f'
+  const groundColour=geology[biome][biome===0||biome===5?3:0]
+  const tree=sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.85)
   g.drawImage(tree,left,top,w,w)
  }
- if(p.biome===7)g.restore()
+ if(biome===7)g.restore()
 
 }
 const stoneBridge=new Image()

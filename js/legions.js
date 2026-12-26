@@ -1,4 +1,33 @@
 const atlasCache=new Map()
+// Keep the old 76px miniature for overview/Low and use larger, discrete
+// cache buckets only when a troop really occupies more backing pixels.
+function troopTextureSize(preset,pixels){
+ if(preset==='Low')return 76
+ if(preset==='Medium')return pixels>80?152:76
+ return pixels>152?228:pixels>65?152:76
+}
+function troopTextureFilter(preset,scale,count){
+ if(preset==='Low')return 'low'
+ // High-resolution art already carries the detail; avoid a costly high
+ // quality resample per soldier on crowded frames.
+ if(preset==='High')return scale>=3&&count<=60?'medium':'low'
+ return scale>=4&&count<=24?'medium':'low'
+}
+function retainMiniature(key,im){
+ atlasCache.set(key,im)
+ if(im.width<=76)return
+ // Only detailed tiers consume this separate 12 MiB RGBA budget. Use the
+ // same Map so all existing art-arrival invalidations clear every tier.
+ const budget=12*1024*1024
+ let bytes=0
+ for(const c of atlasCache.values())if(c.width>76)bytes+=4*c.width*c.height
+ if(bytes<=budget)return
+ for(const [id,c] of atlasCache){
+  if(id===key||c.width<=76)continue
+  atlasCache.delete(id);bytes-=4*c.width*c.height
+  if(bytes<=budget)break
+ }
+}
 const marchArt=['wilds','shores','hosts'].map(name=>{
  const img=new Image()
  img.fetchPriority="low"
@@ -63,30 +92,51 @@ function uniform(g,u,axis,nation){
  }
  return true
 }
-function miniature(u){
+function miniature(u,size=76){
  const nation=u.nation??u.banner??(u.o===1?faction:enemy)
  const axis=u.heading==='north'?2:u.heading==='south'?3:Number(u.face>0)
- const key=((((u.skin??u.i)*16+nation)*8+classOf(u))*2+Number(!!u.guard))*8+axis*2+Number(u.face>0)
- if(atlasCache.has(key))return atlasCache.get(key)
- const im=document.createElement('canvas');im.width=im.height=76
+ const side=size===228?228:size===152?152:76,scale=side/76
+ const uniformKey=((((u.skin??u.i)*16+nation)*8+classOf(u))*2+Number(!!u.guard))*8+axis*2+Number(u.face>0)
+ const key=uniformKey*3+scale-1
+ const cached=atlasCache.get(key)
+ if(cached){
+  // Refresh only the close-up entries; overview lookups stay cheap.
+  if(side>76){atlasCache.delete(key);atlasCache.set(key,cached)}
+  return cached
+ }
+ const im=document.createElement('canvas');im.width=im.height=side
  const g=im.getContext('2d')
- g.translate(38,38)
+ g.translate(side/2,side/2);if(scale!==1)g.scale(scale,scale)
+ if(side>76)g.imageSmoothingQuality='high'
  if(u.engine){
  g.scale(u.face,1);siegeSprite(g,nation,-37,-37,74)
- if(siegeAtlas.naturalWidth)atlasCache.set(key,im)
+ if(siegeAtlas.naturalWidth)retainMiniature(key,im)
  return im
  }
- if(uniform(g,u,axis,nation)){atlasCache.set(key,im);return im}
+ if(uniform(g,u,axis,nation)){retainMiniature(key,im);return im}
  if(u.heading==='north'||u.heading==='south'){
  drawAxial(g,u,nation,u.heading==='north')
- atlasCache.set(key,im);return im
+ retainMiniature(key,im);return im
  }
  g.scale(u.face,1)
- g.shadowColor='#fff6d0';g.shadowBlur=4
+ g.shadowColor='#fff6d0';g.shadowBlur=4*scale
  g.filter='brightness(1.2) saturate(1.16)'
  portrait(g,u.skin||u.i,-35,-35,70)
- if(sheet.naturalWidth&&folk.naturalWidth&&newArt.naturalWidth&&nationals.naturalWidth)atlasCache.set(key,im)
+ if(sheet.naturalWidth&&folk.naturalWidth&&newArt.naturalWidth&&nationals.naturalWidth)retainMiniature(key,im)
  return im
+}
+// Visual-only pose blending: the accepted-distance gait stays authoritative.
+// A smooth amplitude transition, rather than a hard switch between unrelated
+// angles at pace .05, makes stops, starts and brief collision pauses softer.
+function troopMotionPose(phase,gait,seconds,role,pace,cycle,engine,quiet,staticPose,pose={}){
+ if(staticPose){pose.beat=pose.stride=pose.swing=pose.idle=pose.blend=pose.rise=0;pose.quiet=true;return pose}
+ const beat=Number.isFinite(gait)?gait:phase,stride=Math.sin(beat)
+ const amount=clamp(pace/.32,0,1),blend=amount*amount*(3-2*amount)
+ const idle=quiet||blend===1?0:Math.sin(phase+seconds*(2.4+role*.19))
+ pose.beat=beat;pose.stride=stride;pose.idle=idle;pose.blend=blend;pose.quiet=quiet
+ pose.swing=idle+(stride-idle)*blend
+ pose.rise=(1-blend)*idle*(engine?0:.1)+blend*pace*2*stride*stride*cycle
+ return pose
 }
 function drawRanks(){
  drawn=0
@@ -95,6 +145,7 @@ function drawRanks(){
  // Interleave sprites by ground contact. Keep original indices for selections.
  const sites=nodes.map((a,i)=>({a,i,foot:a.y+(a.ruin?0:a.castle?8:5)})).sort((a,b)=>a.foot-b.foot)
  const demo=pilot(),motion=pilotMotion(),animated=demo&&motion
+ const pixelScale=map.width*view.z/640,spriteQuality=troopTextureFilter(quality.value,pixelScale,list.length)
  if(demo){
   for(const p of foreground)if(!cachedScenery?.has(p)&&p.x+p.w>view.x&&p.x-p.w<right&&p.foot+p.w*.15>view.y&&p.foot-p.w<bottom)sites.push(p)
   sites.sort((a,b)=>a.foot-b.foot)
@@ -109,19 +160,20 @@ function drawRanks(){
    const {a,i}=p
    drawSettlement(a,i)
   }
-  c.imageSmoothingQuality='low'
+  c.imageSmoothingQuality=spriteQuality
  }
- const shade=Math.sin(time*.035)*1.5
- c.imageSmoothingQuality='low'
+ // Reuse a single transient pose per draw, not one allocation per soldier.
+ const shade=Math.sin(time*.035)*1.5,poseScratch={}
+ c.imageSmoothingQuality=spriteQuality
  for(let u of list){
  paintUntil(u.y)
  let k=colors[u.o]
  const z=u.engine?12:u.boss?19:u.veterancy===3?8.1:7.25
- const pace=u.frozen>time?0:u.pace||0
+ const pace=u.frozen>time||!Number.isFinite(u.pace)?0:clamp(u.pace,0,1)
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
- const beat=demo&&!animated?0:walking?(u.gait??u.phase):u.phase+time*(2.4+role*.19)
  const cycle=u.engine?.05:role===4?.38:running?.31:.21
- const rise=demo&&!animated?0:walking?pace*(1-Math.cos(beat*2))*cycle:Math.sin(beat)*(u.engine?0:.1)
+ const pose=troopMotionPose(u.phase,u.gait,time,role,pace,cycle,u.engine,!motion||u.frozen>time,demo&&!animated,poseScratch)
+ const {beat,rise}=pose
  const age=time-(u.lastAttack??-1)
  const prep=time-u.aimTime<.08&&u.cd>0?clamp(1-u.cd/(role===1?.32:.2),0,1):0
  const wind=demo&&!animated?0:prep*prep*(3-2*prep)
@@ -130,7 +182,7 @@ function drawRanks(){
  const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
  const impact=clamp(u.hit/.15,0,1)
  const aimX=u.aimX??u.face,aimY=u.aimY||0
- const sway=walking?Math.sin(beat)*pace*(animated?.32:.16)+(motion?(u.laneShift||0):0):0
+ const sway=walking?pose.stride*pace*(animated?.32:.16)+(motion?(u.laneShift||0):0):0
  let x=u.x+aimX*(reach-impact*.58)-(u.dirY||0)*sway
  let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
@@ -150,20 +202,20 @@ function drawRanks(){
  c.fillStyle=on?'#fff5a8':k;c.fillRect(u.x-z*.34,u.y,z*.68,on?1.2:.68)
  if(u.protect>time||u.frozen>time){
  c.strokeStyle='#abedff';c.lineWidth=.55
- c.beginPath();c.arc(x,y-z*.5,z*.64+Math.sin(beat)*.45,0,7);c.stroke()
+ c.beginPath();c.arc(x,y-z*.5,z*.64+pose.swing*.45,0,7);c.stroke()
  }
- const im=miniature(u)
+ const im=miniature(u,troopTextureSize(quality.value,z*pixelScale))
  if(u.hit>0)c.globalAlpha=.72
  if(quality.value!=='High'&&list.length>(quality.value==='Low'?42:110)&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
  // Keep a planted foot and a moving foot without rotating hundreds of canvases.
- const step=walking?pace*Math.sin(beat):0
+ const step=walking?pace*pose.stride:0
  if(walking&&!u.engine){
   c.fillStyle='#37251d'
   c.fillRect(x-1.3+step,y-.8+Math.min(0,step),1.2,1.3)
   c.fillRect(x+.1-step,y-.8-Math.max(0,step),1.2,1.3)
  }
  c.drawImage(im,x-z/2+step*.18,y-z,z,z-Math.abs(step)*.42)
- }else drawFighter(u,im,x,y,z,role,walking&&(!demo||animated),running,beat,thrust,wind,pace,rise)
+ }else drawFighter(u,im,x,y,z,role,walking&&(!demo||animated),running,beat,thrust,wind,pace,rise,pose)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
  let w=u.boss?21:touchPlots.matches?8:7
@@ -172,6 +224,8 @@ function drawRanks(){
  }
  }
  paintUntil(Infinity)
+ // Keep the existing insignia and overlay filtering unchanged.
+ c.imageSmoothingQuality='low'
  eveningLights()
  drawBadges()
  c.imageSmoothingQuality=quality.value.toLowerCase()

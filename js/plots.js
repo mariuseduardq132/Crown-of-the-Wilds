@@ -9,48 +9,117 @@ function squadCount(side=1,nation=null){
  for(const u of team)if(u.o===side&&u.hp>0&&(nation==null||(u.banner??enemy)===nation))ids.add(u.squad)
  return ids.size
 }
+// The largest parcel artwork is a 27×27 building drawn from y-22 to
+// y+5, or a 28×20 construction yard. Reserve that full footprint (not
+// just its ground anchor) at either device zoom before choosing a lot.
+function parcelFootprint(p){return {left:p.x-14,right:p.x+14,top:p.y-22,bottom:p.y+6}}
+function parcelSegmentDistance(a,b,box){
+ // The nearest points of a segment and rectangle are either intersecting,
+ // a segment endpoint on an edge, or a rectangle corner on the segment.
+ let lo=0,hi=1
+ const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy
+ for(const [v,d,min,max] of [[a.x,dx,box.left,box.right],[a.y,dy,box.top,box.bottom]]){
+  if(!d){if(v<min||v>max){lo=2;break}}
+  else{const x=(min-v)/d,y=(max-v)/d;lo=Math.max(lo,Math.min(x,y));hi=Math.min(hi,Math.max(x,y))}
+ }
+ if(lo<=hi)return 0
+ const pointDistance=p=>Math.max(box.left-p.x,p.x-box.right,0)**2+Math.max(box.top-p.y,p.y-box.bottom,0)**2
+ let best=Math.min(pointDistance(a),pointDistance(b))
+ if(!len)return best
+ for(const x of [box.left,box.right])for(const y of [box.top,box.bottom]){
+  const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/len,0,1)
+  best=Math.min(best,(x-a.x-dx*t)**2+(y-a.y-dy*t)**2)
+ }
+ return best
+}
+function parcelRoads(){
+ const cell=32,roads=new Map(),key=(x,y)=>x+32*y
+ for(const lane of lanes)for(let k=1;k<lane.length;k++){
+  const a=lane[k-1],b=lane[k]
+  // Match roadPaint's outer shoulder (ROAD+5 wide) and its narrower
+  // 15px gate spur, including a small separation for gravel edging.
+  const r=lane.start!=null&&(k<=lane.start||k>lane.end)?9:ROAD/2+4.5
+  const left=Math.min(a.x,b.x)-r,right=Math.max(a.x,b.x)+r,top=Math.min(a.y,b.y)-r,bottom=Math.max(a.y,b.y)+r
+  const segment={a,b,r,left,right,top,bottom}
+  for(let y=Math.floor(top/cell);y<=Math.floor(bottom/cell);y++)for(let x=Math.floor(left/cell);x<=Math.floor(right/cell);x++){
+   const id=key(x,y);if(!roads.has(id))roads.set(id,[]);roads.get(id).push(segment)
+  }
+ }
+ return box=>{
+  for(let y=Math.floor(box.top/cell);y<=Math.floor(box.bottom/cell);y++)for(let x=Math.floor(box.left/cell);x<=Math.floor(box.right/cell);x++){
+   for(const s of roads.get(key(x,y))||[]){
+    if(box.right<s.left||box.left>s.right||box.bottom<s.top||box.top>s.bottom)continue
+    if(parcelSegmentDistance(s.a,s.b,box)<s.r*s.r)return false
+   }
+  }
+  return true
+ }
+}
+function parcelDry(box){
+ // Check the whole rectangular footprint against the winding river/lake,
+ // not just the centre of an 8px navigation cell or a crossing.
+ for(let x=box.left;x<=box.right;x+=1){
+  const y=waterY(x),r=7.6+lakeWidth(x)
+  if(box.top<y+r&&box.bottom>y-r)return false
+ }
+ return true
+}
 function layoutPlots(){
  lots=[];chosenLot=null
- const roads=new Map()
- for(const lane of lanes)for(const p of lane){
-  const k=Math.floor(p.x/24)+32*Math.floor(p.y/24)
-  if(!roads.has(k))roads.set(k,[])
-  roads.get(k).push(p)
- }
- function onRoad(p){
-  const k=Math.floor(p.x/24)+32*Math.floor(p.y/24)
-  for(const offset of [-33,-32,-31,-1,0,1,31,32,33]){
-   const points=roads.get(k+offset)
-   if(points&&points.some(q=>(q.x-p.x)**2+(q.y-p.y)**2<484))return true
+ const roadClear=parcelRoads()
+ function candidates(a,radii,steps){
+  const choices=[]
+  for(const r of radii)for(let j=0;j<steps;j++){
+   const t=Math.PI*2*j/steps
+   const p={a,x:a.x+r*Math.cos(t),y:a.y+r*.86*Math.sin(t)}
+   if(p.x<15||p.x>625||p.y<25||p.y>318||blocked[indexAt(p)]||inStream(p.x,p.y))continue
+   const box=parcelFootprint(p)
+   if(!roadClear(box)||!parcelDry(box))continue
+   // Keep the solid part of the neighbouring settlement clear, and never
+   // let the larger phone plot target cover any settlement's centre hit.
+   if(nodes.some(b=>{
+    const half=b.castle?23:b.tower?13:16,top=b.castle?39:b.tower?40:28
+    return Math.hypot(p.x-b.x,p.y-b.y+4)<19||box.left<b.x+half&&box.right>b.x-half&&box.top<b.y+4&&box.bottom>b.y-top
+   }))continue
+   let cost=r*.25+Math.abs(p.y-a.y)*.15
+   if(Math.abs(p.y-waterY(p.x))<21+lakeWidth(p.x))cost+=500
+   if(Math.abs(p.x-a.x)<27)cost+=220
+   if(dist(p,bannerPoint(a))<24)cost+=250
+   for(const b of nodes)if(b!==a){
+    const d=dist(p,{x:b.x,y:b.y-9})
+    cost+=Math.max(0,44-d)*14+Math.max(0,dist(p,a)-d)*5
+   }
+   choices.push({p,cost})
   }
-  return false
+  return choices
  }
- for(const a of nodes){
- const total=parcelCount(a)
+ // Let constrained settlements (riverbanks and junctions) reserve their
+ // nearby buildable ground before more open settlements choose theirs.
+ const plans=nodes.map(a=>({a,choices:candidates(a,a.castle?[46,50,54,56,60]:[38,42,46,50,54,56,60],48)}))
+ plans.sort((a,b)=>a.choices.length/parcelCount(a.a)-b.choices.length/parcelCount(b.a))
+ for(const plan of plans){
+ const {a}=plan,total=parcelCount(a)
+ let outer=null,far=null
  for(let slot=0;slot<total;slot++){
  let best=null,low=Infinity
- for(const r of [a.castle?46:38,50,56]){
- for(let j=0;j<24;j++){
- const t=Math.PI*j/12
- const p={a,slot,x:a.x+r*Math.cos(t),y:a.y+r*.86*Math.sin(t)}
- if(p.x<13||p.x>627||p.y<25||p.y>318||blocked[indexAt(p)]||inStream(p.x,p.y))continue
- let cost=r*.25+Math.abs(p.y-a.y)*.15
- if(Math.abs(p.y-waterY(p.x))<21+lakeWidth(p.x))cost+=500
- if(Math.abs(p.x-a.x)<27)cost+=220
- if(dist(p,bannerPoint(a))<24)cost+=250
- for(const b of nodes)if(b!==a){
- const d=dist(p,{x:b.x,y:b.y-9})
- cost+=Math.max(0,44-d)*14
+ function search(choices){
+  for(const {p,cost:base} of choices){
+   if(lots.some(q=>Math.abs(p.x-q.x)<28&&Math.abs(p.y-q.y)<28))continue
+   let cost=base
+   for(const q of lots)cost+=Math.max(0,32-dist(p,q))*45
+   if(cost<low){low=cost;best=p}
+  }
  }
- for(const q of lots)cost+=Math.max(0,28-dist(p,q))*45
- if(cost>=low)continue
- if(onRoad(p))cost+=140
- if(cost<low){low=cost;best=p}
+ search(plan.choices)
+ // Crowded junctions may have no buildable sector on the original ring.
+ // Widen the search, keeping the plot owned by the same settlement/slot.
+ if(!best){outer??=candidates(a,[64,68,72,76,80,84,88,92,96],48);search(outer)}
+ if(!best){far??=candidates(a,[100,104,108,112,116,120,124,128,136,144],48);search(far)}
+ if(best)lots.push({...best,slot})
  }
  }
- if(best)lots.push(best)
- }
- }
+ // Keep the original site/slot iteration order used by save and build UI.
+ lots.sort((a,b)=>nodes.indexOf(a.a)-nodes.indexOf(b.a)||a.slot-b.slot)
 }
 function emptySlot(a){return lots.find(p=>p.a===a&&a.plots[p.slot]<0)}
 function selectedSlot(a){return chosenLot?.a===a&&a.plots[chosenLot.slot]<0?chosenLot:emptySlot(a)}

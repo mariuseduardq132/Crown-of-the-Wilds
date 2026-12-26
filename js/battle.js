@@ -111,11 +111,8 @@ function tick(dt){
  if(u.hp<=0||u.frozen>time||state.peace>time)continue
  fieldMedicine(u)
  if(u.post!=null&&defendPost(u,dt))continue
- if(u.o>1&&!u.boss&&!u.retreat&&u.hp<u.max*.23){const fort=nodes.filter(a=>a.o===u.o&&operational(a)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(fort){
-   const squad=field.filter(v=>v.squad===u.squad&&v.hp>0)
-   if(squad.every(v=>v.hp<v.max*.23))for(const v of squad){order(v,fort);v.retreat=true}
-  }}
- if(u.retreat&&u.dest?.o===u.o&&u.path.length&&dist(u,u.dest)>26){soldierStep(u,dt);continue}
+ // Units retain their current orders at low health. Player-issued movement
+ // remains available, and legacy retreat flags no longer suppress engagement.
  if(u.dest?.castle!=null&&u.dest.o==u.o&&dist(u,u.dest)<(u.dest.castle?27:21)){gateQueue.set(u,u.dest);continue}
  // Unopposed builders finish the approach even if their old siege path ended.
  if(u.reinforce&&u.dest?.o===u.o&&!u.path.length&&!formations.has(u.company)){

@@ -13,10 +13,12 @@ const state={nextRaid:60},factions=Array(8).fill(''),tones=factions.map((_,n)=>n
 `+part('systems','function frontierCourts')+`
 frontierCourts()
 const sides=new Set(nodes.map(a=>a.o)), {point:[x,y],realms}=landmark(level,faction)
-const central=realms.length===4,border=realms.length===2&&!realms.includes(faction)
+const duel=wildsMonsterDuel(level,faction),central=realms.length===4&&!duel,border=realms.length===2&&!realms.includes(faction)
+const combatRealms=duel?[faction,3]:realms
 if(realms.length===1&&nodes.filter(a=>a.o===(realms[0]===faction?1:2)).length<=nodes.length/2)throw Error("Minority at home")
-if(realms.some(id=>![faction,enemy,...Object.values(state.realms||{}).map(r=>r.nation)].includes(id)))throw Error("Wrong neighbours")
+if(combatRealms.some(id=>![faction,enemy,...Object.values(state.realms||{}).map(r=>r.nation)].includes(id)))throw Error("Wrong neighbours")
 if(central&&nodes.some(a=>!realms.includes(a.realm)))throw Error("Cross-continent nation "+[faction,level])
+if(duel&&(enemy!==3||state.realms||nodes.some(a=>a.realm!==(a.o===1?faction:3))))throw Error("Central duel nation "+[faction,level])
 if(sides.size!==(central?4:border?3:2))throw Error('Sides '+[faction,level,sides.size])
 if(state.realms&&new Set([faction,...Object.values(state.realms).map(b=>b.nation)]).size!==sides.size)throw Error('Duplicate nation')
 if(nodes.filter(a=>a.castle).length>(sides.size===3?3:2))throw Error('castle cap')
