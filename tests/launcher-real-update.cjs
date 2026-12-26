@@ -39,6 +39,19 @@ async function waitUntil(check,ms=180000){
  while(Date.now()<deadline){try{if(await check())return}catch(e){last=e}await delay(1000)}
  throw Error('Timed out waiting for installed update'+(last?': '+last.message:''))
 }
+// Playwright waitForFunction checks the returned value's truthiness before
+// awaiting a Promise. Poll awaited IPC results in the test process instead.
+async function waitForStatus(w,accepted,ms){
+ const deadline=Date.now()+ms;let status,last
+ while(Date.now()<deadline){
+  status=await w.evaluate(()=>window.crownDesktop.call('status'))
+  if(status.status!==last){console.log('QA updater status:',status.status,status.next||'');last=status.status}
+  if(accepted.includes(status.status))return status
+  if(status.status==='failed')throw Error('Updater failed: '+status.error)
+  await delay(250)
+ }
+ throw Error('Timed out waiting for '+accepted.join('/')+'; last status '+JSON.stringify(status))
+}
 ;(async()=>{
  let app,profilePath,failed=false,phase='start loopback server'
  const mark=s=>{phase=s;console.log('QA phase:',s)}
@@ -54,7 +67,7 @@ async function waitUntil(check,ms=180000){
   // Wait for the ordinary boot check to finish, then intercept only this test's
   // update provider. The executable's own locked production settings are intact.
   mark('wait for ordinary boot check')
-  await w.waitForFunction(async()=>['current','failed'].includes((await window.crownDesktop.call('status')).status),{},{timeout:90000})
+  await waitForStatus(w,['current','failed'],90000)
   mark('set loopback test feed and dialog handler')
   profilePath=await app.evaluate(({app,dialog},url)=>{
    const req=process.getBuiltinModule('module').createRequire(app.getAppPath()+'/desktop/main.cjs')
@@ -74,11 +87,12 @@ async function waitUntil(check,ms=180000){
   mark('check loopback update')
   await w.click('#updater [data-id="check"]')
   mark('wait for verified download')
-  await w.waitForFunction(async()=>(await window.crownDesktop.call('status')).status==='ready',{},{timeout:180000})
+  await waitForStatus(w,['ready'],180000)
   // A differential download can reuse verified bytes; prove the actual event's
   // installer is byte-identical to the unpublished fixture, not merely that the
   // UI reported ready or that a particular HTTP request happened.
   const status=await w.evaluate(()=>window.crownDesktop.call('status'))
+  assert.equal(status.status,'ready','Updater must finish download before install')
   console.log('QA download metadata',JSON.stringify({status:status.status,next:status.next,total:status.total,requests}))
   const downloaded=await app.evaluate(()=>{
    const info=globalThis.qaVerifiedDownload
