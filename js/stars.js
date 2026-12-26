@@ -13,12 +13,16 @@ const recruitsByRealm=[
 function readRecord(key,otherwise){
  try{return JSON.parse(campaignStore.getItem(key))||otherwise}catch{return otherwise}
 }
+// Keep usable progress and purchases when individual fields in local storage
+// are malformed; invalid values must not break the campaign UI or star wallet.
+const safeStars=n=>Number.isFinite(n)?Math.max(0,Math.min(3,Math.trunc(n))):0
+const validIds=(ids,min,max)=>Array.isArray(ids)?[...new Set(ids.filter(i=>Number.isInteger(i)&&i>=min&&i<=max))]:[]
 const medals=factions.map((_,f)=>{
  const history=readRecord('wilds.notes'+f,{})
  const saved=readRecord('wilds.medals'+f,null)
- const scores=Array.from({length:24},(_,j)=>Math.max(saved?.scores?.[j]||0,history[j]?.stars||0,j<progress[f]?1:0))
- const gifts=saved?.gifts||gates.map(g=>progress[f]>=g)
- return {scores,gifts,paid:saved?.paid||[],edicts:saved?.edicts||[]}
+ const scores=Array.from({length:24},(_,j)=>Math.max(safeStars(saved?.scores?.[j]),safeStars(history[j]?.stars),j<progress[f]?1:0))
+ const gifts=gates.map((g,i)=>saved?.gifts?.[i]===true||progress[f]>=g)
+ return {scores,gifts,paid:validIds(saved?.paid,2,6),edicts:validIds(saved?.edicts,0,5)}
 })
 function remember(f){
  try{campaignStore.setItem('wilds.medals'+f,JSON.stringify(medals[f]))}catch{}
