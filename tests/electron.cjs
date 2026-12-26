@@ -78,7 +78,7 @@ const assert=require('node:assert')
   return {initial,hp:g.hp,claimed:g.claimed,sites:nodes.length,originalSites:n,units:team.filter(u=>u.o===1).length}
  })
  console.log('Guardian journey:',journey)
- assert(journey.hp<journey.initial&&journey.sites===journey.originalSites,'Guardian did not engage or changed victory sites')
+ assert(journey.claimed&&journey.hp===0&&journey.sites===journey.originalSites,'Guardian did not defeat correctly or changed victory sites')
  if(journey.claimed){
   const cleared=await w.evaluate(()=>JSON.parse(JSON.stringify(capture())))
   await w.evaluate(save=>restore(save),cleared)

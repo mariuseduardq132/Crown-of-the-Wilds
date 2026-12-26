@@ -58,6 +58,11 @@ function spawnGuardian(){
   if(guardianPlacementSafe(g,roadClear)){state.guardian=g;return}
  }
 }
+// Only the bonus approach uses the same crowd compression as a painted road.
+function guardianSpurAt(x,y){
+ const g=state?.guardian
+ return !!g&&guardianSegmentDistance({x,y},g.anchor,g.approach)<8.6
+}
 function guardianDestination(p){
  const g=state?.guardian
  return !!g&&!!p&&dist(p,g.approach)<.05

@@ -115,6 +115,13 @@ function astar(a,b){
   if(dist(a,g.approach)<.05)return [{...g.approach}]
   return [...astar(a,g.anchor),{...g.approach}]
  }
+ // A squad departing the optional clearing rejoins its real road at the
+ // same entrance, rather than snapping across a nearby unrelated bend.
+ if(typeof guardianSpurAt==="function"&&state?.guardian&&!onRoadAt(a.x,a.y)){
+  const g=state.guardian
+  if(dist(a,g.anchor)>.05&&(guardianSpurAt(a.x,a.y)||dist(a,g.approach)<23)&&straight(a,g.anchor))
+   return [{...g.anchor},...astar(g.anchor,b)]
+ }
  let lane=roadRoute(a,b)
  // A through route must not walk up a driveway and immediately back out.
  if(lane&&session==='Story'){
