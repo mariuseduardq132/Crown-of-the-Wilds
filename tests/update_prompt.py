@@ -1,5 +1,5 @@
 from pathlib import Path
-import http.server, threading, tempfile, shutil
+import http.server, threading, tempfile, shutil, hashlib, json
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -10,8 +10,10 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  for name in ['js/desktop.js','mobile/install.js']:
   shutil.copy(root/name,out)
  def release(v):
-  (out/'sw.js').write_text('const version="wilds-'+v+'",files=["index.html","install.js","desktop.js"];\n'+(root/'mobile/sw.js').read_text())
   (out/'index.html').write_text(f'<div id=home>{v}</div><dialog id=options><h2></h2></dialog><input id=difficulty><input id=fog><input id=adaptive><script src="desktop.js"></script><script src="install.js"></script>')
+  files=["index.html","install.js","desktop.js"]
+  hashes={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in files}
+  (out/'sw.js').write_text('const version="wilds-'+v+'",files='+json.dumps(files)+',hashes='+json.dumps(hashes)+';\n'+(root/'mobile/sw.js').read_text())
  release('one')
  server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Server)
  threading.Thread(target=server.serve_forever,daemon=True).start()

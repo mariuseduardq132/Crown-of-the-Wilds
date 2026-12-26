@@ -1,6 +1,33 @@
+// Stage a complete, verified release. Reuse unchanged bytes from prior
+// offline caches so an update does not have to download the whole game again.
+async function validResponse(response,hash){
+ if(!response||!response.ok)return false
+ const digest=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer())
+ return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')===hash
+}
+async function stageFile(store,previous,file){
+ const request=new Request(new URL(file,self.registration.scope),{cache:'reload'})
+ const hash=hashes[file]
+ if(await validResponse(await store.match(request),hash))return
+ for(const old of previous){
+  const cached=await old.match(request)
+  if(await validResponse(cached,hash)){await store.put(request,cached);return}
+ }
+ let error
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const response=await fetch(request)
+   if(!await validResponse(response,hash))throw Error('Release integrity mismatch: '+file)
+   await store.put(request,response);return
+  }catch(e){error=e}
+ }
+ throw error
+}
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const store=await caches.open(version)
- for(let i=0;i<files.length;i+=3)await store.addAll(files.slice(i,i+3).map(f=>new Request(new URL(f,self.registration.scope),{cache:f.endsWith('.webp')?'no-cache':'reload',priority:'low'})))
+ const keys=(await caches.keys()).filter(key=>key.startsWith('wilds-')&&key!==version)
+ const previous=await Promise.all(keys.map(key=>caches.open(key)))
+ for(let i=0;i<files.length;i+=3)await Promise.all(files.slice(i,i+3).map(file=>stageFile(store,previous,file)))
  await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
