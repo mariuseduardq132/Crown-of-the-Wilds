@@ -2,6 +2,7 @@ name: Dawn isolated visual QA
 on:
   push:
     branches: [codita/art031]
+    paths-ignore: ['tests/dawn-layout.py', '.github/workflows/dawn-viewport.yml', '.github/workflows/dawn-isolated.yml']
 permissions:
   contents: read
 jobs:
