@@ -75,7 +75,7 @@ function uniform(g,u,axis,nation){
  const id=native?u.skin-18:u.i
  const page=native?Math.floor(id/12):2
  const sheet=marchArt[page]
- if(!sheet?.naturalWidth||!Number.isInteger(id)||id<0||(!native&&(u.guard||id>6&&id!==12)))return false
+ if(!sheet?.naturalWidth||!Number.isInteger(id)||id<0||(!native&&(u.guard&&u.role!==4||id>6&&id!==12)))return false
  const index=native?id%12:id===12?11:id
  const row=Math.floor(index/2),col=index%2*3+(axis===3?0:axis===2?1:2)
  const cuts=[[0,207,421,626,836,1023,1254],[0,202,415,625,832,1032,1254],[0,201,414,626,828,1046,1254]][page]
@@ -338,7 +338,7 @@ function inspectTroops(p){
  if(!team||game.hidden||drag)return
  const b=badgeAt(p)||badges.find(b=>dist(b,p)<10)
  const u=b?.unit||field.find(v=>!sheltered(v)&&dist(v,p)<6&&seen(v))
- map.title=u?(u.title||roster[u.i]||'Guard')+' · '+className(u)+' · Tier '+tierMark[u.trainingTier||1]+' · Veteran Lv '+(1+(u.veterancy||0))+' · '+(u.drill||0)+' XP · '+counters[classOf(u)]+(u.o>1?' · Enemy':sheltered(u)?' · Select this squad':' · Select squad'):''
+ map.title=u?(troopTitle(u))+' · '+className(u)+' · Tier '+tierMark[u.trainingTier||1]+' · Veteran Lv '+(1+(u.veterancy||0))+' · '+(u.drill||0)+' XP · '+counters[classOf(u)]+(u.o>1?' · Enemy':sheltered(u)?' · Select this squad':' · Select squad'):''
 }
 map.addEventListener('pointermove',e=>inspectTroops(cursor(e)))
 

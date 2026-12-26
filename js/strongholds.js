@@ -2,7 +2,9 @@ let oldLayout=false
 const marchRate=.58
 const siteName=a=>a.tower?'Mage Tower':a.castle?'Castle':'Village'
 const operational=a=>a&&!a.ruin&&!a.rebuilding
-const allows=(a,i,realm=false)=>operational(a)&&(realm&&i>=2?i<=3&&a.tier>=i:a.castle||(a.tower?!realm&&[0,2,5,6].includes(i):realm?i===0:i<=2))
+const allows=(a,i,realm=false,nation=null)=>operational(a)&&(realm&&i===4?
+ a.tier>=2&&wildsSupportAvailable(nation??architecture(a),a.o===1&&blood()):
+ realm&&i>=2?i<=3&&a.tier>=i:a.castle||(a.tower?!realm&&[0,2,5,6].includes(i):realm?i===0:i<=2))
 const unlockedAt=(a,i)=>available(i)
 function expandMap(){
  if(oldLayout)return

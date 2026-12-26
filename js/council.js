@@ -21,7 +21,7 @@ function showBook(tab='City'){
  choices.style.display=tab=='Battle'?'block':'flex'
  function act(label,cost,fn,ok=true){
  const price=cost.map((v,i)=>v?v+' '+icons[i]:'').filter(Boolean).join(', ')
- button(choices,label+(price?' · '+price:''),()=>{
+ return button(choices,label+(price?' · '+price:''),()=>{
  if(!pay(cost))return
  charge(cost);fn();run=true;dirty=true;ui();showBook(tab);logline.textContent=label+' completed.'
  },ok&&pay(cost)&&!end)
@@ -58,9 +58,15 @@ function showBook(tab='City'){
  sitesList.forEach((v,i)=>act(v+' · '+details[i],[150,i==7||i==8?8:0],()=>(a.rebuilt=time+2,a.extra.push(i),cue(2)),!a.extra.includes(i)))
  }
  if(tab=='Army'){
- notes.textContent=policies[faction]+' · '+seasonEffects[seasonIndex()]+' · Morale '+Math.floor(state.morale)+'%. Morale recovers over time. '+(u?(u.title||roster[u.i])+' · '+elements[u.i]+' · '+className(u)+' · Lv '+(1+(u.veterancy||0))+' · XP '+(u.drill||0)+' · '+counters[classOf(u)]:'Select a squad on the field.')
- if(u&&u.i<7&&!u.guard)act(powers[u.i]+' · 8 mana',[],activeSkill,stock[1]>=8&&!(u.cool>time))
- act('Regroup and shield',[0,14],()=>team.filter(v=>v.o==1&&dist(v,u)<=45).forEach(v=>{v.protect=time+8;v.regen=time+5}),!!u)
+ notes.textContent=policies[faction]+' · '+seasonEffects[seasonIndex()]+' · Morale '+Math.floor(state.morale)+'%. Morale recovers over time. '+(u?(troopTitle(u))+' · '+elements[u.i]+' · '+className(u)+' · Lv '+(1+(u.veterancy||0))+' · XP '+(u.drill||0)+' · '+counters[classOf(u)]:'Select a squad on the field.')
+ if(skillEligible(u)){
+  const b=act(powers[u.i],[],activeSkill,stock[1]>=8&&!(u.cool>time))
+  const skill=renderAbility(b,'skill'+u.i,powers[u.i],skillTips[u.i],8,skillLeft(u),b.disabled)
+  notes.textContent+=' · '+skill.label+': '+skill.description
+ }
+ const shield=act('Regroup and shield',[0,14],()=>team.filter(v=>v.o==1&&dist(v,u)<=45).forEach(v=>{v.protect=time+8;v.regen=time+5}),!!u)
+ const support=renderAbility(shield,'shield','Regroup and shield','Protect and regenerate nearby allies',14,0,shield.disabled)
+ if(u)notes.textContent+=' · '+support.label+': '+support.description
  if(u)nodes.forEach((v,i)=>{if(v.o==1&&v.extra.includes(8))act('Portal '+(i+1),[0,6],()=>{for(const member of expandSquads([u]))enter(member,v)},owned().some(b=>b!=v&&b.extra.includes(8)&&dist(u,b)<46))})
  }
 }

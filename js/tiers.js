@@ -53,7 +53,7 @@ map.parentElement.append(squadCard)
 function showSquad(group){
  squadCard.hidden=!group.length
  if(!group.length)return
- const u=group[0],mixed=group.some(v=>v.skin!==u.skin||v.i!==u.i)
+ const u=group[0],mixed=group.some(v=>v.skin!==u.skin||v.i!==u.i||troopTitle(v)!==troopTitle(u))
  let hp=0,max=0,attack=0,range=0,low=3,high=1
  for(const v of group){
  const tier=v.trainingTier||1
@@ -62,7 +62,7 @@ function showSquad(group){
  const canvas=squadCard.firstChild,g=canvas.getContext('2d')
  g.clearRect(0,0,96,96);portrait(g,u.skin||u.i,0,0,96)
  const box=squadCard.lastChild
- box.firstChild.textContent=(mixed?'Mixed force':u.title||roster[u.i]||'Guard')+' · '+Math.ceil(hp)+'/'+max
+ box.firstChild.textContent=(mixed?'Mixed force':troopTitle(u))+' · '+Math.ceil(hp)+'/'+max
  box.children[1].value=hp/max
  box.lastChild.textContent='ATK '+attack.toFixed(1)+'  ·  RNG '+range+'  ·  Tier '+tierMark[low]+(low===high?'':'–'+tierMark[high])
  squadCard.title='Combined attack · Longest range · Training tier'

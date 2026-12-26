@@ -13,7 +13,18 @@ const sigils=[
  // Great helm with a split visor.
  'M-4.5 -1V-2Q-4 -5 0 -5Q4 -5 4.5 -2V-1H-4.5Z M-4.5 1H-1V5L-4.5 3Z M4.5 1H1V5L4.5 3Z',
  // Dragon profile, with swept horns and a parted jaw.
- 'M-5 4Q-4 1 -2 0L-5 0L-3 -2L-6 -4L-1 -3L-2 -6L2 -3L3 -1L6 0L5 2L1 1L4 3L1 3L-1 2L-1 4Z'
+ 'M-5 4Q-4 1 -2 0L-5 0L-3 -2L-6 -4L-1 -3L-2 -6L2 -3L3 -1L6 0L5 2L1 1L4 3L1 3L-1 2L-1 4Z',
+ // Original Wilds role marks: broad silhouettes remain legible on a 20px badge.
+ 'M-5 3L-3 1L-2 2L3 -4L5 -5L4 -2L0 4L1 5L-1 6Z', // sword
+ 'M-3 -4.8Q4 -4 4 0Q4 4 -3 4.8M-3 -4.8V4.8M-5 0H5M3 -2L5 0L3 2', // bow & arrow
+ 'M-5 5L2 -2L1 -3L5 -5L4 -1L3 -2L-4 6Z', // lance
+ 'M-5 -4L0 -5L5 -4L4 1L0 5L-4 1Z M-1 -3V2L0 3L1 2V-3Z', // shield (etched center)
+ 'M-5 3L-5 0L-3 -2L0 -2L1 -4L4 -5L3 -2L5 0L3 3L0 2L-1 5L-3 5Z', // cavalry
+ 'M0 5V-1M0 -5A2 2 0 1 0 0 -1A2 2 0 1 0 0 -5Z', // staff
+ 'M-5 2H4V3H-5Z M-4 -5L-2 -3L2 -4L2 -3L-2 -2L-1 1H3L1 2H-3Z M-3 3A1 1 0 1 0 -1 3A1 1 0 1 0 -3 3Z M2 3A1 1 0 1 0 4 3A1 1 0 1 0 2 3Z', // siege
+ 'M-1.3 -5H1.3V-1.3H5V1.3H1.3V5H-1.3V1.3H-5V-1.3H-1.3Z', // healer
+ 'M-4.8 -1V-2Q-4 -5 0 -5Q4 -5 4.8 -2V-1H-4.8Z M-4.8 1H-.9V5L-4.8 3Z M4.8 1H.9V5L4.8 3Z', // knight helm
+ 'M-1 -3Q4 -6 4 -1L2 1L4 2L5 4L3 4L1 2L-1 2L-3 4L-5 4L-4 2L-2 1L-3 0L-3 -2L-1 -2L0 0L2 -1Q2 -4 -1 -3Z' // scorpion tail & pincers
 ].map(d=>new Path2D(d))
 const seals=new Map()
 const rimColors=[
@@ -38,7 +49,9 @@ function seal(role,n,tier=1){
  const a=j*Math.PI/12
  g.beginPath();g.arc(0,0,9.12,a,a+.075);g.strokeStyle=j%2?'#ffffff99':'#331a1066';g.lineWidth=.55;g.stroke()
  }
- g.lineCap=g.lineJoin='round';g.strokeStyle='#ffefbc';g.lineWidth=1.2;g.stroke(sigils[role])
+ g.lineCap=g.lineJoin='round';g.strokeStyle='#ffefbc';g.lineWidth=1.2
+ if(role>=10&&role!==11&&role!==15){g.fillStyle='#fff0c3';g.fill(sigils[role],'evenodd');g.lineWidth=.45;g.stroke(sigils[role])}
+ else g.stroke(sigils[role])
  if(role===9){
   g.fillStyle='#ffedb1';g.fill(sigils[role])
   g.fillStyle='#39161b';g.beginPath();g.moveTo(-.8,-2.3);g.lineTo(2,-1.5);g.lineTo(1,-.3);g.closePath();g.fill()
@@ -50,7 +63,15 @@ function seal(role,n,tier=1){
  g.fillText(tierMark[tier],0,8.85,7.5)
  seals.set(key,pic);return pic
 }
-const badgeRole=u=>!u.engine&&u.i===6?9:u.guard&&u.role===2&&(u.nation??u.banner)===0?8:classOf(u)
+function badgeRole(u){
+ if(!u.engine&&u.i===6)return 9
+ if(wildsNative(u)){
+  if(u.nation===0&&u.role===2)return 18
+  if(u.nation===2&&u.role===2)return 19
+  return 10+classOf(u)
+ }
+ return u.guard&&u.role===2&&(u.nation??u.banner)===0?8:classOf(u)
+}
 function insignia(b,u){
  const n=u.nation??u.banner??(u.o===1?faction:enemy)
  if(b.active){
