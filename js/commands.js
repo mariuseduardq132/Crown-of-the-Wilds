@@ -22,11 +22,11 @@ function panel(){
  })
  if(mode==='Realm'){
  const house=blood()
- for(const i of wildsSupportAvailable(faction,house)?[0,1,2,4,3]:[0,1,2,3]){
+ for(const i of site.tower&&wildsSupportAvailable(faction,house)?[0,1,2,4,3]:[0,1,2,3]){
  if(i<2&&!allows(site,i,true))continue
  const engine=i===3,support=i===supportRole,need=realmRecruitTier(i),locked=site.tier<need
  const v=realmTroopTitle(faction,i,Math.max(site.tier,need),house)
- const n=realmCaps[i],price=priceAt(i,true)
+ const n=realmCompanySize(faction,i),price=priceAt(i,true)
  const icon=engine?140+faction:support?supportSkin(faction):house?12+house:nationalSkin(faction,i)
  const b=card(v,locked?'Unlock · Lv '+need:'● '+price+' · ×'+n,()=>levy(i),icon)
  const [hp,atk,range]=engine?siegeStats[faction]:support?supportProfiles[faction]:profiles[faction][i]

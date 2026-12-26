@@ -168,7 +168,7 @@ function drawRanks(){
  for(let u of list){
  paintUntil(u.y)
  let k=colors[u.o]
- const z=u.engine?12:u.boss?19:u.veterancy===3?8.1:7.25
+ const z=u.engine?12:u.boss?19:u.frostTroll===true?(u.trainingTier===3?14.5:12.5):u.veterancy===3?8.1:7.25
  const pace=u.frozen>time||!Number.isFinite(u.pace)?0:clamp(u.pace,0,1)
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
  const cycle=u.engine?.05:role===4?.38:running?.31:.21
@@ -218,7 +218,7 @@ function drawRanks(){
  }else drawFighter(u,im,x,y,z,role,walking&&(!demo||animated),running,beat,thrust,wind,pace,rise,pose)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
- let w=u.boss?21:touchPlots.matches?8:7
+ let w=u.boss?21:u.frostTroll===true?12:touchPlots.matches?8:7
  c.fillStyle='#191523';c.fillRect(x-w*.5,y-z-1,w,2.1)
  c.fillStyle=u.frozen>time?'#ceffff':k;c.fillRect(x-w*.5,y-z-.5,w*u.hp/u.max,.7)
  }
