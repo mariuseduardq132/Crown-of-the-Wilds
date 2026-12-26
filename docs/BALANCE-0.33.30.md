@@ -8,7 +8,7 @@ A new main Story encounter on 27 curated faction/mission pairs assigns one exist
 
 | Realm | Mission (1-based) |
 |---|---|
-| Kingdom of Down | 12, 23 |
+| Kingdom of Dawn | 12, 23 |
 | Frostveil Elves | 6, 12, 23 |
 | Desert Scorpions | 3, 4, 6, 10, 12, 15, 21, 23 |
 | The Forsaken | 3, 10, 12, 15, 23 |

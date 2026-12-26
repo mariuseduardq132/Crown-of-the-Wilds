@@ -88,7 +88,7 @@ Castelele deschid Realm. Grupele sunt de 16 soldați ușori, 10 luptători la di
 
 | Națiune | Ușoare | La distanță | Grele | Trăsătură |
 |---|---|---|---|---|
-| Kingdom of Down | Swordsman | Longbow | Knight | Apărare suplimentară |
+| Kingdom of Dawn | Swordsman | Longbow | Knight | Apărare suplimentară |
 | Frostveil Elves | Ice Lancer | Elf Archer | Frost Guard | Încetinire |
 | Desert Scorpions | Dune Blade | Sand Sniper | Scorpion | Otravă |
 | Violet Legion | Goblin Rogue | Warlock | Orc Chief | Recuperare de viață la lovire |

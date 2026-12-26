@@ -1,6 +1,6 @@
 # Crown of the Wilds – pilot de randare și frontiere
 
-Branch-ul visual/river-pilot izolează modificările vizuale în misiunea 5 a Kingdom of Down. Filmarea compară 1765017 și 8f0b000. Comenzile, pașii de simulare și seria aleatorie sunt identice. Testul verifică pozițiile, HP și ultimul atac la fiecare cadru. Rulează python3 tests/river_pilot.py before și apoi python3 tests/river_pilot.py after cu istoricul Git disponibil local.
+Branch-ul visual/river-pilot izolează modificările vizuale în misiunea 5 a Kingdom of Dawn. Filmarea compară 1765017 și 8f0b000. Comenzile, pașii de simulare și seria aleatorie sunt identice. Testul verifică pozițiile, HP și ultimul atac la fiecare cadru. Rulează python3 tests/river_pilot.py before și apoi python3 tests/river_pilot.py after cu istoricul Git disponibil local.
 
 Branch-ul update/border-and-depth combină experimentul cu modificările de gameplay. Nu este o versiune publicată. În acest branch se aplică și următoarele modificări.
 

@@ -33,7 +33,7 @@ with sync_playwright() as pw:
   t.goto(url);t.wait_for_function('expansion.owned()');t.click('#start');t.locator('.flag').first.click()
   if t.is_visible('#awakening'):t.click('#awakening .omit')
   t.locator('.pin.active').click()
-  t.wait_for_function('()=>ground&&keeps.naturalWidth&&woodland.naturalWidth&&nationals.naturalWidth&&hosts.naturalWidth&&marchArt.every(i=>i.naturalWidth)&&detailSheets.every(i=>i.naturalWidth)&&wildsSpecialists.naturalWidth')
+  t.wait_for_function('()=>ground&&keeps.naturalWidth&&woodland.naturalWidth&&nationals.naturalWidth&&hosts.naturalWidth&&marchArt.every(i=>i.naturalWidth)&&detailSheets.every(i=>i.naturalWidth)&&wildsSpecialists.naturalWidth&&recruitTurns.every(i=>i.naturalWidth===1120)')
   stats=t.evaluate('''(touch)=>{
    run=false;paused=true;const units=[];const headings=[['south',1],['north',-1],['east',1],['west',-1]];
    for(let n=0;n<8;n++){

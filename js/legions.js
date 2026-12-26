@@ -143,6 +143,13 @@ const marchArt=['wilds','shores','hosts'].map(name=>{
  img.src='assets/models/units/march-'+name+'.webp'
  return img
 })
+const recruitTurns=['rear','front'].map(direction=>{
+ const img=new Image()
+ img.fetchPriority='low'
+ img.onload=()=>{atlasCache.clear();dirty=true;if(typeof loop==='function')loop.still=false}
+ img.src='assets/models/units/hosts-'+direction+'.webp'
+ return img
+})
 const detailSheets=['wilds','shores'].map(name=>{
  const img=new Image()
  img.fetchPriority='low'
@@ -208,12 +215,11 @@ function detailedUnit(g,nation,axis,bow){
  const page=nation>>2,sheet=detailSheets[page]
  if(!sheet?.naturalWidth)return false
  const row=nation%4,col=3*Number(bow)+(axis===3?0:axis===2?1:2)
- const xs=[[0,256,516,768,1024,1280,1536],[0,272,530,760,1036,1284,1536]][page]
- const ys=[[0,248,511,770,1024],[0,254,516,772,1024]][page]
+ // Both atlases use square cells with artwork registered at the same baseline.
  g.save()
  if(axis===0)g.scale(-1,1)
  g.imageSmoothingQuality='high'
- g.drawImage(sheet,xs[col]+2,ys[row]+2,xs[col+1]-xs[col]-4,ys[row+1]-ys[row]-4,-36,-36,72,72)
+ g.drawImage(sheet,col*256,row*256,256,256,-36,-36,72,72)
  g.restore()
  // The matte used to be amplified by repeated self-overdraw, leaving a
  // striking white fringe and rectangular corners on several troops. Keep
@@ -236,10 +242,7 @@ function uniform(g,u,axis,nation){
  if(drawWildsArt(g,wildsUnitArt(u),axis,-37,-37,74))return true
  const regular=u.guard&&u.skin>=18&&u.skin<42
  if(regular&&(u.role===0&&nation!==6||u.role===1&&classOf(u)===1)&&detailedUnit(g,nation,axis,u.role===1))return true
- // Faction recruits have richly equipped side-only family artwork. The
- // generic march-hosts axial cells show unrelated armour/species colours.
- // Route every heading through the SAME faction portrait (including fallback
- // while it loads), with bounded projected north/south views, not a swap.
+ // Recruit sheets are selected in portraitView after specialist overrides.
  if(!u.engine&&u.skin>=74)return false
  const native=u.guard&&u.skin>=18&&u.skin<42
  const id=native?u.skin-18:u.i
@@ -258,11 +261,13 @@ function uniform(g,u,axis,nation){
  g.filter='none'
  return true
 }
-// Side-only authored portraits have no genuine front/rear atlas cells. Keep
-// the actual helmet/weapons/colours and foot baseline; use a restrained
-// three-quarter projection instead of inventing an unrelated cartoon or
-// swapping to a generic species. Distinct signs/widths keep turns legible.
+// Keep the profile fallback for legacy skins and pending downloads.
 function portraitView(g,u,axis){
+ const id=u.skin-74
+ if(axis>=2&&id>=0&&id<56&&recruitTurns[axis-2].naturalWidth){
+  g.drawImage(recruitTurns[axis-2],id%7*160,Math.floor(id/7)*160,160,160,-35,-35,70,70)
+  return
+ }
  g.save()
  if(axis===2)g.scale(-.79,1)
  else if(axis===3)g.scale(.86,1)

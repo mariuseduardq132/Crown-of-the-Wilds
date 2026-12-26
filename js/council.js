@@ -10,6 +10,17 @@ function pick(label,items,key){
  select.selectedIndex=draft[key];select.onchange=()=>{draft[key]=select.selectedIndex;showBook('Battle')}
  row.append(select);choices.append(row)
 }
+function openingHint(){
+ if(session!=='Story'||sideMission!==-1||level<0||level>=6)return ''
+ return [
+  'Select a squad, then choose a settlement to attack.',
+  'Check the site counter for settlements still to capture.',
+  'Select an allied settlement to recruit reinforcements.',
+  'Compare the coin cost with your reserves before recruiting.',
+  'Check the map for unguarded settlements before advancing.',
+  'Secure your last settlements before pursuing the bonus.'
+ ][level]
+}
 function showBook(tab='City'){
  tabNow=tab
  if(!book.open)book.showModal()
@@ -47,7 +58,8 @@ function showBook(tab='City'){
  const a=nodes[sel],u=selected
  if(tab=='Orders'){
  const story=session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9?frontierOrders[(faction-2)*8+level-2]:missions[state.variant]||stories[level]
- notes.textContent='Capture every settlement. '+(session==='Story'?contract().text+' · '+(state.orderWon?'Fulfilled':contract().atVictory?'Checked at victory':'+10 morale and +4 XP')+' · '+battleStarDetails(end,victory):'')+' · '+seasonEffects[seasonIndex()]
+ const hint=openingHint()
+ notes.textContent='Capture every settlement. '+(hint?hint+' · Optional bonus · ':'')+(session==='Story'?contract().text+' · '+(state.orderWon?'Fulfilled':contract().atVictory?'Checked at victory':'+10 morale and +4 XP')+' · '+battleStarDetails(end,victory):'')+' · '+seasonEffects[seasonIndex()]
  }
  if(tab=='City'){
  if(a&&!operational(a)){notes.textContent='Wait for reconstruction to finish.';return}

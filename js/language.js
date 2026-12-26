@@ -1,5 +1,12 @@
 // Keep labels separate from action keys, option values and saved state.
 const romanian={
+ 'Select a squad, then choose a settlement to attack.':'Selectează o trupă, apoi alege așezarea de atacat.',
+ 'Check the site counter for settlements still to capture.':'Verifică pe contor câte așezări mai ai de cucerit.',
+ 'Select an allied settlement to recruit reinforcements.':'Selectează o așezare aliată pentru a recruta întăriri.',
+ 'Compare the coin cost with your reserves before recruiting.':'Compară costul în monede cu rezerva ta înainte de recrutare.',
+ 'Check the map for unguarded settlements before advancing.':'Caută pe hartă așezările nepăzite înainte de a înainta.',
+ 'Secure your last settlements before pursuing the bonus.':'Apără ultimele așezări cucerite înainte de a urmări bonusul.',
+ 'Optional bonus':'Bonus opțional',
  'The Forsaken':'Cei Uitați','Optional mission':'Misiune secundară',
  'Fullscreen':'Ecran complet','Updates':'Actualizări','Game updates':'Actualizări joc','Save source & restart':'Salvează sursa și repornește','Check for updates':'Caută actualizări','Install & restart':'Instalează și repornește','Restore backup':'Restaurează copia de siguranță','Open profile folder':'Deschide dosarul profilului',
  'Activate license':'Activează licența','Invalid Far Shores license.':'Licență The Far Shores invalidă.','Choose the original license .txt file.':'Alege fișierul .txt original al licenței.','File loaded. Press Activate license.':'Fișier încărcat. Apasă pe Activează licența.',

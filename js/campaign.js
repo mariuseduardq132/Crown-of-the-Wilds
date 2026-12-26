@@ -1,4 +1,4 @@
-const factions=['Kingdom of Down','Frostveil Elves','Desert Scorpions','The Forsaken'],
+const factions=['Kingdom of Dawn','Frostveil Elves','Desert Scorpions','The Forsaken'],
 tones=['#69f38a','#71dbff','#ffad38','#db8aff'],shades=['#155536','#155987','#974111','#602785'],
 units=[['Swordsman','Longbow','Knight'],['Ice Lancer','Elf Archer','Frost Guard'],['Dune Blade','Sand Sniper','Scorpion'],['Goblin Rogue','Warlock','Orc Chief']],
 sites=[[[18,22],[35,33]],[[84,20],[65,33]],[[18,73],[36,64]],[[82,72],[65,63]]],
