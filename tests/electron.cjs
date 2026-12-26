@@ -7,6 +7,21 @@ const assert=require('node:assert')
  w.on('pageerror',console.error)
  w.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
  await w.waitForSelector('#start')
+ const prefs=await app.evaluate(({BrowserWindow})=>{
+  const p=BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences()
+  return [p.sandbox,p.contextIsolation,p.nodeIntegration,p.webSecurity!==false]
+ })
+ assert.deepStrictEqual(prefs,[true,true,false,true])
+ const security=await w.evaluate(async()=>{
+  const page=await fetch(location.href)
+  return {policy:page.headers.get('content-security-policy'),node:typeof window.require,version:window.CROWN_BUILD_VERSION}
+ })
+ assert.match(security.policy,/script-src 'self';/)
+ assert.match(security.policy,/frame-ancestors 'none'/)
+ assert.equal(security.node,'undefined')
+ assert.equal(security.version,require('../package.json').version)
+ console.log('PASS packaged desktop isolation, security policy and version')
+
  console.log(await w.title(),await w.evaluate(()=>window.crownDesktop.call('status')))
  await w.click('nav button:has-text("Settings")')
  await w.selectOption('#menuMotion','off')

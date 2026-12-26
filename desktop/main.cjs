@@ -13,13 +13,19 @@ let win
 const prefs=read('desktop.json')
 if(!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(async()=>{
- protocol.handle('wilds',req=>{
+ protocol.handle('wilds',async req=>{
   const url=new URL(req.url)
   const p=url.pathname.slice(1)
-  if(url.host!=='game'||!(/^(index\.html|game\.webmanifest|mobile\/(?:install\.js|apple-touch-icon\.png|crown192\.png)|build\/icon\.png|(?:assets|css|js)\/[a-zA-Z0-9_./-]+)$/.test(p))||p.includes('..'))return new Response(null,{status:403})
-  return net.fetch(pathToFileURL(path.join(app.getAppPath(),p)).href)
+  if(url.host!=='game'||!(/^(index\.html|game\.webmanifest|mobile\/(?:install\.js|version\.js|apple-touch-icon\.png|crown192\.png)|build\/icon\.png|(?:assets|css|js)\/[a-zA-Z0-9_./-]+)$/.test(p))||p.includes('..'))return new Response(null,{status:403})
+  const response=await net.fetch(pathToFileURL(path.join(app.getAppPath(),p)).href)
+  if(p!=='index.html')return response
+  const headers=new Headers(response.headers)
+  headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  return new Response(response.body,{status:response.status,headers})
  })
- session.defaultSession.setPermissionRequestHandler((wc,perm,cb)=>cb(perm==='fullscreen'))
+ const allowed=(wc,perm)=>perm==='fullscreen'&&!!win&&!win.isDestroyed()&&wc===win.webContents
+ session.defaultSession.setPermissionCheckHandler(allowed)
+ session.defaultSession.setPermissionRequestHandler((wc,perm,cb)=>cb(allowed(wc,perm)))
  win=new BrowserWindow({width:1366,height:850,minWidth:900,minHeight:600,backgroundColor:'#10171e',autoHideMenuBar:true,fullscreen:!!prefs.fullscreen,icon:path.join(app.getAppPath(),'build/icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:true}})
  win.removeMenu()
  const wc=win.webContents

@@ -3,8 +3,13 @@ function repository(value){
  return typeof value==='string' && /^[a-z\d][a-z\d-]{0,38}\/[a-z\d_-][\w.-]{0,99}$/i.test(value)
 }
 function describe(info){
- const f=info.files?.find(f=>/\.exe$/i.test(f.url))
- if(!f||!f.sha512||Buffer.from(f.sha512,'base64').length!==64||!(f.size>0))throw Error('Missing installer checksum or size')
+ const files=info.files
+ if(!Array.isArray(files)||files.length!==1)throw Error('Expected one Windows installer')
+ const [f]=files
+ if(typeof f?.url!=='string'||!/^[-a-z0-9_][a-z0-9._-]*\.exe$/i.test(f.url))throw Error('Invalid installer filename')
+ if(!Number.isSafeInteger(f.size)||f.size<=0||typeof f.sha512!=='string'||
+    f.sha512.length!==88||Buffer.from(f.sha512,'base64').length!==64||
+    Buffer.from(f.sha512,'base64').toString('base64')!==f.sha512)throw Error('Invalid installer checksum or size')
  const notes=Array.isArray(info.releaseNotes)?info.releaseNotes.map(n=>n.note).join('\n'):info.releaseNotes
  return {next:info.version,total:f.size,notes:String(notes||'No release notes supplied.').replace(/<[^>]*>/g,' ').slice(0,8000)}
 }

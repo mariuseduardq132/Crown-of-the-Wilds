@@ -61,3 +61,21 @@ test('feed failure uses stable release manifest and automatic restart backs up f
  assert.deepEqual(args,[true,true])
  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'before-update.json')))['wilds.quest0'],'2')
 })
+test('release metadata selects one local installer with canonical digest and safe size',()=>{
+ const {describe}=require('../desktop/updates.cjs')
+ const file={url:'Crown-Setup-0.33.31-x64.exe',size:159256340,sha512:Buffer.alloc(64,1).toString('base64')}
+ const valid={version:'0.33.31',files:[file]}
+ assert.equal(describe(valid).total,file.size)
+ for(const overrides of [{size:0},{size:1.5},{size:'42'},{size:Number.MAX_SAFE_INTEGER+1},{sha512:file.sha512+'!'},{sha512:null},{url:'https://example.invalid/example.exe'},{url:'../other.exe'}]){
+  assert.throws(()=>describe({...valid,files:[{...file,...overrides}]}))
+ }
+ assert.throws(()=>describe({...valid,files:[file,file]}))
+})
+test('metadata rejection happens before download',async()=>{
+ const {up,info,start}=fixture()
+ let downloads=0
+ up.downloadUpdate=async()=>{downloads++}
+ info.files[0].size=-1
+ assert.equal((await start().check()).status,'failed')
+ assert.equal(downloads,0)
+})
