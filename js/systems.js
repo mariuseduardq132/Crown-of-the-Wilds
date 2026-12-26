@@ -36,7 +36,7 @@ function worldStart(){
  if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}
  if(session==="Story"){
  frontierCourts()
- state.deadline=missionDeadline()
+ state.deadline=missionDeadline();prepareStarGoals()
  }
  for(let a of nodes){a.extra=[];a.heat=0}
  try{journal=JSON.parse(campaignStore.getItem('wilds.notes'+faction))||{}}catch{}
@@ -148,13 +148,25 @@ function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padSt
 function missionDeadline(){
  return 180+Math.max(0,nodes.length-5)*20+nodes.filter(a=>a.castle&&a.o!==1).length*6+Object.keys(state.realms||{}).length*10
 }
+// The larger Chapter I Wilds maps allow a limited recovered village breach.
+// Keep older in-progress battles, optional missions and DLC rules unchanged.
+function prepareStarGoals(){
+ if(session!=='Story'||faction>=4||level>=12||sideMission>=0||nodes.length<8)return
+ state.villageAllowance=nodes.length>=11?2:1
+ state.villageLosses=0
+}
+function trackedVillageLosses(){
+ return (state.villageAllowance===1||state.villageAllowance===2)&&Number.isInteger(state.villageLosses)&&state.villageLosses>=0
+}
 function starGoals(){
  const limit=state.deadline??(state.deadline=missionDeadline())
- return [Math.round(time*1000)/1000<=limit,!state.villageLost]
+ const safe=trackedVillageLosses()?state.villageLosses<=state.villageAllowance:!state.villageLost
+ return [Math.round(time*1000)/1000<=limit,safe]
 }
 function starGuide(){
  const [fast,safe]=starGoals()
- return tr('★ Capture all sites')+' · '+(fast?'★':'☆')+' ≤ '+clockText(state.deadline)+' · '+(safe?'★ ':'☆ ')+tr('No village lost')
+ const protection=trackedVillageLosses()?tr('Village losses')+' '+state.villageLosses+'/'+state.villageAllowance:tr('No village lost')
+ return tr('★ Capture all sites')+' · '+(fast?'★':'☆')+' ≤ '+clockText(state.deadline)+' · '+(safe?'★ ':'☆ ')+protection
 }
 function missionScore(){
  return 1+starGoals().filter(Boolean).length

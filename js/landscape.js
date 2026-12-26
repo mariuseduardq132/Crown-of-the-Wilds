@@ -121,22 +121,84 @@ function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.
  // Leaves, branches and the rock face keep their original transparency.
  if(baseTone){
   const base=g.createLinearGradient(0,canvas.height*.64,0,canvas.height)
-  base.addColorStop(0,baseTone+'00');base.addColorStop(.55,baseTone+'08');base.addColorStop(1,baseTone+'3b')
+  base.addColorStop(0,baseTone+'00');base.addColorStop(.55,baseTone+'08');base.addColorStop(1,baseTone+'62')
   g.fillStyle=base;g.fillRect(0,0,canvas.width,canvas.height)
   g.globalCompositeOperation='destination-in'
   const fade=g.createLinearGradient(0,0,0,canvas.height)
-  fade.addColorStop(0,'#000');fade.addColorStop(foot,'#000');fade.addColorStop(Math.min(1,foot+.09),'#000d');fade.addColorStop(1,'#0007')
+  fade.addColorStop(0,'#000');fade.addColorStop(foot,'#000');fade.addColorStop(Math.min(1,foot+.09),'#000d');fade.addColorStop(1,'#0002')
   g.fillStyle=fade;g.fillRect(0,0,canvas.width,canvas.height)
  }
  g.globalCompositeOperation='source-over';frames.set(key,canvas)
  return canvas
 }
+// A compact irregular patch of local leaf litter and fine scree. All eight
+// biomes share four deterministic variants (32 small sprites, 1 MiB RGBA).
+// These are painted into the terrain cache, not rebuilt in the animation loop.
+const sceneryContacts=new Map()
+function sceneryNoise(x,y,j){
+ const n=Math.imul(Math.round(x*17)+307,374761393)^Math.imul(Math.round(y*23)+j*59,668265263)
+ return ((n^n>>>13)>>>0)/4294967296
+}
+function sceneryContactFrame(realm,variant=0){
+ const key=realm*4+variant
+ if(sceneryContacts.has(key))return sceneryContacts.get(key)
+ const tile=document.createElement('canvas');tile.width=128;tile.height=64
+ const g=tile.getContext('2d'),p=geology[realm]
+ softSpot(g,64,32,58,28,p[0]+'63')
+ // Fine pieces of soil, roots and chipped stone form broken edges rather
+ // than a uniform colored disk around the atlas cutout.
+ for(let j=0;j<44;j++){
+  const a=sceneryNoise(realm,variant,j*4)*Math.PI*2,r=.24+.76*sceneryNoise(variant,realm,j*4+1)
+  const x=64+Math.cos(a)*r*53,y=32+Math.sin(a)*r*25
+  const w=1.3+sceneryNoise(realm,variant,j*4+2)*4,h=.8+sceneryNoise(variant,realm,j*4+3)*1.7
+  const tone=j%5===0?p[4]:j%3===0?p[2]:j%2?p[3]:p[1]
+  g.fillStyle=tone+(j%5===0?'65':j%3===0?'88':'9c')
+  g.beginPath();g.moveTo(x-w,y);g.lineTo(x+w*.38,y-h);g.lineTo(x+w,y+.2);g.lineTo(x-w*.15,y+h);g.closePath();g.fill()
+ }
+ sceneryContacts.set(key,tile)
+ return tile
+}
+function sceneryRootContact(g,x,y,w,h,realm,record=false){
+ const variant=Math.floor(sceneryNoise(x,y,7)*4),tile=sceneryContactFrame(realm,variant)
+ g.drawImage(tile,x-w/2,y-h/2,w,h)
+ sceneryFringe(g,x,y,w*.5,realm,record)
+}
+// Two small clumps of existing biome-colored blades beside the root. No rand()
+// calls, no geometry/state mutation. Both the baked rest pose and animated
+// blades use the same world positions and palette.
+function sceneryFringe(g,x,y,r,realm,record=false){
+ if(![0,3,5].includes(realm))return
+ const p=geology[realm]
+ for(const side of [-1,1]){
+  const u=x+side*r*(.58+.26*sceneryNoise(x,y,side+5)),v=y+r*(.11+.17*sceneryNoise(y,x,side+9))
+  const size=Math.max(1.65,Math.min(2.9,r*.24)),spot={x:u,y:v}
+  if(u<6||u>634||v<8||v>324||landAt(u,v)!==realm||onRoadAt(u,v)||roadCost[indexAt(spot)]<1||
+    Math.abs(v-waterY(u))<12+lakeWidth(u)+size||
+    typeof tributaryNear==='function'&&tributaryNear(spot,size+2)||
+    typeof guardianClearance==='function'&&guardianClearance(spot,size+2))continue
+  const tuft=record?rememberWindGrass(u,v,size,p):null
+  if(tuft)tuft.narrow=true
+  for(let j=0;j<5;j++){
+   const dx=sceneryNoise(u,v,j*2)*1.8-.9,tip=-.32-.78*sceneryNoise(v,u,j*2+1),lit=j%3===0
+   if(tuft&&(j===0||j===2||j===4))tuft.blades.push([dx,tip,lit])
+   g.fillStyle=p[lit?4:3]+'ae'
+   g.beginPath();g.moveTo(u-.075*size,v)
+   g.quadraticCurveTo(u+(dx*.37-.035)*size,v+tip*size*.58,u+dx*size,v+tip*size)
+   g.quadraticCurveTo(u+(dx*.42+.045)*size,v+tip*size*.57,u+.075*size,v+.065*size)
+   g.closePath();g.fill()
+  }
+ }
+}
 // Soft cast shadow from the canopy and smaller contact shadow under the trunk.
-function treeGroundShadow(g,p){
- const {x,y,w}=p,base=y+w*.33
+function treeGroundShadow(g,p,record=false){
+ const {x,y,w}=p,base=y+w*.29
+ sceneryRootContact(g,x,y+w*.32,w*1.10,w*.44,p.biome,record)
+ // The atlas' opaque roots end above its transparent lower border.
+ // Put the tight shadow directly beneath that material, not under the
+ // padded sprite rectangle (which looks as if the tree is floating).
  g.save();const opacity=g.globalAlpha
- g.globalAlpha=opacity*.62;contactShadow(g,x+w*.13,base-w*.023,w*.64,w*.18)
- g.globalAlpha=opacity*.84;contactShadow(g,x+w*.015,base-w*.027,w*.35,w*.11)
+ g.globalAlpha=opacity*.36;contactShadow(g,x+w*.12,base,w*.60,w*.15)
+ g.globalAlpha=opacity*.69;contactShadow(g,x+w*.015,base-w*.025,w*.40,w*.085)
  g.restore()
 }
 // Shear around the rooted foot, never slide the tree or animate at Low or when
@@ -172,7 +234,7 @@ function rock(g,x,y,r,p){
 // retained at every quality; only a few of its original blades bend in wind.
 const windTufts=[]
 function rememberWindGrass(x,y,r,p){
- const realm=p===geology[0]?0:p===geology[5]?5:-1
+ const realm=p===geology[0]?0:p===geology[3]?3:p===geology[5]?5:-1
  if(realm<0||windTufts.length>=72||r<1.6||x<6||x>634||y<8||y>324)return null
  if(onRoadAt(x,y)||roadCost[indexAt({x,y})]<1||Math.abs(y-waterY(x))<12+lakeWidth(x)+r)return null
  const hash=(Math.imul(Math.round(x*13)+37,374761393)^Math.imul(Math.round(y*17)+53,668265263))>>>0
@@ -201,9 +263,9 @@ function grassBreeze(){
  }
  if(!visible.length)return
  c.save()
- // Batch by biome and highlight so a frame needs at most four fills, rather
+ // Batch by biome and highlight so a frame needs at most six fills, rather
  // than creating temporary canvases or gradients for each blade.
- for(const realm of [0,5])for(const highlight of [false,true]){
+ for(const realm of [0,3,5])for(const highlight of [false,true]){
   c.fillStyle=geology[realm][highlight?4:3];c.globalAlpha=highlight?.8:.67;c.beginPath()
   for(const [t,wind] of visible){
    if(t.realm!==realm)continue
@@ -211,9 +273,10 @@ function grassBreeze(){
     if(lit!==highlight)continue
     const r=t.r,x=t.x,y=t.y,bend=wind*r*dy*dy,tipX=x+dx*r+bend,tipY=y+dy*r+Math.abs(wind)*.13*r
     // Fixed roots and a bending upper half instead of translating grass.
-    c.moveTo(x-.22*r,y)
-    c.quadraticCurveTo(x+(dx*.37-.05)*r+bend*.18,y+dy*r*.58,tipX,tipY)
-    c.quadraticCurveTo(x+(dx*.42+.11)*r+bend*.28,y+dy*r*.57,x+.18*r,y+.1*r)
+    const narrow=t.narrow
+    c.moveTo(x-(narrow?.075:.22)*r,y)
+    c.quadraticCurveTo(x+(dx*.37-(narrow?.035:.05))*r+bend*.18,y+dy*r*.58,tipX,tipY)
+    c.quadraticCurveTo(x+(dx*.42+(narrow?.045:.11))*r+bend*.28,y+dy*r*.57,x+(narrow?.075:.18)*r,y+(narrow?.065:.1)*r)
     c.closePath()
    }
   }
@@ -231,6 +294,7 @@ function scatterStone(g,trees,detail){
  if(r>4&&landAt(x+r,y)!==landAt(x-r,y))continue
  placed.push(v)
  softSpot(g,x,y,r*2,r,p[0]+'bd')
+ sceneryRootContact(g,x,y+r*.32,r*3.1,r*1.45,landAt(x,y),!detail)
  if(r>3.1&&crags.naturalWidth){
  const realm=landAt(x,y)
  if(pilot()){
@@ -717,8 +781,11 @@ function understory(g,trees,record=false){
  if(j%8===0)rushes(g,x,y,1+rand()*1.8,soil,record&&Math.abs(x-p.x)>p.w*.4)
  else if(j%7===0)rock(g,x,y,.55+rand()*.85,soil)
  else{
- g.fillStyle=soil[j%2?1:4]+'91'
- g.fillRect(x,y,.6+rand()*1.2,.35+rand()*.44)
+ g.fillStyle=soil[j%2?1:4]+'75'
+ const w=.6+rand()*1.2,h=.35+rand()*.44
+ // Same two seeded samples as before, but irregular leaf-like flecks
+ // rather than square pixels that become obvious when the camera zooms.
+ g.beginPath();g.ellipse(x,y,w*.55,h*.42,angle,0,Math.PI*2);g.fill()
  }
  }
  }

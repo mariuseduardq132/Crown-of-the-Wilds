@@ -2,7 +2,7 @@ const baseSites=j=>[4,6,8,9,9,11,7,8,9,9,10,11,12,13,8,8,9,9,10,10,11,12,12,13][
 const keyOf=s=>'wilds.v5.'+s
 function capture(){
  const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y,roadStop:v.roadStop}
- return {version:7,atlas:region.legacy?1:region.oldBorders?2:3,roads:lanes.some(l=>l.start!=null)?6:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
+ return {version:7,atlas:region.legacy?1:region.oldBorders?2:3,roads:lanes.some(l=>l.start!=null)?6:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,sideMission,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
  team:team.map(({path,dest,home,...u})=>({...u,path:path.map(ref),dest:ref(dest),home:ref(home)})),
  records:factions.map((_,i)=>['quest','skills','notes'].map(k=>campaignStore.getItem('wilds.'+k+i)))}
 }
@@ -15,21 +15,26 @@ function validateSave(d){
  const list=(a,n)=>Array.isArray(a)&&a.length==n
  const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)
  if(![5,6,7].includes(d?.version)||!int(d.faction,8)||!int(d.enemy,8)||!int(d.level,24)||!list(d.stock,d.version===7?2:6)||!d.stock.every(Number.isFinite)||(!list(d.route,15)&&!list(d.route,25))||!d.route.every(i=>int(i,8))||!list(d.progress,8)||!d.progress.every(i=>int(i,25))||!list(d.learn,7)||!d.learn.every(l=>int(l.rank,10)&&Number.isFinite(l.xp))||!d.state||!list(d.state.gear,4)||!point(d.view)||!Number.isFinite(d.time)||!Array.isArray(d.nodes)||d.nodes.length>16||d.nodes.length<4||!d.nodes.every(n=>point(n)&&Array.isArray(n.extra))||!Array.isArray(d.team)||d.team.length>1250||!d.team.every(u=>point(u)&&Array.isArray(u.path)&&u.path.length<3000&&int(u.i,13))||!['Story',...modes].includes(d.session))throw Error('Invalid save')
- const compact=d.session==='Story'&&compactMissions.includes(d.level)&&d.nodes.length===5
+ const side=d.sideMission===undefined?-1:d.sideMission
+ if(side!==-1&&(!int(side,sideFields.length)||d.session!=='Story'||d.faction>=4||sideLevels[side]!==d.level))throw Error('Invalid optional mission')
+ const compact=side<0&&d.session==='Story'&&compactMissions.includes(d.level)&&d.nodes.length===5
+ const baseCount=side<0?baseSites(d.level):sideFields[side].length
+ const expectedEnemy=rivalryAt(side,d.faction)?.foe??(side>=0&&sideRealms[side]!==d.faction?sideRealms[side]:d.route[d.level+1])
  const validSide=o=>int(o,3)||(d.session==='Story'&&[4,8,16,32,64,128].includes(o)&&int(d.state.realms?.[o]?.nation,8))
- if((!compact&&d.nodes.length!==baseSites(d.level)+Number(!!d.nodes.at(-1).tower))||!int(d.ratings,5)||!int(d.custom?.land,8)||!int(d.custom?.house||0,6)||!Array.isArray(d.visited)||!d.journal||!Number.isFinite(d.view.z)||d.view.z<1||d.view.z>3||!Number.isFinite(d.ai)||!Number.isFinite(d.held)||d.team.some(u=>!Number.isFinite(u.hp+u.atk+u.max+u.speed+u.range))||d.nodes.some(a=>!validSide(a.o)||!Number.isFinite(a.n+a.cap+a.tier)))throw Error('Malformed state')
- if(!Array.isArray(d.records)||!list(d.records,8)||d.records.some(v=>!list(v,3))||d.route[d.level+1]!==d.enemy||!(d.sel==null||int(d.sel,d.nodes.length))||!Number.isFinite(d.state.morale)||!Number.isFinite(d.state.rep)||!Number.isFinite(d.state.foe)||!Number.isFinite(d.readyAt))throw Error('Invalid campaign')
+ if((!compact&&d.nodes.length!==baseCount+Number(!!d.nodes.at(-1).tower))||!int(d.ratings,5)||!int(d.custom?.land,8)||!int(d.custom?.house||0,6)||!Array.isArray(d.visited)||!d.journal||!Number.isFinite(d.view.z)||d.view.z<1||d.view.z>3||!Number.isFinite(d.ai)||!Number.isFinite(d.held)||d.team.some(u=>!Number.isFinite(u.hp+u.atk+u.max+u.speed+u.range))||d.nodes.some(a=>!validSide(a.o)||!Number.isFinite(a.n+a.cap+a.tier)))throw Error('Malformed state')
+ if(!Array.isArray(d.records)||!list(d.records,8)||d.records.some(v=>!list(v,3))||expectedEnemy!==d.enemy||!(d.sel==null||int(d.sel,d.nodes.length))||!Number.isFinite(d.state.morale)||!Number.isFinite(d.state.rep)||!Number.isFinite(d.state.foe)||!Number.isFinite(d.readyAt))throw Error('Invalid campaign')
  for(const record of d.records){
  if(record[1]){const data=JSON.parse(record[1]);if(!list(data,7)||!data.every(l=>int(l.rank,10)&&Number.isFinite(l.xp)))throw Error('Invalid evolution')}
  if(record[2]&&!(JSON.parse(record[2]) instanceof Object))throw Error('Invalid history')
  }
  if(d.version>=6&&(!Number.isSafeInteger(d.company)||new Set(d.team.map(u=>u.id)).size!==d.team.length||!Array.isArray(d.formations)||!d.formations.every(f=>list(f,2)&&point(f[1])&&point(f[1].goal)&&int(f[1].target+1,d.nodes.length+1)&&Number.isFinite(f[1].angle)&&(!f[1].slots||Array.isArray(f[1].slots)&&f[1].slots.every(point))&&Array.isArray(f[1].path)&&f[1].path.every(point))||!Array.isArray(d.picked)||!Number.isSafeInteger(d.serial)||!d.team.every(u=>int(u.inside+1,d.nodes.length+1)&&Number.isFinite(u.phase)&&Number.isSafeInteger(u.id)&&u.id>0&&u.id<=d.serial&&(!u.slot||point(u.slot)))))throw Error('Invalid army')
  if(d.medals!==undefined&&!validMedals(d.medals))throw Error('Invalid medals')
- if(d.state.guardian!==undefined&&(d.version!==7||d.worldWidth!==640||d.session!=='Story'||!guardianLevels.has(d.level)||!validGuardian(d.state.guardian)))throw Error('Invalid guardian')
+ if(d.state.guardian!==undefined&&(side>=0||d.version!==7||d.worldWidth!==640||d.session!=='Story'||!guardianLevels.has(d.level)||!validGuardian(d.state.guardian)))throw Error('Invalid guardian')
  return d
 }
 function restore(raw){
  const d=validateSave(raw)
+ const side=d.sideMission===undefined?-1:d.sideMission
  if(d.session==='Story'&&needsShores(d.faction,d.level))return expansion.open()
  if(d.worldWidth!==640){
  const scale=p=>{if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){p.x*=4/3;p.y*=4/3}}
@@ -43,10 +48,10 @@ function restore(raw){
  progress[d.faction]=Math.max(progress[d.faction],d.progress[d.faction])
  }
  importMedals(d)
- session=d.session;custom=d.custom;faction=d.faction;route=d.route;pageRealm=faction>>2
- legacyFull=d.nodes.length>5&&compactMissions.includes(d.level)
+ session=d.session;custom=d.custom;faction=d.faction;route=d.route;pageRealm=faction>>2;chapter=Math.floor(d.level/12)
+ legacyFull=side<0&&d.nodes.length>5&&compactMissions.includes(d.level)
  legacyAtlas=!(d.atlas>=2);oldBorders=!(d.atlas>=3)
- legacyRoads=d.roads!==6;oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level,-1,true)}finally{oldBorders=false;legacyAtlas=false;oldLayout=false;legacyFull=false;legacyRoads=false}
+ legacyRoads=d.roads!==6;oldLayout=d.nodes.length===(side<0?baseSites(d.level):sideFields[side].length);try{battle(d.level,side,true)}finally{oldBorders=false;legacyAtlas=false;oldLayout=false;legacyFull=false;legacyRoads=false}
  d.nodes.forEach((v,i)=>Object.assign(nodes[i],Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__'))))
  for(const a of nodes){
  a.tier=clamp(a.tier,1,3)
@@ -93,7 +98,7 @@ function restore(raw){
  dirty=true;sight();ui();book.close();if(!started)playMusic()
 }
 function saveTab(active){
- notes.textContent='Campaign progress is saved. Unfinished missions restart from the beginning.'
+ notes.textContent=active?'Save your current battle in a slot or export it to a file.':'Campaign progress is saved. Unfinished missions restart from the beginning unless manually saved.'
  for(let id of ['auto','I','II','III']){
  let d
  try{d=validateSave(JSON.parse(campaignStore.getItem(keyOf(id))))}catch{}

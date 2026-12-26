@@ -38,6 +38,7 @@
  const g=water.getContext('2d')
  g.scale(2,2);g.translate(-450,-195)
  function align(){
+  if(home.hidden||home.inert||document.hidden)return
   const w=home.clientWidth,h=home.clientHeight
   const scale=Math.max(w/1672,h/941)*1672/800
   // The first two layers are gradients at 0%. Read the actual art layer.
@@ -48,34 +49,40 @@
    left:(w-800*scale)*anchor+450*scale+'px',top:(h-941*800/1672*scale)*vertical+195*scale+'px'})
  }
  new ResizeObserver(align).observe(home)
- const falls=[[683,210,22,82,-10],[735,266,10,48,-5],[557,250,8,47,-3],[483,247,5,26,-4]]
+ // Cache the four clip paths and immutable strand values once; the
+ // flowing water uses exactly the original strokes, alpha, canvas and rate.
+ const falls=[[683,210,22,82,-10],[735,266,10,48,-5],[557,250,8,47,-3],[483,247,5,26,-4]].map(([x,y,w,h,dx])=>{
+  const clip=new Path2D()
+  clip.moveTo(x,y);clip.lineTo(x+w,y)
+  clip.quadraticCurveTo(x+w+dx,y+h*.27,x+w+dx,y+h)
+  clip.lineTo(x+dx,y+h);clip.quadraticCurveTo(x+dx,y+h*.25,x,y)
+  const strands=Array.from({length:w*2},(_,i)=>({
+   speed:.00068+.0001*(i%5),phase:i*.618,u:x+w*((i*.3819)%1),
+   tail:.05+.13*(i%4)/3,ink:i%4?'#f0fcff':'#396481',width:.5+(i%3)*.4,sign:i%2?1:-1
+  }))
+  return {clip,strands,y,h,dx}
+ })
  let frame=0,last=0
+ const waterVisible=()=>!home.hidden&&!home.inert&&!document.hidden&&sky.isConnected
  function paint(ms){
-  if(home.hidden||document.hidden||!sky.isConnected){frame=0;return}
+  frame=0
+  if(!waterVisible())return
   frame=requestAnimationFrame(paint)
   if(ms-last<32)return
   last=ms
   g.clearRect(450,195,340,150)
-  for(const [x,y,w,h,dx] of falls){
-   g.save()
-   g.beginPath()
-   g.moveTo(x,y);g.lineTo(x+w,y)
-   g.quadraticCurveTo(x+w+dx,y+h*.27,x+w+dx,y+h)
-   g.lineTo(x+dx,y+h);g.quadraticCurveTo(x+dx,y+h*.25,x,y)
-   g.clip()
-   for(let i=0;i<w*2;i++){
-    const t=(ms*(.00068+.0001*(i%5))+i*.618)%1
-    const a=t*(.4+.6*t),b=Math.min(1,a+.05+.13*(i%4)/3)
-    const u=x+w*((i*.3819)%1)
-    g.strokeStyle=i%4?'#f0fcff':'#396481'
-    g.globalAlpha=Math.sin(t*Math.PI)*.32
-    g.lineWidth=.5+(i%3)*.4
+  for(const {clip,strands,y,h,dx} of falls){
+   g.save();g.clip(clip)
+   for(const strand of strands){
+    const t=(ms*strand.speed+strand.phase)%1
+    const a=t*(.4+.6*t),b=Math.min(1,a+strand.tail)
+    const sine=Math.sin(t*Math.PI),u=strand.u
+    g.strokeStyle=strand.ink;g.globalAlpha=sine*.32;g.lineWidth=strand.width
     g.beginPath();g.moveTo(u+dx*Math.sqrt(a),y+a*h)
     g.lineTo(u+dx*Math.sqrt(b),y+b*h);g.stroke()
     const r=2+t*6
-    g.globalAlpha=.045*Math.sin(t*Math.PI)
-    g.fillStyle='#edfeff'
-    g.beginPath();g.ellipse(u+dx+(i%2?1:-1)*t*9,y+h-t*9,r,r*.75,0,0,7);g.fill()
+    g.globalAlpha=.045*sine;g.fillStyle='#edfeff'
+    g.beginPath();g.ellipse(u+dx+strand.sign*t*9,y+h-t*9,r,r*.75,0,0,7);g.fill()
    }
    g.restore()
   }
@@ -83,13 +90,18 @@
  function sync(){
   const enabled=setting.value==='on'||setting.value==='system'&&!motion.matches
   document.documentElement.classList.toggle('stillMenus',!enabled)
-  if(enabled&&!sky.isConnected){home.prepend(sky);align()}
+  document.documentElement.classList.toggle('motionSuspended',document.hidden)
+  if(enabled&&!sky.isConnected)home.prepend(sky)
   if(!enabled)sky.remove()
-  if(enabled&&!frame&&!home.hidden&&!document.hidden)frame=requestAnimationFrame(paint)
+  if(!enabled||!waterVisible()){
+   if(frame)cancelAnimationFrame(frame)
+   frame=0;last=0;return
+  }
+  if(!frame){align();frame=requestAnimationFrame(paint)}
  }
  setting.onchange=()=>{try{localStorage.setItem('wilds.menuMotion',setting.value)}catch{}sync()}
  motion.addEventListener('change',sync)
  document.addEventListener('visibilitychange',sync)
- new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['hidden']})
+ new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['hidden','inert']})
  sync()
 })()

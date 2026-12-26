@@ -33,12 +33,33 @@ body:has(#game:not([hidden])) #battleMenu{display:block;border-block:1px solid #
 #game{position:relative;background:#21160f;width:min(99vw,150dvh,1760px)}
 #game header{position:absolute;inset:0 0 auto;z-index:4;height:4.7cqw;pointer-events:none;background:none;border:0;flex-wrap:nowrap;justify-content:flex-start;gap:.45cqw;padding:0 .8cqw}
 #game header button,#game header #gold{pointer-events:auto}
-#game header button{width:3.3cqw;height:3.3cqw;font:bold 1.5cqw Georgia;border-radius:50%;border:2px ridge #e4b760;padding:0}
-#game header #gold{margin:0 0 0 auto;width:auto;gap:.4cqw}
-#game header #gold b{background:#24150ff2;border:1px solid var(--brass);border-radius:2cqw;padding:.24cqw .8cqw .24cqw .35cqw;font:bold 1.5cqw Georgia;box-shadow:var(--rim);min-width:7cqw;color:#ffdc72}
-#game header #gold b+b{color:#d8b8ff}
-#game #gold em{font:600 .83cqw system-ui;letter-spacing:0;text-transform:none;color:#f1ddba}
-#game #gold canvas{width:2.55cqw}
+/* Compact forged-brass controls and two recessed resource bezels.
+   These decorate the existing canvases and numeric readout; no extra layout
+   nodes or animation loops are needed and the battlefield remains uncovered. */
+#game header button{width:3.3cqw;height:3.3cqw;flex:none;display:flex;justify-content:center;align-items:center;font:bold clamp(12px,1.5cqw,26px)/1 Georgia;border-radius:50%;border:1px solid #efcc84;padding:0;box-shadow:inset 0 0 0 1px #684320,inset 0 1px 3px #ffdca257,0 2px 3px #190e0aba;background:radial-gradient(ellipse at 42% 25%,#795332,#342117 68%,#21130e)}
+#game header #gold{margin:0 0 0 auto;width:auto;flex:none;align-items:center;gap:.4cqw}
+#game header #gold b{
+ --resource-rim:#d6a649;--resource-well:#6b461e;--resource-glint:#ffe3a2;--resource-base:#2c1a0d;--resource-value:#ffe0a0;--resource-rate:#eacb8b;
+ display:flex;align-items:center;justify-content:flex-start;flex:none;gap:.35cqw;min-width:7cqw;
+ background:linear-gradient(180deg,var(--resource-well),var(--resource-base) 43%,#20140ffb);
+ border:1px solid var(--resource-rim);border-radius:clamp(7px,1.35cqw,22px);padding:.16cqw .58cqw .16cqw .24cqw;
+ box-shadow:inset 0 0 0 1px #251409, inset 0 1px 2px var(--resource-glint),0 2px 3px #160e0b99;
+ font:bold clamp(12px,1.5cqw,26px)/1.04 Georgia;color:var(--resource-value);
+}
+#game header #gold b+b{--resource-rim:#b892d3;--resource-well:#5c3c72;--resource-glint:#e2c9ff;--resource-base:#302039;--resource-value:#ead7ff;--resource-rate:#d9bce9;color:var(--resource-value)}
+#game header #gold b>span{display:block;white-space:nowrap;min-width:3ch;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #100703}
+#game #gold em{font:600 clamp(9px,.86cqw,15px)/1.05 system-ui;letter-spacing:0;text-transform:none;color:var(--resource-rate);margin-top:1px}
+#game header #gold canvas{width:2.65cqw;height:2.65cqw;flex:none;display:block;box-sizing:border-box;padding:0;border:0;border-radius:50%;background:radial-gradient(ellipse at 45% 36%,var(--resource-well),var(--resource-base) 85%);box-shadow:0 0 0 1px var(--resource-rim),inset 0 0 3px #000b;filter:none}
+@media(prefers-reduced-motion:no-preference){
+ #game header button{transition:background .16s ease,box-shadow .16s ease,border-color .16s ease,scale .1s ease}
+ #game header button:enabled:active{scale:.95;box-shadow:inset 0 1px 5px #140b07,0 1px 1px #100703}
+}
+#game header button:focus-visible{outline:2px solid #ffdc79;outline-offset:1px}
+@media(pointer:coarse){
+ #game header #gold b{gap:max(2px,.32cqw);padding:1px max(3px,.5cqw) 1px 2px}
+ #game header #gold canvas{width:max(20px,2.65cqw);height:max(20px,2.65cqw)}
+ #game #gold em{font-size:max(9px,.83cqw)}
+}
 #game #objective,#game #clockBar,#game #score{background:#25170eeb;color:#ffdf96;border:1px solid #c39952;text-shadow:0 1px #000;pointer-events:none}
 #game #score{position:absolute;bottom:1%;right:1%;font:bold 1.18cqw Georgia;padding:.38cqw .7cqw;border-radius:6px}
 /* Scene-light overlays and the baked terrain tone curve replace the old full-screen saturation filter. */
@@ -52,9 +73,9 @@ body:has(#game:not([hidden])) #battleMenu{display:block;border-block:1px solid #
  #game{width:99vw}
  #game header{height:9vw}
  #game header button{min-height:0;width:7.5vw;height:7.5vw;font-size:3.6vw}
- #game header #gold b{font-size:3vw;padding:.5vw;min-width:12vw}
- #game #gold em{font-size:1.75vw}
- #game #gold canvas{width:4vw}
+ #game header #gold b{font-size:max(12px,3vw);padding:.5vw;min-width:12vw}
+ #game #gold em{font-size:max(9px,1.75vw)}
+ #game header #gold canvas{width:max(16px,4vw);height:max(16px,4vw)}
  #game #objective{top:18%;font-size:2.15vw}
  #game #score{font-size:2.6vw}
  #atlas .pin i{font-size:3.4vw}
@@ -66,6 +87,7 @@ body:has(#game:not([hidden])) #battleMenu{display:block;border-block:1px solid #
 #atlas .pin:before{content:'';position:absolute;top:-.12cqw;left:5%;width:90%;height:.4cqw;border:1px solid #553419;border-radius:20px;background:linear-gradient(#fff0a8,#c58429);z-index:1}
 #atlas .pin.active:after{content:'';position:absolute;bottom:115%;border:.7cqw solid transparent;border-top:1.05cqw solid #ffdd73}
 #game #objective{max-width:48%;overflow:hidden;text-overflow:ellipsis}
+@media(pointer:coarse){#game #objective{max-width:40%}}
 #game #hint.notice{bottom:13cqw}
 @media(max-width:750px) and (orientation:portrait) and (pointer:fine){#game #hint.notice{bottom:auto;top:41cqw}}
 body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}

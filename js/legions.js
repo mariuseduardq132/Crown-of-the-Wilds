@@ -1,4 +1,30 @@
-const atlasCache=new Map()
+// Account only detailed canvases, keeping a separate LRU order. The
+// ordinary overview cache is never scanned or evicted by this budget.
+class MiniatureCache extends Map{
+ constructor(){super();this.detailBytes=0;this.detailOrder=new Set();this.lastDetail=null}
+ set(key,canvas){
+  if(super.has(key))this.delete(key)
+  super.set(key,canvas)
+  if(canvas.width>76){
+   this.detailBytes+=4*canvas.width*canvas.height
+   this.detailOrder.add(key);this.lastDetail=key
+  }
+  return this
+ }
+ touch(key){
+  if(this.lastDetail===key||!this.detailOrder.has(key))return
+  this.detailOrder.delete(key);this.detailOrder.add(key);this.lastDetail=key
+ }
+ delete(key){
+  if(this.detailOrder.delete(key)){
+   const canvas=super.get(key);this.detailBytes-=4*canvas.width*canvas.height
+   if(this.lastDetail===key)this.lastDetail=null
+  }
+  return super.delete(key)
+ }
+ clear(){super.clear();this.detailOrder.clear();this.detailBytes=0;this.lastDetail=null}
+}
+const atlasCache=new MiniatureCache()
 // Keep the old 76px miniature for overview/Low and use larger, discrete
 // cache buckets only when a troop really occupies more backing pixels.
 function troopTextureSize(preset,pixels){
@@ -13,19 +39,85 @@ function troopTextureFilter(preset,scale,count){
  if(preset==='High')return scale>=3&&count<=60?'medium':'low'
  return scale>=4&&count<=24?'medium':'low'
 }
+// Only sprite presentation uses this scale. The simulation's positions,
+// footprints, formation spacing and input hit tests keep their original units.
+function troopDisplaySize(u,nation,cssScale=1,mobile=false){
+ if(u.engine)return 13.4
+ if(u.boss)return 19
+ if(u.frostTroll===true)return u.trainingTier===3?15.5:13.7
+ const veteran=u.veterancy===3?.8:0,dark=nation===3?.65:0
+ const base=10.2+veteran+dark,floor=(mobile?11.4:10.6)+veteran+dark*.6
+ return Math.max(base,Math.min(veteran?13:12.25,floor/Math.max(.5,cssScale)))
+}
+// A smaller seal still receives its original, generous badgeAt hit radius.
+// Keep it readable on a small phone, and prevent zoomed seals dominating units.
+function badgeVisualScale(stationed,cssScale=1){
+ const ratio=Math.max(.5,cssScale),base=stationed?.84:.72,min=(stationed?14:12.5)/(20*ratio),max=(stationed?30:26)/(20*ratio)
+ return clamp(Math.max(min,Math.min(base,max)),.48,stationed?.95:.88)
+}
+// Lift material in the shadows and add an INNER directional rim. No alpha
+// values are changed: armour, weapons, limbs and transparency stay authentic.
+// Only the miniature's first cache bake pays this bounded pixel pass.
+// A small shared luminance lookup avoids repeated floating point curves
+// for each non-transparent pixel of a cold 76/152/228px frame.
+const troopLightTables=[[17,34],[40,94],[23,42]].map(([lift,rim])=>{
+ const body=new Float32Array(256),edge=new Float32Array(256)
+ for(let l=0;l<256;l++){const dark=Math.max(0,1-l/158);body[l]=lift*dark;edge[l]=rim*(.47+.53*dark)/255}
+ return {body,edge}
+})
+function troopReadabilityPixels(rgba,w,h,nation){
+ const monster=nation===3,radius=Math.max(1,Math.round(w/76*(monster?1.75:1))),table=troopLightTables[monster?1:nation===6?2:0],across=radius*4,down=radius*w*4
+ for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++,k+=4){
+  const a=rgba[k+3]
+  if(a<12)continue
+  const left=x>=radius?rgba[k-across+3]:0,right=x+radius<w?rgba[k+across+3]:0
+  const top=y>=radius?rgba[k-down+3]:0,bottom=y+radius<h?rgba[k+down+3]:0
+  const luma=(54*rgba[k]+183*rgba[k+1]+19*rgba[k+2])>>8,base=table.body[luma]
+  const hmin=left<right?left:right,vmin=top<bottom?top:bottom,edge=a-(hmin<vmin?hmin:vmin)
+  let rim=0
+  if(edge>0){const lit=((a>left?a-left:0)+(a>top?a-top:0))/510;rim=table.edge[luma]*edge*(.55+.45*lit)}
+  // A neutral silver rim separates dark violet armour from violet terrain;
+  // the interior retains its original hue and the brightest metal remains.
+  rgba[k]+=(base+rim*(monster?1.14:1))*(1-rgba[k]/255)
+  rgba[k+1]+=(base+rim*(monster?1.1:1))*(1-rgba[k+1]/255)
+  rgba[k+2]+=(base+rim*(monster?.78:1))*(1-rgba[k+2]/255)
+ }
+}
+function troopMarkerSize(u){
+ // Keep the old ground marker footprint; enlarged images never widen the
+ // position indicator or cover adjacent squad members' movement centers.
+ return u.engine?12:u.boss?19:u.frostTroll===true?(u.trainingTier===3?14.5:12.5):u.veterancy===3?8.1:7.25
+}
+function readableMiniature(g,nation){
+ const w=g.canvas.width,h=g.canvas.height
+ g.save();g.resetTransform()
+ try{
+  if(typeof g.getImageData==='function'&&typeof g.putImageData==='function'){
+   try{const image=g.getImageData(0,0,w,h);troopReadabilityPixels(image.data,w,h,nation);g.putImageData(image,0,0);return}
+   catch(e){if(e.name!=='SecurityError'&&e.name!=='InvalidStateError')throw e}
+  }
+  // file:// or a restricted Canvas can disallow pixels readback. This one
+  // in-place, source-atop light wash still preserves the exact silhouette.
+  if(typeof g.createLinearGradient==='function'&&typeof g.fillRect==='function'){
+   g.filter='none';g.shadowColor='transparent';g.shadowBlur=0;g.globalAlpha=1;g.globalCompositeOperation='source-atop'
+   const light=g.createLinearGradient(0,0,w*.72,h)
+   light.addColorStop(0,nation===3?'#e9d9fe41':'#fff1cd20')
+   light.addColorStop(.52,nation===3?'#cfc1e633':'#f5e6ca14')
+   light.addColorStop(1,nation===3?'#b4a6ce27':'#c5d3de0d')
+   g.fillStyle=light;g.fillRect(0,0,w,h)
+  }
+ }finally{g.restore()}
+}
+function finishMiniature(key,im,g,nation,ready=true){
+ if(ready){readableMiniature(g,nation);retainMiniature(key,im)}
+ return im
+}
 function retainMiniature(key,im){
  atlasCache.set(key,im)
  if(im.width<=76)return
- // Only detailed tiers consume this separate 12 MiB RGBA budget. Use the
- // same Map so all existing art-arrival invalidations clear every tier.
  const budget=12*1024*1024
- let bytes=0
- for(const c of atlasCache.values())if(c.width>76)bytes+=4*c.width*c.height
- if(bytes<=budget)return
- for(const [id,c] of atlasCache){
-  if(id===key||c.width<=76)continue
-  atlasCache.delete(id);bytes-=4*c.width*c.height
-  if(bytes<=budget)break
+ while(atlasCache.detailBytes>budget&&atlasCache.detailOrder.size>1){
+  atlasCache.delete(atlasCache.detailOrder.values().next().value)
  }
 }
 const marchArt=['wilds','shores','hosts'].map(name=>{
@@ -120,16 +212,16 @@ function uniform(g,u,axis,nation){
  }
  return true
 }
-function miniature(u,size=76){
+function miniature(u,size=76,role=classOf(u),nativeArt=hasWildsArt(u)){
  const nation=u.nation??u.banner??(u.o===1?faction:enemy)
  const axis=u.heading==='north'?2:u.heading==='south'?3:Number(u.face>0)
  const side=size===228?228:size===152?152:76,scale=side/76
- const uniformKey=((((u.skin??u.i)*16+nation)*8+classOf(u))*2+Number(!!u.guard))*8+axis*2+Number(u.face>0)
- const key=hasWildsArt(u)?'wilds:'+uniformKey+':'+scale:uniformKey*3+scale-1
+ const uniformKey=((((u.skin??u.i)*16+nation)*8+role)*2+Number(!!u.guard))*8+axis*2+Number(u.face>0)
+ const baseKey=uniformKey*3+scale-1,key=nativeArt?-baseKey-1:baseKey
  const cached=atlasCache.get(key)
  if(cached){
   // Refresh only the close-up entries; overview lookups stay cheap.
-  if(side>76){atlasCache.delete(key);atlasCache.set(key,cached)}
+  if(side>76)atlasCache.touch(key)
   return cached
  }
  const im=document.createElement('canvas');im.width=im.height=side
@@ -138,20 +230,18 @@ function miniature(u,size=76){
  if(side>76)g.imageSmoothingQuality='high'
  if(u.engine){
  g.scale(u.face,1);siegeSprite(g,nation,-37,-37,74)
- if(siegeAtlas.naturalWidth)retainMiniature(key,im)
- return im
+ return finishMiniature(key,im,g,nation,!!siegeAtlas.naturalWidth)
  }
- if(uniform(g,u,axis,nation)){retainMiniature(key,im);return im}
+ if(uniform(g,u,axis,nation))return finishMiniature(key,im,g,nation)
  if(u.heading==='north'||u.heading==='south'){
  drawAxial(g,u,nation,u.heading==='north')
- retainMiniature(key,im);return im
+ return finishMiniature(key,im,g,nation)
  }
  g.scale(u.face,1)
  g.shadowColor='#fff6d0';g.shadowBlur=4*scale
  g.filter='brightness(1.2) saturate(1.16)'
  portrait(g,u.skin||u.i,-35,-35,70)
- if(sheet.naturalWidth&&folk.naturalWidth&&newArt.naturalWidth&&nationals.naturalWidth)retainMiniature(key,im)
- return im
+ return finishMiniature(key,im,g,nation,!!(sheet.naturalWidth&&folk.naturalWidth&&newArt.naturalWidth&&nationals.naturalWidth))
 }
 // Visual-only pose blending: the accepted-distance gait stays authoritative.
 // A smooth amplitude transition, rather than a hard switch between unrelated
@@ -173,6 +263,7 @@ function drawRanks(){
  // Interleave sprites by ground contact. Keep original indices for selections.
  const sites=nodes.map((a,i)=>({a,i,foot:a.y+(a.ruin?0:a.castle?8:5)})).sort((a,b)=>a.foot-b.foot)
  const demo=pilot(),motion=pilotMotion(),animated=demo&&motion,light=sceneLighting(time,motion&&quality.value!=='Low')
+ const cssScale=(map.clientWidth||640)*view.z/640
  const pixelScale=map.width*view.z/640,spriteQuality=troopTextureFilter(quality.value,pixelScale,list.length)
  if(demo){
   for(const p of foreground)if(!cachedScenery?.has(p)&&p.x+p.w>view.x&&p.x-p.w<right&&p.foot+p.w*.15>view.y&&p.foot-p.w<bottom)sites.push(p)
@@ -196,7 +287,8 @@ function drawRanks(){
  for(let u of list){
  paintUntil(u.y)
  let k=colors[u.o]
- const z=u.engine?12:u.boss?19:u.frostTroll===true?(u.trainingTier===3?14.5:12.5):u.veterancy===3?8.1:7.25
+ const nation=u.nation??u.banner??(u.o===1?faction:enemy)
+ const z=troopDisplaySize(u,nation,cssScale,touchPlots.matches)
  const pace=u.frozen>time||!Number.isFinite(u.pace)?0:clamp(u.pace,0,1)
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
  const cycle=u.engine?.05:role===4?.38:running?.31:.21
@@ -226,24 +318,25 @@ function drawRanks(){
  }else{
   c.fillStyle='#120e10a0';c.beginPath();c.ellipse(u.x+shade,u.y,z*(animated?.53-rise*.07:.5),z*.17,0,0,7);c.fill()
  }
- c.fillStyle='#0a1119';c.fillRect(u.x-z*.41,u.y-.25,z*.82,1.45)
- c.fillStyle=on?'#fff5a8':k;c.fillRect(u.x-z*.34,u.y,z*.68,on?1.2:.68)
+ const marker=troopMarkerSize(u)
+ c.fillStyle='#0a1119';c.fillRect(u.x-marker*.41,u.y-.25,marker*.82,1.45)
+ c.fillStyle=on?'#fff5a8':k;c.fillRect(u.x-marker*.34,u.y,marker*.68,on?1.2:.68)
  if(u.protect>time||u.frozen>time){
  c.strokeStyle='#abedff';c.lineWidth=.55
  c.beginPath();c.arc(x,y-z*.5,z*.64+pose.swing*.45,0,7);c.stroke()
  }
- const im=miniature(u,troopTextureSize(quality.value,z*pixelScale))
+ const nativeArt=hasWildsArt(u),im=miniature(u,troopTextureSize(quality.value,z*pixelScale),role,nativeArt)
  if(u.hit>0)c.globalAlpha=.72
  if(quality.value!=='High'&&list.length>(quality.value==='Low'?42:110)&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
  // Keep a planted foot and a moving foot without rotating hundreds of canvases.
  const step=walking?pace*pose.stride:0
- if(walking&&!u.engine&&!hasWildsArt(u)){
+ if(walking&&!u.engine&&!nativeArt){
   c.fillStyle='#37251d'
   c.fillRect(x-1.3+step,y-.8+Math.min(0,step),1.2,1.3)
   c.fillRect(x+.1-step,y-.8-Math.max(0,step),1.2,1.3)
  }
  c.drawImage(im,x-z/2+step*.18,y-z,z,z-Math.abs(step)*.42)
- }else drawFighter(u,im,x,y,z,role,walking&&(!demo||animated),running,beat,thrust,wind,pace,rise,pose)
+ }else drawFighter(u,im,x,y,z,role,walking&&(!demo||animated),running,beat,thrust,wind,pace,rise,pose,nativeArt)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
  let w=u.boss?21:u.frostTroll===true?12:touchPlots.matches?8:7
@@ -314,7 +407,7 @@ function drawBadges(){
  }
  return false
  }
- const previous=badgeHistory
+ const previous=badgeHistory,cssScale=(map.clientWidth||640)*view.z/640
  badgeHistory=new Map()
  const banners=[...groups].sort((a,b)=>a[0]-b[0])
  const atGate=new Map()
@@ -326,8 +419,8 @@ function drawBadges(){
  for(const [key,b] of banners){
  // Anchor the single badge over the larger part of a returning squad.
  if(b.stationed>b.count){b.unit=b.guard;b.site=b.guard.inside;b.count=b.stationed}
- const u=b.unit,site=nodes[b.site]
- const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-(u.frostTroll===true?29:23)}
+ const u=b.unit,site=nodes[b.site],sealScale=badgeVisualScale(!!site,cssScale),nation=u.nation??u.banner??(u.o===1?faction:enemy)
+ const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-troopDisplaySize(u,nation,cssScale,touchPlots.matches)-10*sealScale-3.2}
  const left=view.x+10,right=view.x+640/view.z-10,top=view.y+10,bottom=view.y+332/view.z-10
  if(site&&atGate.get(b.site).length>1){
   const row=atGate.get(b.site),slot=row.indexOf(b)
@@ -358,7 +451,7 @@ function drawBadges(){
  }
  b.fraction=u.frostTroll===true?clamp(u.hp/u.max,0,1):Math.min(1,living.get(u.squad)/(u.initialSize||squadSize(u)))
  badges.push(b)
- c.save();c.translate(b.x,b.y)
+ c.save();c.translate(b.x,b.y);c.scale(sealScale,sealScale)
  insignia(b,u);c.restore()
  }
 }

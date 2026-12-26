@@ -12,7 +12,10 @@ document.querySelector('[data-action="a17"]').onclick = () => { switchRealms(0) 
 document.querySelector('[data-action="a18"]').onclick = () => { switchRealms(1) }
 document.querySelector('[data-action="a19"]').onclick = () => { selectRealm() }
 
+const battleSaves=document.getElementById('battleSaves')
+battleSaves.onclick=()=>{options.close();showBook('Saves')}
 options.addEventListener('beforetoggle',()=>{
+ battleSaves.hidden=session==='Tutorial'||end
  back.hidden=session!=='Story'
  if(!game.hidden)missionName.textContent=[game.querySelector('strong').textContent,game.querySelector('strong').title].filter(Boolean).join(' · ')+' · '+(session==='Story'?starGuide():session)
 })

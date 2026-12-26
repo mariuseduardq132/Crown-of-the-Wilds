@@ -38,4 +38,7 @@ test('surface patterns cache exactly one tile per material and remain world alig
  assert.equal(soil.scale,1)
  vm.runInContext('terrainFinish(target)',ctx)
  assert.equal(stats().draws,2)
+ vm.runInContext('terrainFinish(target,true)',ctx)
+ assert.equal(stats().lastPattern.scale,.34);assert.equal(stats().lastPattern.tile,soil.tile)
+ assert.equal(stats().created,2);assert.equal(stats().draws,5)
 })

@@ -204,7 +204,7 @@ function treeArt(g,p,animated=false){
  if(unit){
   const light=[1,7].includes(biome)?'#deefff1c':'#ffeab21f'
   const groundColour=geology[biome][biome===0||biome===5?3:0]
-  const tree=sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.85)
+  const tree=sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.82)
   g.drawImage(tree,left,top,w,w)
  }
  if(biome===7)g.restore()

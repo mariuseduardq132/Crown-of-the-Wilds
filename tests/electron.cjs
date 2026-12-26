@@ -37,7 +37,7 @@ const assert=require('node:assert')
  }),'Incomplete terrain at level entry')
  await w.keyboard.press("Escape")
  await w.waitForSelector("#battleMenu")
- assert.equal(await w.locator("#battleMenu button").count(),3)
+ assert.equal(await w.locator("#battleMenu button").count(),4)
  assert(!(await w.isVisible('[data-id="updates"]')))
  assert(!(await w.isVisible('#journalBtn')))
  assert.equal(await w.locator("#gold b").count(),2)
@@ -148,6 +148,28 @@ const assert=require('node:assert')
   assert(check.art>=0&&check.opaque>500,'Sprite not rendered')
  }
  console.log('PASS tower recruitment, original art pixels, single Frost Troll and save restoration')
+ // Actual optional missions retain mission id, enemy, battlefield and manual slot UI.
+ await w.evaluate(()=>{
+  session='Story';
+  for(let n=0;n<4;n++){
+   faction=n;route=[n,...Array.from({length:24},(_,j)=>campaignEnemy(j,n))];
+   for(let i=0;i<4;i++){
+    battle(sideLevels[i],i);run=false;
+    const saved=JSON.parse(JSON.stringify(capture())),positions=JSON.stringify(nodes.map(({x,y})=>[x,y]));
+    restore(saved);
+    if(sideMission!==i||enemy!==saved.enemy||level!==saved.level||JSON.stringify(nodes.map(({x,y})=>[x,y]))!==positions)throw Error('Optional mission roundtrip '+n+':'+i);
+   }
+  }
+ });
+ await w.keyboard.press('Escape');
+ await w.click('#battleSaves');
+ await w.getByRole('button',{name:'Save I',exact:true}).click();
+ assert(await w.evaluate(()=>JSON.parse(campaignStore.getItem(keyOf('I'))).sideMission===3));
+ assert(await w.getByRole('button',{name:'Export JSON',exact:true}).isVisible());
+ await w.getByRole('button',{name:'Load I',exact:false}).click();
+ assert(await w.evaluate(()=>sideMission===3&&level===sideLevels[3]));
+ console.log('PASS all 16 optional mission saves, real in-battle slot and export UI');
+
  await w.keyboard.press('Escape');await w.click('#leaveBattle');await w.waitForSelector('#start')
  console.log('PASS')
  } finally{await app.close()}
