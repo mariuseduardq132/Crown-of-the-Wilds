@@ -133,12 +133,13 @@ function selectRealm(){
  let b=document.createElement('button');b.className='flag';b.disabled=locked
  if(locked)b.classList.add('campaignLocked')
  b.style.cssText='--tone:'+tones[i]+';--shade:'+shades[i]+';--offset:'+(i%4)*100/3+'%'
- b.innerHTML='<div class=portrait></div><span>0'+(i+1)+' · '+['HUMANS','ICE ELVES','SCORPIONS','MONSTERS','DWARVES','SIRENS','EAGLES','OWLS'][i]+'</span><b>'+f+'</b><p>'+['Northwest','Northeast','Southwest','Southeast'][i%4]+'　◆　'+progress[i]+' / 24 levels</p>'
+ const lockIcon=locked?'<div class="campaignLockIcon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M10 14V9a6 6 0 0 1 12 0v5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="7" y="13" width="18" height="15" rx="3" fill="currentColor"/><path d="M16 19v4" stroke="#1b1410" stroke-width="2.5" stroke-linecap="round"/></svg></div>':''
+ b.innerHTML='<div class=portrait>'+lockIcon+'</div><span>0'+(i+1)+' · '+['HUMANS','ICE ELVES','SCORPIONS','MONSTERS','DWARVES','SIRENS','EAGLES','OWLS'][i]+'</span><b>'+f+'</b><p>'+['Northwest','Northeast','Southwest','Southeast'][i%4]+'　◆　'+progress[i]+' / 24 levels</p>'
  if(i===3)b.classList.add('forsaken')
  if(locked){
   const requirement='Complete 12 Human levels'
   b.innerHTML += '<p class="campaignLockHint">'+requirement+' · '+Math.max(0,Math.floor(progress[0]))+'/12</p>'
-  b.innerHTML=b.innerHTML.replace('<div class=portrait></div>','<div class=portrait><div class="campaignLockIcon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M10 14V9a6 6 0 0 1 12 0v5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="7" y="13" width="18" height="15" rx="3" fill="currentColor"/><path d="M16 19v4" stroke="#1b1410" stroke-width="2.5" stroke-linecap="round"/></svg></div></div>')
+
  }
  b.onclick=()=>{if(wildsCampaignLocked(i))return;faction=i;wildChronicle.open(0,showWorld)};flags.append(b)
  })
