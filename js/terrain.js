@@ -75,7 +75,7 @@ function placeGates(){
  }
 }
 
-function plan(){
+function plan(resumeSaved=false){
  region=session==='Story'?regionAt(level,faction):{flow:1}
  groundBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
  channel=null;woodPlan=null;tributaryPlan=null;riverClimate=riverStops=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
@@ -132,6 +132,33 @@ function plan(){
  let a=paths[i][k],b=paths[k][j]
  if(a.d+b.d<paths[i][j].d)paths[i][j]={d:a.d+b.d,p:a.p.concat(b.p.slice(1))}
  }
+ if(!resumeSaved)varyStoryTowers()
+}
+// Large, ordinary campaign fields gain a mage outpost on the side without
+// one. Special encounters, early missions and capitals retain their authored
+// roles. Assign after roads and gates so all previous geometry is identical.
+// Curated zero-based campaign levels. Paired Normal/Hard play probes ruled
+// out candidates with worse completion or earned stars; keep all other maps
+// on their existing layouts, rather than adding towers globally.
+const towerSpecializations=[[5,13,19],[13,19,21],[5,9,13,21],[19,21],[],[],[],[19,21]]
+function varyStoryTowers(){
+ if(session!=='Story'||legacyRoads||oldLayout||smallFront()||nodes.length<10||
+  !towerSpecializations[faction]?.includes(level)||localRivals(level,faction).length>=2||
+  (typeof sideMission!=='undefined'&&sideMission>=0))return
+ const existing=nodes.filter(a=>a.tower)
+ if(existing.length!==1||![1,2].includes(existing[0].o))return
+ const side=3-existing[0].o,bases=campaignBases(),home=nodes[bases[side===1?0:1]]
+ const enemySites=nodes.filter(a=>a.o!==side)
+ const candidates=nodes.map((a,i)=>({a,i})).filter(({a,i})=>a.o===side&&!a.castle&&!a.tower&&
+  !bases.includes(i)&&a.y>58&&dist(a,home)>60&&
+  nodes.filter(b=>b!==a).every(b=>dist(a,b)>45)&&links.filter(l=>l.includes(i)).length>=2)
+ // Keep the new spire off the immediate frontier; the other side already has
+ // a tower. Score quiet, spacious junctions rather than the closest attack.
+ candidates.sort((a,b)=>{
+  const score=v=>Math.min(...enemySites.map(p=>dist(p,v.a)))-.15*dist(v.a,home)
+  return score(b)-score(a)||a.i-b.i
+ })
+ if(candidates.length)candidates[0].a.tower=true
 }
 // Small, seamless world-space material tiles. The hashed noise is independent
 // of the game's random stream, and the two rasters are created only once.
@@ -160,28 +187,29 @@ function surfaceGrainPixels(size,road){
   const bottom=l.grid[i+l.stride]*(1-a)+l.grid[i+l.stride+1]*a
   return top*(1-b)+bottom*b
  }
- const fields=(road?[5,19,53]:[3,11,31]).map(octave)
+ const fields=(road?[5,19,53]:[3,11,31]).map(octave),fine=size>=256?octave(road?97:69):null
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const k=(y*size+x)*4
   // Broad worn patches, irregular aggregate, then the fine mineral grain.
-  const value=noise(x,y,fields[0])*.51+noise(x,y,fields[1])*.33+noise(x,y,fields[2])*.17+hash(x,y,size)*(road?.28:.12)
+  const value=noise(x,y,fields[0])*.51+noise(x,y,fields[1])*.33+noise(x,y,fields[2])*.17+hash(x,y,size)*(road?.28:.12)+(fine?noise(x,y,fine)*.085:0)
   const light=value>0
   pixels[k]=light?239:43;pixels[k+1]=light?225:38;pixels[k+2]=light?201:36
   pixels[k+3]=Math.min(road?88:36,Math.abs(value)*(road?249:78))
  }
  return pixels
 }
-const surfaceTiles=[]
+const surfaceTiles=[],surfaceTilesHigh=[]
 function surfaceGrain(g,road=false,scale=road?.5:1){
- const i=Number(road)
- if(!surfaceTiles[i]){
-  const tile=document.createElement('canvas');tile.width=tile.height=128
-  const p=tile.getContext('2d'),image=p.createImageData(128,128)
-  image.data.set(surfaceGrainPixels(128,road));p.putImageData(image,0,0)
-  surfaceTiles[i]=tile
+ const high=typeof quality!=='undefined'&&quality.value==='High',ratio=high?2:1
+ const tiles=high?surfaceTilesHigh:surfaceTiles,i=Number(road),size=128*ratio
+ if(!tiles[i]){
+  const tile=document.createElement('canvas');tile.width=tile.height=size
+  const p=tile.getContext('2d'),image=p.createImageData(size,size)
+  image.data.set(surfaceGrainPixels(size,road));p.putImageData(image,0,0)
+  tiles[i]=tile
  }
- const pattern=g.createPattern(surfaceTiles[i],'repeat')
- pattern.setTransform(new DOMMatrix().scale(scale))
+ const pattern=g.createPattern(tiles[i],'repeat')
+ pattern.setTransform(new DOMMatrix().scale(scale/ratio))
  return pattern
 }
 function terrainFinish(g,detail=false){
@@ -542,6 +570,7 @@ function tributaryCurrents(g,plan,now,small,medium,visible){
 function landscape(){
  detailTile=null;lastCamera=''
  const ground=document.createElement('canvas')
+ ground.bakedQuality=quality.value
  // High uses the already-bounded screen backing ratio at normal zoom.
  // This avoids upscaling a 1920px world on a 2560px desktop canvas.
  // Mobile remains at most 1920px; never allocate an entire 3x world.
@@ -908,11 +937,17 @@ function strikeArt(f){
 }
 map.addEventListener('contextmenu',e=>e.preventDefault())
 window.addEventListener('keydown',e=>{
- if(game.hidden||options.open||book.open||end||e.repeat)return
+ if(game.hidden||game.inert||options.open||book.open||end||e.repeat||e.defaultPrevented)return
  if(e.key=='Escape'){
  e.preventDefault();casting=transfer=false;options.showModal()
  }
- if(e.code=='Space'&&!e.target?.closest?.('button.ability-medallion')){e.preventDefault();pause.click()}
+ // Space belongs to the focused control (including native buttons,
+ // editable fields, and custom keyboard-operable widgets), not the map.
+ if(e.code==='Space'||e.key===' '){
+  const control=e.target?.closest?.('button,input,select,textarea,a[href],summary,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="checkbox"],[role="radio"],[role="switch"],[role="slider"],[role="tab"],[role="menuitem"],[role="link"],[tabindex]:not([tabindex="-1"])')
+  if(control)return
+  e.preventDefault();pause.click()
+ }
 })
 
 const scenery=new Image()
@@ -921,6 +956,7 @@ scenery.src='assets/models/scenery/wilds.webp'
 let grove=[],woodPlan=null
 function decorate(g,detail=false){
  if(!detail){forest.fill(0);aprons.clear();foreground=[];windTufts.length=0;farmBreezeTufts=[]}
+ if(!detail&&typeof resetProceduralLava==='function')resetProceduralLava()
  const monuments=region.rivalry?rivalLandmarks():[]
  const props=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
  // Geometry is planned once, after the existing forest, plots and guardian
@@ -965,6 +1001,7 @@ function decorate(g,detail=false){
  if(region.flow){river(g);paintTributaries(g,tributaryPlan)}
  if(!detail&&tributaryPlan.length)for(let i=windTufts.length-1;i>=0;i--)if(tributaryNear(windTufts[i],4))windTufts.splice(i,1)
  if(!pilot())for(const p of spans)bridge(g,p.x,p.y,p.angle)
+ if(!detail&&typeof prepareProceduralWater==='function'){prepareProceduralWater();prepareProceduralLava()}
  let shade=g.createRadialGradient(320,160,130,320,160,370);shade.addColorStop(0,'#251e3000');shade.addColorStop(1,'#251e3099');g.fillStyle=shade;g.fillRect(0,0,640,332)
 }
 const spells=['Royal Blessing','Frost Prison','Sandstorm','Void Rift']
@@ -1043,6 +1080,7 @@ function draw(){
  c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);if(pilot())drawPilotGround(scale)
  else drawZoomGround(scale)
  revealLand()
+ if(typeof paintProceduralLava==='function')paintProceduralLava(c,time)
  if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
  c.imageSmoothingQuality=quality.value.toLowerCase()
  grassBreeze();farmBreeze()
@@ -1188,10 +1226,24 @@ function screenRatio(){
  if(quality.value==='Medium')return mobile?2:2.25
  return clamp(Math.ceil(map.clientWidth*devicePixelRatio/160)*.25,3,mobile?3:4)
 }
-quality.addEventListener('change',()=>{
+quality.addEventListener('change',function invalidateQuality(){
+ // Changing multiple presets in Settings needs just one background bake.
+ // While the modal stays open the battlefield is paused behind it.
+ if(typeof options!=='undefined'&&options.open){
+  if(!invalidateQuality.pending){
+   invalidateQuality.pending=true
+   options.addEventListener('close',()=>{
+    invalidateQuality.pending=false
+    if(ground?.bakedQuality!==quality.value)invalidateQuality()
+   },{once:true})
+  }
+  return
+ }
  propCache.clear();detailTile=null;cachedScenery=null;tracks.length=0
- if(quality.value==='Low')groundBase=null
- else if(!groundBase)ground=null
+ // The cached ground is quality-dependent. Rebuild it once on a preset
+ // switch; never carry its old raster/material or start a conquest fade.
+ ground=groundBase=fadingGround=null;landKey=''
+
  if(typeof loop==='function')loop.still=false
 })
 // At overview scale cache distant scenery with the static ground. Fall back
@@ -1322,7 +1374,7 @@ function paintProp(p,list,moving,c=ctx){
  c.save()
  // Reveal a company through a canopy, keeping its marker fully opaque.
  if(list.some(u=>u.y<=foot&&u.y>foot-w&&Math.abs(u.x-x)<w*.44))c.globalAlpha=.42
- c.imageSmoothingQuality=quality.value==='High'&&view.z>=1.6?'high':quality.value==='Medium'?'medium':'low'
+ c.imageSmoothingQuality=quality.value.toLowerCase()
  const size=quality.value==='Low'?64:view.z<1.6?96:touchPlots.matches?160:240
  if(p.realm!=null){
   const stone=propFrame('r'+p.realm,size,g=>basalt(g,0,0,size*.68,p.realm))
@@ -1343,6 +1395,7 @@ function paintProp(p,list,moving,c=ctx){
  c.restore()
 }
 function currentArt(){
+ if(typeof paintProceduralWater==='function')paintProceduralWater(c,time)
  const small=touchPlots.matches||quality.value==='Medium',n=quality.value==='Medium'?22:small?40:65
  c.lineCap='round'
  const flow=region.flow

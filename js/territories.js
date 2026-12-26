@@ -21,16 +21,19 @@ function landAt(x,y){
 // Natural microstructure in the actual world material, not a screen-wide
 // sharpening/filter pass. Eight reusable small tiles; no per-frame work,
 // and the exact same pigment is used before every ownership mask blend.
-const soilMicroFrames=new Map()
+const soilMicroFrames=new Map(),soilMicroHighFrames=new Map()
 function soilMicroNoise(realm,j,k){
  let n=Math.imul(realm+41,374761393)^Math.imul(j*13+k*97+107,668265263)
  n=Math.imul(n^n>>>13,1274126177)
  return ((n^n>>>16)>>>0)/4294967296
 }
 function soilMicroPattern(g,realm){
- if(!soilMicroFrames.has(realm)){
-  const tile=document.createElement('canvas');tile.width=tile.height=256
+ const high=typeof quality!=='undefined'&&quality.value==='High'
+ const frames=high?soilMicroHighFrames:soilMicroFrames,ratio=high?1.5:1
+ if(!frames.has(realm)){
+  const tile=document.createElement('canvas');tile.width=tile.height=256*ratio
   const ink=tile.getContext('2d'),p=geology[realm],grass=realm===0||realm===5
+  if(high)ink.scale(ratio,ratio)
   for(let j=0;j<840;j++){
    const x=soilMicroNoise(realm,j,0)*256,y=soilMicroNoise(realm,j,1)*256,a=soilMicroNoise(realm,j,2)
    const w=.9+2.8*soilMicroNoise(realm,j,3),h=.42+1.22*soilMicroNoise(realm,j,4)
@@ -50,10 +53,32 @@ function soilMicroPattern(g,realm){
     }
    }
   }
-  soilMicroFrames.set(realm,tile)
+  // High is a true denser original procedural tile, not an upscaled
+  // bitmap. Additional tiny mineral facets/grass fibres are independently
+  // sampled at the same world-space period, using the biome's own pigment.
+  if(high)for(let j=0;j<840;j++){
+   const k=j+1009,x=soilMicroNoise(realm,k,0)*256,y=soilMicroNoise(realm,k,1)*256
+   const a=soilMicroNoise(realm,k,2),w=.78+1.70*soilMicroNoise(realm,k,3),h=.35+.80*soilMicroNoise(realm,k,4)
+   if(grass&&j%3){
+    const dx=(a-.5)*w
+    ink.fillStyle=p[j%5===0?4:3]+(j%5===0?'96':'8c')
+    ink.beginPath();ink.moveTo(x-.29,y);ink.quadraticCurveTo(x+dx*.42-.17,y-w*.46,x+dx,y-w*.9)
+    ink.quadraticCurveTo(x+dx*.55+.19,y-w*.38,x+.27,y);ink.closePath();ink.fill()
+   }else{
+    // Paired facets suggest shallow relief without adding new stones or
+    // visible blockers. Keep their scale smaller than the existing clasts.
+    ink.fillStyle=p[1]+'83'
+    ink.beginPath();ink.moveTo(x-w*.5,y);ink.lineTo(x+w*.10,y-h*.64)
+    ink.lineTo(x+w*.52,y+h*.15);ink.lineTo(x-w*.12,y+h*.48);ink.closePath();ink.fill()
+    ink.fillStyle=p[2]+'9a'
+    ink.beginPath();ink.moveTo(x-w*.5,y);ink.lineTo(x+w*.10,y-h*.64);ink.lineTo(x+w*.31,y-h*.28);ink.lineTo(x-w*.13,y+h*.04);ink.closePath();ink.fill()
+    if(j%5===0){ink.fillStyle=p[4]+'69';ink.beginPath();ink.ellipse(x-w*.09,y-h*.24,w*.25,h*.21,a*Math.PI,0,Math.PI*2);ink.fill()}
+   }
+  }
+  frames.set(realm,tile)
  }
- const pattern=g.createPattern(soilMicroFrames.get(realm),'repeat')
- pattern.setTransform(new DOMMatrix().scale(.34))
+ const pattern=g.createPattern(frames.get(realm),'repeat')
+ pattern.setTransform(new DOMMatrix().scale(.34/ratio))
  return pattern
 }
 function texture(g,r){
@@ -64,6 +89,7 @@ function texture(g,r){
   if(r<4)g.drawImage(img,0,0,640,332)
   else g.drawImage(img,r%2*img.width/2+2,r>=6?img.height/2+2:2,img.width/2-4,img.height/2-4,0,0,640,332)
  }
+ if(typeof paintProceduralTerrain==='function')paintProceduralTerrain(g,r)
  g.fillStyle=soilMicroPattern(g,r);g.fillRect(0,0,640,332)
 }
 // Feather the visual coverage in mask space. Safari versions without the
@@ -153,7 +179,10 @@ function revealLand(){
 // Sample a clear patch of the same biome at native scale and feather the outer verge.
 function prepareSites(g){
  const patch=document.createElement('canvas')
- patch.width=420;patch.height=348
+ // Sample the native source directly into the desktop High backing scale;
+ // mobile High/Medium/Low keep the established 3x settlement patch.
+ const patchScale=typeof quality!=='undefined'&&quality.value==='High'?Math.min(4,Math.max(3,Math.ceil((g.canvas?.width||1920)/640))):3
+ patch.width=140*patchScale;patch.height=116*patchScale
  const b=patch.getContext('2d')
  for(const a of nodes){
  const realm=architecture(a),img=realm<4?art[realm]:terrainTwo
@@ -165,14 +194,15 @@ function prepareSites(g){
  const main=v===a
  const rx=main?(a.castle?65:53):39,ry=main?(a.castle?56:47):33
  const x=v.x,y=v.y-(main?9:3)
- const width=rx*6,height=ry*6
+ const width=rx*2*patchScale,height=ry*2*patchScale
  const u=.49+.14*Math.sin(x*.33),t=.5+.09*Math.cos(y*.17)
  const w=sw*rx/320,h=sh*ry/166
  b.clearRect(0,0,width,height)
  b.drawImage(img,ox+sw*u-w/2,oy+sh*t-h/2,w,h,0,0,width,height)
  // The sampled settlement patch must carry the same world-space material,
  // otherwise crisp terrain detail disappears in a disk around buildings.
- b.save();b.setTransform(3,0,0,3,-(x-rx)*3,-(y-ry)*3)
+ b.save();b.setTransform(patchScale,0,0,patchScale,-(x-rx)*patchScale,-(y-ry)*patchScale)
+ if(typeof paintProceduralTerrain==='function')paintProceduralTerrain(b,realm,x-rx,y-ry,rx*2,ry*2)
  b.fillStyle=soilMicroPattern(b,realm);b.fillRect(x-rx,y-ry,rx*2,ry*2);b.restore()
  b.save();b.scale(width/2,height/2);b.translate(1,1)
  const fade=b.createRadialGradient(0,0,0,0,0,1)

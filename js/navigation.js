@@ -109,6 +109,85 @@ function roadRoute(a,b){
  }
  return result
 }
+// The painted road centre-lines can genuinely cross away from a site. The
+// legacy gate graph does not know those crossroads; keep its terrain and
+// strategic layout, but allow an exact already-painted junction on a
+// materially shorter site-to-site journey. No off-road shortcut is created.
+let roadJunctionGraph
+function paintedRoadJunctions(){
+ if(roadJunctionGraph?.lanes===lanes&&roadJunctionGraph.blocked===blocked)return roadJunctionGraph
+ const points=[],adj=[],refs=new Map(),segments=[],buckets=new Map()
+ function vertex(p){
+  if(refs.has(p))return refs.get(p)
+  const i=points.length;points.push(p);adj.push([]);refs.set(p,i);return i
+ }
+ function edge(i,j){
+  if(i===j)return
+  const len=dist(points[i],points[j]);adj[i].push([j,len]);adj[j].push([i,len])
+ }
+ for(const [l,lane] of lanes.entries())for(let i=1;i<lane.length;i++){
+  const a=lane[i-1],b=lane[i],seg={a,b,u:vertex(a),v:vertex(b),l,id:segments.length,cuts:[]}
+  segments.push(seg)
+  // Driveways lead to one gate; only the real painted road section may
+  // become a crossroad, not a town interior or neighbouring parcel.
+  if(i<=lane.start||i>lane.end)continue
+  for(let x=Math.floor(Math.min(a.x,b.x)/16);x<=Math.floor(Math.max(a.x,b.x)/16);x++)for(let y=Math.floor(Math.min(a.y,b.y)/16);y<=Math.floor(Math.max(a.y,b.y)/16);y++){
+   const k=x+64*y,items=buckets.get(k)||[];items.push(seg);buckets.set(k,items)
+  }
+ }
+ const pairs=new Set();let joins=0
+ for(const items of buckets.values())for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+  const s=items[i],t=items[j]
+  if(s.l===t.l||s.u===t.u||s.u===t.v||s.v===t.u||s.v===t.v)continue
+  const key=s.id*segments.length+t.id
+  if(pairs.has(key))continue
+  pairs.add(key)
+  const ax=s.b.x-s.a.x,ay=s.b.y-s.a.y,bx=t.b.x-t.a.x,by=t.b.y-t.a.y,det=ax*by-ay*bx
+  // Only actual transverse centre-line intersections, never nearby
+  // parallel roads that merely have similar edge textures.
+  if(Math.abs(det)<.001)continue
+  const dx=t.a.x-s.a.x,dy=t.a.y-s.a.y,u=(dx*by-dy*bx)/det,v=(dx*ay-dy*ax)/det
+  if(u<0||u>1||v<0||v>1)continue
+  const p={x:s.a.x+u*ax,y:s.a.y+u*ay}
+  if(blocked[indexAt(p)]||inStream(p.x,p.y)||!onRoadAt(p.x,p.y))continue
+  const at=vertex(p);s.cuts.push([u,at]);t.cuts.push([v,at]);joins++
+ }
+ for(const seg of segments){
+  let at=seg.u
+  for(const [,v] of seg.cuts.sort((a,b)=>a[0]-b[0])){edge(at,v);at=v}
+  edge(at,seg.v)
+ }
+ return roadJunctionGraph={lanes,blocked,points,adj,refs,joins,routes:new Map()}
+}
+function shorterPaintedRoute(a,b,normal){
+ const from=nodes.indexOf(a),to=nodes.indexOf(b)
+ if(from<0||to<0||from===to||session!=='Story'||!lanes.every(l=>l.start!=null)||links.some(([i,j])=>i===from&&j===to||i===to&&j===from))return normal
+ const g=paintedRoadJunctions()
+ if(!g.joins)return normal
+ const start=g.refs.get(a),goal=g.refs.get(b)
+ if(start==null||goal==null)return normal
+ // Cache by source within this battle only; node count and graph size are
+ // bounded by the existing authored mission, with no work per frame.
+ let found=g.routes.get(start)
+ if(!found){
+  const d=new Float64Array(g.points.length).fill(Infinity),prev=new Int32Array(d.length).fill(-1),used=new Uint8Array(d.length),queue=[start]
+  d[start]=0
+  while(queue.length){
+   let at=0;for(let i=1;i<queue.length;i++)if(d[queue[i]]<d[queue[at]])at=i
+   const u=queue.splice(at,1)[0];if(used[u])continue;used[u]=1
+   for(const [v,w] of g.adj[u])if(!used[v]&&d[u]+w<d[v]){d[v]=d[u]+w;prev[v]=u;queue.push(v)}
+  }
+  g.routes.set(start,found={d,prev})
+ }
+ let old=0,p=a
+ for(const q of normal){old+=dist(p,q);p=q}
+ if(found.d[goal]>old-Math.max(15,old*.1))return normal
+ const result=[]
+ for(let k=goal;k!==start;k=found.prev[k]){if(k<0)return normal;result.push(g.points[k])}
+ result.reverse();p=a
+ for(const q of result){if(blocked[indexAt(q)]||inStream(q.x,q.y)||!straight(p,q))return normal;p=q}
+ return result
+}
 function astar(a,b){
  if(typeof guardianDestination==="function"&&guardianDestination(b)){
   const g=state.guardian
@@ -135,7 +214,7 @@ function astar(a,b){
   }
   lane=route
  }
- if(lane?.length&&lane.every(p=>!blocked[indexAt(p)]))return lane.map(({x,y})=>({x,y}))
+ if(lane?.length&&lane.every(p=>!blocked[indexAt(p)]))return shorterPaintedRoute(a,b,lane).map(({x,y})=>({x,y}))
  if(blocked[indexAt(b)])b=walkablePoint(b)
  const start=indexAt(a),goal=indexAt(b),front=[start],score=new Float32Array(3360).fill(Infinity),prev=new Int16Array(3360).fill(-1)
  score[start]=0

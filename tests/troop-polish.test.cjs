@@ -46,3 +46,42 @@ test('pose blends idle and accepted-motion gait continuously through starts/stop
  assert.equal(quiet.rise,0);assert.equal(quiet.swing,0)
  assert.equal(still.rise,0);assert.equal(still.swing,0)
 })
+
+test('all eight rosters use bounded, reusable, deterministic visual accents',()=>{
+ const {c}=context(),p={beat:.7,stride:Math.sin(.7),idle:.8,blend:1},types=new Set()
+ for(let nation=0;nation<8;nation++)for(let role=0;role<8;role++){
+  const u=Object.freeze({nation,guard:true,role:role===5?1:role%3,hit:.08,range:role===1?49:16,engine:role===6})
+  const read=()=>[p.pitch,p.stretch,p.lag]
+  const sample=(run,wind,attack)=>{
+   assert.equal(c.rankAccent(p,u,role,1,run,wind,attack),p)
+   assert(read().every(v=>Number.isFinite(v)&&Math.abs(v)<.4))
+   return read()
+  }
+  const walk=sample(false,0,0)
+  assert.notDeepEqual(walk,sample(true,0,0))
+  assert.deepEqual(walk,sample(false,0,0))
+  assert.notDeepEqual(sample(false,1,0),sample(false,0,1))
+  types.add(sample(false,0,1).join())
+  p.quiet=true;assert.deepEqual(sample(true,1,1),[0,0,0]);p.quiet=false
+ }
+ assert(types.size>=8)
+})
+test('mounted silhouettes, troll, magic and siege have distinct impact and recovery',()=>{
+ const {c}=context(),p={beat:0,stride:0,idle:0,blend:0}
+ const sample=(u,r,t)=>{c.rankAccent(p,u,r,0,false,0,t);return [p.pitch,p.stretch,p.lag]}
+ const foot=sample({},0,1)
+ for(const u of [{guard:true,nation:0,role:2},{frostTroll:true},{engine:true},{range:50},{boss:true}])
+  assert.notDeepEqual(foot,sample(u,0,1))
+ assert(sample({},1,1)[0]<0)
+ assert(sample({},1,.2)[0]>0)
+ assert(sample({},5,1)[1]>0)
+ assert.deepEqual(sample({},0,0),[0,0,0])
+})
+
+test('boot contact has a support phase and a smooth faster running lift',()=>{
+ const {c}=context()
+ assert.equal(c.bootLift(-1,false),0)
+ assert.equal(c.bootLift(0,true),0)
+ assert(c.bootLift(.01,true)<.0001)
+ assert(c.bootLift(1,true)>c.bootLift(1,false))
+})

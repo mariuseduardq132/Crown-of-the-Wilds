@@ -37,7 +37,7 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  const w=(mobile?(castle?57:tower?49:43):(castle?54:tower?43:36))*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
  const surface=castle?keeps:hamlets
  if(!a.ruin&&surface.naturalWidth){
- const frame=keepFrame(surface,nation,castle,tower,a.tier)
+ const frame=settlementFrame(surface,nation,a,i)
  const strength=Math.min(1,a.n/a.cap)
  // Retain a grounding shadow as the building loses strength.
  if(quality.value!=='Low'){
@@ -89,7 +89,7 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  else if(castle&&o===1&&blood()&&a.tier<3)castleArt(c,x-w/2,y-w*.79,w)
  else if(sheet.naturalWidth){
  const pad=28/424
- const model=keepFrame(sheet,nation,castle,tower,a.tier)
+ const model=settlementFrame(sheet,nation,a,i)
  c.drawImage(model,x-w*(.5+pad),y-h*(1+pad)+w*.155,w*(1+2*pad),h*(1+2*pad))
  }else if(tower)drawTower(a)
  c.restore()

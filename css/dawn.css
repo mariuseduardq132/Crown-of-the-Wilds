@@ -26,14 +26,9 @@
 @keyframes glow{to{opacity:.3}}
 @keyframes drift{0%,100%{opacity:0}35%{opacity:.84}100%{transform:translate(50px,-45vmin)}}
 @media all{
- #home nav button,.flag,#world .bar,#chapters,dialog[open]{animation:arrive .32s ease-out backwards}
- #home nav button:nth-child(2),.flag:nth-child(2),#chapters{animation-delay:.045s}
- #home nav button:nth-child(3),.flag:nth-child(3){animation-delay:.09s}
- #home nav button:nth-child(n+4),.flag:nth-child(4){animation-delay:.135s}
  button{transition:filter .15s,scale .14s}
  button:active:not(:disabled){scale:.96}
 }
-@keyframes arrive{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 @media(pointer:coarse){
  html{overflow:hidden;background:#10171e;overscroll-behavior:none}
  body{--w:100dvw;--h:100dvh;min-height:0;width:var(--w);height:var(--h);overflow:hidden;position:fixed;inset:0;touch-action:manipulation;-webkit-text-size-adjust:100%}
@@ -138,9 +133,9 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
 }
 #game #market .marketNote {color:#edd9af;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:no-preference) {
- html:not(.stillMenus) #market:not([hidden]) .crest canvas {animation:sealArrive .24s ease-out}
- html:not(.stillMenus) #shop button canvas {transition:transform .16s ease-out}
- html:not(.stillMenus) #shop button:enabled:is(:hover,:focus-visible) canvas {transform:translateY(-2px) scale(1.05)}
+ html:is(.menuMotionHigh,.menuMotionMedium) #market:not([hidden]) .crest canvas {animation:sealArrive .24s ease-out}
+ html:is(.menuMotionHigh,.menuMotionMedium) #shop button canvas {transition:transform .16s ease-out}
+ html:is(.menuMotionHigh,.menuMotionMedium) #shop button:enabled:is(:hover,:focus-visible) canvas {transform:translateY(-2px) scale(1.05)}
 }
 @keyframes sealArrive {from{opacity:.35;transform:scale(.88) rotate(-5deg)}}
 
@@ -189,3 +184,48 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
 #atlas .pin:not(:disabled):focus-visible{outline:2px solid #fff2c0;outline-offset:3px}
 #atlas .pin:not(:disabled):hover i{filter:brightness(1.15)}
 #game #tabs button.on{box-shadow:inset 0 1px 0 #ffe6ad91,inset 0 -3px 0 #3c150a90,0 0 5px #b9783b60}
+
+/* Menu motion pass: native visibility and hitboxes remain authoritative.
+   The incoming controls are present at full geometry immediately; no exit
+   clone, timer, or script gates navigation. No new layers in battles. */
+:is(#home,#world,#campaigns):not([hidden]),dialog[open],dialog[open]::backdrop,
+#market:not([hidden]),#shop button{animation:none}
+:is(.menuMotionHigh,.menuMotionMedium) :is(#home #brand,#campaigns .bar,#world .bar,
+ #campaigns #continents,#world #chapters){animation:menuLift .28s cubic-bezier(.2,.75,.25,1)}
+:is(.menuMotionHigh,.menuMotionMedium) :is(#home nav button,.flag){animation:menuReveal .25s ease-out backwards}
+:is(.menuMotionHigh,.menuMotionMedium) :is(#market:not([hidden]),#lesson:not([hidden]),dialog[open]){
+ animation:menuReveal .19s ease-out
+}
+:is(.menuMotionHigh,.menuMotionMedium) dialog[open]::backdrop{animation:menuBackdrop .22s ease-out}
+:is(.menuMotionHigh,.menuMotionMedium) :is(#home nav button,.realm button,dialog button){
+ transition:transform .18s cubic-bezier(.2,.75,.25,1),scale .15s cubic-bezier(.2,.75,.25,1)
+}
+/* Just one short-lived decorative layer per visible menu: baked gradients
+   create broad gold light, bright glints and violet edge reflections. Only
+   composited transforms and opacity are animated; never blur or filter. */
+.menuMotionHigh :is(#campaigns,#world){position:relative}
+.menuMotionHigh :is(#home,#campaigns,#world):not([hidden]):not([inert])::after{
+ content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+ background:
+  radial-gradient(circle at 19% 27%,#fff5cb 0 1px,#ffc47066 2px,transparent 6px),
+  radial-gradient(circle at 76% 18%,#fff2bf 0 1px,#ffc47066 2px,transparent 5px),
+  radial-gradient(circle at 82% 72%,#ffe6a4 0 1px,transparent 5px),
+  radial-gradient(circle at 34% 83%,#fff0ba 0 1px,transparent 4px),
+  radial-gradient(ellipse at 70% 4%,#ffd38665,transparent 53%),
+  radial-gradient(ellipse at 0% 90%,#b07bc346,transparent 47%),
+  linear-gradient(110deg,transparent 20%,#ffdf9133 46%,#fff8d03d 49%,transparent 72%);
+ opacity:0;transform-origin:50% 0;animation:menuRadiance .72s cubic-bezier(.17,.67,.25,1)
+}
+.menuMotionHigh :is(#home,#campaigns,#world) :is(nav button,.flag):nth-child(2){animation-delay:22ms}
+.menuMotionHigh :is(#home,#campaigns,#world) :is(nav button,.flag):nth-child(3){animation-delay:44ms}
+.menuMotionHigh :is(#home,#campaigns,#world) :is(nav button,.flag):nth-child(n+4){animation-delay:66ms}
+@keyframes menuReveal{from{opacity:.8}to{opacity:1}}
+@keyframes menuLift{from{opacity:.85;translate:0 4px}to{opacity:1;translate:0 0}}
+@keyframes menuBackdrop{from{opacity:.8}to{opacity:1}}
+@keyframes menuRadiance{0%{transform:scale(.94,.86);opacity:0}24%{opacity:.7}100%{transform:scale(1);opacity:0}}
+.motionSuspended :is(#home,#world,#campaigns)::after{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+ :is(#home,#world,#campaigns) :is(#brand,nav button,.bar,.flag,#continents,#chapters),
+ :is(#market,#lesson,#shop button),dialog[open],dialog[open]::backdrop{animation:none!important;transition:none!important}
+ .menuMotionHigh :is(#home,#campaigns,#world)::after{display:none}
+}

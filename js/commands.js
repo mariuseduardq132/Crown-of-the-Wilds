@@ -72,6 +72,21 @@ function panel(){
  }
  }
 }
+function updateBattleClock(){
+ const story=session==='Story',starInteractive=story&&!end
+ const clock=clockText(time),label=story?battleStarLabel(end,victory):''
+ const details=story?label+' · '+starGuide(end):tr(session)
+ const visible=clock+(story?' · '+label:'')
+ const title=tr(seasons[seasonIndex()])+' · '+details
+ const accessible=tr('Elapsed')+' '+clock+(story?' · '+details:'')+(starInteractive?' · '+tr('Open star criteria'):'')
+ // Avoid replacing unchanged text or accessible labels between clock ticks.
+ if(clockBar.textContent!==visible)clockBar.textContent=visible
+ const tab=starInteractive?0:-1,role=starInteractive?'button':'timer'
+ if(clockBar.tabIndex!==tab)clockBar.tabIndex=tab
+ if(clockBar.getAttribute('role')!==role)clockBar.setAttribute('role',role)
+ if(clockBar.title!==title)clockBar.title=title
+ if(clockBar.getAttribute('aria-label')!==accessible)clockBar.setAttribute('aria-label',accessible)
+}
 function ui(){
  stampUI=time;goalText()
  score.textContent='Squads '+squadCount()+'/'+squadLimit()+' · Morale '+Math.floor(state.morale)+'%'
@@ -85,10 +100,7 @@ function ui(){
  for(let b of shop.querySelectorAll('button'))b.disabled=paused||end||!!b.can&&!b.can()
  for(let b of tabs.children)b.classList.toggle('on',b.dataset.mode==mode)
  squadUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
- clockBar.textContent=clockText(time)+(session==='Story'?'  '+'★'.repeat(missionScore()):'')
- clockBar.tabIndex=session==='Story'?0:-1
- clockBar.setAttribute('role',session==='Story'?'button':'timer')
- clockBar.title=seasons[seasonIndex()]+' · '+(session==='Story'?starGuide():session)
+ updateBattleClock()
  if(mode==='Recruit'&&marketSite&&!blood()&&!selected&&!casting&&!a?.rebuilding)hint.textContent=factions[faction]+' · '+nationTraits[faction]
  if(state.until>time)hint.textContent=state.alert
  hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
@@ -266,7 +278,7 @@ function refreshMarket(){
  const a=marketSite,sheet=a.castle?keeps:hamlets
  if(sheet.naturalWidth){
  const pic=market.querySelector('.crest canvas')
- const frame=keepFrame(sheet,faction,a.castle,a.tower,a.tier)
+ const frame=settlementFrame(sheet,faction,a)
  if(pic.frame!==frame){
  const g=pic.getContext('2d')
  g.clearRect(0,0,128,128);g.drawImage(frame,0,0,128,128);pic.frame=frame

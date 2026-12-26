@@ -120,7 +120,9 @@ const campaignStore=(()=>{
 })()
 let progress=factions.map((_,i)=>{try{return Number(campaignStore.getItem('wilds.quest'+i))||0}catch{return 0}})
 function screenOf(el){resetAtlasZoom();queueMicrotask(ambience);for(let e of [home,campaigns,world,game])e.hidden=e!==el}
-function wildsCampaignLocked(i){return i>0&&i<4&&progress[0]<12}
+// A new Wilds story opens after six completed levels of its immediate
+// predecessor. An already-started faction remains playable for older saves.
+function wildsCampaignLocked(i){return i>0&&i<4&&!(progress[i]>0)&&!(progress[i-1]>=6)}
 function selectRealm(){
  warmRealm(pageRealm)
  if(!expansion.owned())pageRealm=0
@@ -137,9 +139,11 @@ function selectRealm(){
  b.innerHTML='<div class=portrait>'+lockIcon+'</div><span>0'+(i+1)+' · '+['HUMANS','ICE ELVES','SCORPIONS','MONSTERS','DWARVES','SIRENS','EAGLES','OWLS'][i]+'</span><b>'+f+'</b><p>'+['Northwest','Northeast','Southwest','Southeast'][i%4]+'　◆　'+progress[i]+' / 24 levels</p>'
  if(i===3)b.classList.add('forsaken')
  if(locked){
-  const requirement='Complete 12 Human levels'
-  b.innerHTML += '<p class="campaignLockHint">'+requirement+' · '+Math.max(0,Math.floor(progress[0]))+'/12</p>'
-
+  const requirement=['Complete 6 Human levels','Complete 6 Ice Elf levels','Complete 6 Scorpion levels'][i-1]
+  const achieved=Math.min(6,Math.max(0,Math.floor(Number(progress[i-1])||0)))
+  const hint=requirement+' · '+achieved+'/6'
+  b.innerHTML += '<p class="campaignLockHint">'+hint+'</p>'
+  b.title=hint;b.setAttribute('aria-label',f+' · '+hint)
  }
  b.onclick=()=>{if(wildsCampaignLocked(i))return;faction=i;wildChronicle.open(0,showWorld)};flags.append(b)
  })
@@ -589,7 +593,7 @@ function optionalFlags(f,ch,done){
   const locked=done<=wildOrders[f%4].indexOf(sideParents[i])
   b.disabled=b.hidden=locked;b.className='pin sidePin'
   b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+(scores[i]?shades[f]:'#1d6574')
-  b.title=name+' · '+(duel?[factions[f],factions[duel.foe]].join(' vs '):tr('Optional mission'))
+  b.title=name+' · '+(duel?[factions[f],factions[duel.foe]].join(' vs '):'Optional mission')
   b.setAttribute('aria-label',b.title+' · '+scores[i]+' / 3 ★')
   b.innerHTML='<em>'+'★'.repeat(scores[i])+'☆'.repeat(3-scores[i])+'</em>'+campaignPennant(25+i,!scores[i]&&!locked,locked,[])+'<span>'+name+'</span>'
   b.onclick=()=>battle(sideLevels[i],i)
@@ -689,7 +693,7 @@ function battle(j,side=-1,resumeSaved=false){
  colors[1]=tones[faction];colors[2]=tones[enemy]
  game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]
- screenOf(game);init()
+ screenOf(game);init(resumeSaved)
  if(session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9)game.querySelector('strong').textContent=(level+1)+' · '+frontierOrders[(faction-2)*8+level-2][0]
  if(session==='Story'&&faction<4&&level<12&&side<0&&localRivals(level,faction).length===2){
   game.querySelector('strong').title=[faction,...localRivals(level,faction)].map(i=>factions[i]).join(' / ')
@@ -706,7 +710,7 @@ function finish(won){queueMicrotask(ambience);
    if(!scores[sideMission])arrival={f:faction,ch:chapter,turn:13+sideMission}
    scores[sideMission]=Math.max(scores[sideMission],score)
    try{campaignStore.setItem('wilds.side.'+faction,JSON.stringify(scores))}catch{}
-   overlay(tr('Victory!')+' · '+(rivalryAt(sideMission,faction)?.name??sideNames[sideMission])+' · '+'★'.repeat(score)+'☆'.repeat(3-score)+' · '+starGuide(),'Campaign Map')
+   overlay(tr('Victory!')+' · '+(rivalryAt(sideMission,faction)?.name??sideNames[sideMission])+' · '+tr('Earned')+' '+'★'.repeat(score)+'☆'.repeat(3-score)+' · '+starGuide(true),'Campaign Map')
   }else overlay('Defeat','Try Again')
   return
  }

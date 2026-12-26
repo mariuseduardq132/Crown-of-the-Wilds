@@ -10,6 +10,70 @@ function saveGame(slot,silent=false){
  try{campaignStore.setItem(keyOf(slot),JSON.stringify(capture()));if(!silent){showBook('Saves');logline.textContent='Saved.'}}
  catch{if(!silent)logline.textContent='Storage unavailable. Use Export.'}
 }
+// Reject implausible imported coordinates and references before restoring a
+// session. The pre-640 atlas was 480x249; modern saves record width 640.
+function validateSaveBounds(d){
+ if(d.worldWidth!==undefined&&d.worldWidth!==480&&d.worldWidth!==640)throw Error('Invalid world dimensions')
+ const width=d.worldWidth===640?640:480,height=d.worldWidth===640?332:249
+ const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v)
+ const bounded=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max
+ const index=(v,n)=>Number.isInteger(v)&&v>=0&&v<n
+ // A small padding allowance accommodates a legacy staging/formation point
+ // near a map edge, not nodes or the camera, which always stay in the world.
+ const point=(p,pad=0)=>record(p)&&bounded(p.x,-pad,width+pad)&&bounded(p.y,-pad,height+pad)
+ const money=v=>bounded(v,0,1e9)
+ const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max
+ const optional=(v,check)=>v==null||check(v)
+ const actualSide=o=>index(o,3)||(d.session==='Story'&&[4,8,16,32,64,128].includes(o)&&index(d.state.realms?.[o]?.nation,8))
+ const z=d.view.z,maxX=width-width/z,maxY=height-height/z
+ if(!record(d.view)||!bounded(d.view.x,-.05,maxX+.05)||!bounded(d.view.y,-.05,maxY+.05)||
+  !d.stock.every(money)||!bounded(d.time,0,1e9)||![d.ai,d.held,d.readyAt].every(n=>bounded(n,-1e9,1e9)))
+  throw Error('Invalid positions or resources')
+ if(!record(d.state)||!money(d.state.foe)||!bounded(d.state.morale,0,1000)||
+  !d.state.gear.every(v=>typeof v==='boolean'||bounded(v,0,100))||!optional(d.state.origin,v=>index(v,d.nodes.length))||
+  !optional(d.state.foeMana,money)||!optional(d.state.tech,v=>bounded(v,0,100))||
+  !optional(d.state.deadline,v=>bounded(v,0,1e9)))throw Error('Invalid battle state')
+ if(!record(d.custom)||!optional(d.custom.rich,v=>bounded(v,.1,100))||
+  !optional(d.custom.count,v=>integer(v,1,16))||!bounded(d.state.rep,-1000,1000))throw Error('Invalid mission setup')
+ if(d.state.realms!=null&&(!record(d.state.realms)||Object.entries(d.state.realms).some(([key,b])=>
+  ![2,4,8,16,32,64,128].includes(+key)||String(+key)!==key||!record(b)||!index(b.nation,8)||
+  !optional(b.foe,money)||!optional(b.foeMana,money)||!optional(b.enemyMorale,v=>bounded(v,0,1000)))))throw Error('Invalid realm state')
+ if(!d.nodes.every(a=>point(a)&&bounded(a.n,0,1e6)&&bounded(a.cap,.01,1e6)&&integer(a.tier,0,10)&&
+  a.extra.length<=32&&a.extra.every(v=>index(v,32))&&optional(a.wallet,money)&&optional(a.foeMana,money)&&
+  optional(a.claim,actualSide)&&optional(a.realm,v=>index(v,8))&&optional(a.culture,v=>index(v,8))&&
+  optional(a.castle,v=>typeof v==='boolean')&&optional(a.tower,v=>typeof v==='boolean')))
+  throw Error('Invalid settlement bounds')
+ // Captured route references are index-tagged objects or bounded free
+ // points. No invalid index may be silently resolved/filtered after battle().
+ const ref=r=>{
+  if(!record(r))return false
+  const node='node'in r,unit='unit'in r
+  return node&&unit?false:node?index(r.node,d.nodes.length):unit?index(r.unit,d.team.length):point(r,8)
+ }
+ if(!d.team.every(u=>point(u,8)&&actualSide(u.o)&&bounded(u.hp,-1e6,1e6)&&bounded(u.max,.01,1e6)&&
+  bounded(u.atk,0,1e6)&&bounded(u.speed,0,1e5)&&bounded(u.range,0,1e5)&&
+  u.path.every(ref)&&optional(u.dest,ref)&&optional(u.home,ref)&&
+  optional(u.slot,p=>point(p,8))&&optional(u.post,v=>index(v,d.nodes.length))&&
+  optional(u.nation,v=>index(v,8))&&optional(u.banner,v=>index(v,8))))throw Error('Invalid unit reference')
+ if(d.version>=6){
+  if(!integer(d.serial,0,1e9)||!integer(d.company,0,1e9)||d.formations.length>1250||d.picked.length>1250||
+   !d.picked.every(id=>integer(id,1,d.serial))||new Set(d.picked).size!==d.picked.length||
+   !d.team.every(u=>optional(u.company,v=>integer(v,0,d.company))&&optional(u.squad,v=>integer(v,0,d.company))))
+   throw Error('Invalid army identifiers')
+  const ids=new Set()
+  for(const [id,f] of d.formations){
+   if(!integer(id,1,d.company)||ids.has(id)||!record(f)||!optional(f.id,v=>v===id)||
+    !point(f,8)||!point(f.goal,8)||!integer(f.target,-1,d.nodes.length-1)||
+    f.path.length>4096||!f.path.every(p=>point(p,8))||
+    !optional(f.slots,a=>Array.isArray(a)&&a.length<=1250&&a.every(p=>point(p,8)))||
+    !optional(f.progress,v=>bounded(v,0,1e7))||
+    !optional(f.track,a=>Array.isArray(a)&&a.length>0&&a.length<=4096&&a.every((p,k)=>
+     point(p,8)&&bounded(p.s,0,1e7)&&(!k||p.s>a[k-1].s&&Math.hypot(p.x-a[k-1].x,p.y-a[k-1].y)>.00001))))
+    throw Error('Invalid formation reference')
+   ids.add(id)
+  }
+ }
+}
 function validateSave(d){
  const int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n
  const list=(a,n)=>Array.isArray(a)&&a.length==n
@@ -28,25 +92,33 @@ function validateSave(d){
  if(record[2]&&!(JSON.parse(record[2]) instanceof Object))throw Error('Invalid history')
  }
  if(d.version>=6&&(!Number.isSafeInteger(d.company)||new Set(d.team.map(u=>u.id)).size!==d.team.length||!Array.isArray(d.formations)||!d.formations.every(f=>list(f,2)&&point(f[1])&&point(f[1].goal)&&int(f[1].target+1,d.nodes.length+1)&&Number.isFinite(f[1].angle)&&(!f[1].slots||Array.isArray(f[1].slots)&&f[1].slots.every(point))&&Array.isArray(f[1].path)&&f[1].path.every(point))||!Array.isArray(d.picked)||!Number.isSafeInteger(d.serial)||!d.team.every(u=>int(u.inside+1,d.nodes.length+1)&&Number.isFinite(u.phase)&&Number.isSafeInteger(u.id)&&u.id>0&&u.id<=d.serial&&(!u.slot||point(u.slot)))))throw Error('Invalid army')
+ validateSaveBounds(d)
  if(d.medals!==undefined&&!validMedals(d.medals))throw Error('Invalid medals')
  if(d.state.guardian!==undefined&&(side>=0||d.version!==7||d.worldWidth!==640||d.session!=='Story'||!guardianLevels.has(d.level)||!validGuardian(d.state.guardian)))throw Error('Invalid guardian')
+ return d
+}
+function migrateSaveWorld(d){
+ if(d.worldWidth!==640){
+ const scale=p=>{if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){p.x*=4/3;p.y*=4/3}}
+ scale(d.view);d.nodes.forEach(scale)
+ for(const [,f] of d.version>=6?d.formations:[]){
+  [f,f.goal,...f.path,...f.slots||[],...f.track||[]].forEach(scale)
+  if(Array.isArray(f.track))for(const p of f.track)if(Number.isFinite(p.s))p.s*=4/3
+  if(Number.isFinite(f.progress))f.progress*=4/3
+ }
+ for(const u of d.team)[u,u.slot,u.dest,u.home,...u.path].forEach(scale)
+ d.worldWidth=640
+ }
  return d
 }
 function restore(raw){
  const d=validateSave(raw)
  const side=d.sideMission===undefined?-1:d.sideMission
  if(d.session==='Story'&&needsShores(d.faction,d.level))return expansion.open()
- if(d.worldWidth!==640){
- const scale=p=>{if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)){p.x*=4/3;p.y*=4/3}}
- scale(d.view);d.nodes.forEach(scale)
- for(const [,f] of d.formations||[])[f,f.goal,...f.path,...f.slots||[]].forEach(scale)
- for(const u of d.team)[u,u.slot,u.dest,u.home,...u.path].forEach(scale)
- d.worldWidth=640
- }
- if(d.session==='Story'&&d.level>=12){
- if(!expansion.testing()&&Math.max(progress[d.faction],d.progress[d.faction])<12)throw Error('Chapter I incomplete')
- progress[d.faction]=Math.max(progress[d.faction],d.progress[d.faction])
- }
+ const chapterTwo=d.session==='Story'&&d.level>=12
+ if(chapterTwo&&!expansion.testing()&&Math.max(progress[d.faction],d.progress[d.faction])<12)throw Error('Chapter I incomplete')
+ migrateSaveWorld(d)
+ if(chapterTwo)progress[d.faction]=Math.max(progress[d.faction],d.progress[d.faction])
  importMedals(d)
  session=d.session;custom=d.custom;faction=d.faction;route=d.route;pageRealm=faction>>2;chapter=Math.floor(d.level/12)
  legacyFull=side<0&&d.nodes.length>5&&compactMissions.includes(d.level)

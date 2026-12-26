@@ -104,4 +104,14 @@
  document.addEventListener('visibilitychange',sync)
  new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['hidden','inert']})
  sync()
+ function syncMenuMotionTier(){
+  const active=setting.value!=='off'&&!motion.matches
+  document.documentElement.classList.toggle('menuMotionHigh',active&&quality.value==='High')
+  document.documentElement.classList.toggle('menuMotionMedium',active&&quality.value==='Medium')
+ }
+ // Menu motion tier listeners: quality and preference changes only, no frame work.
+ quality.addEventListener('change',syncMenuMotionTier)
+ setting.addEventListener('change',syncMenuMotionTier)
+ motion.addEventListener('change',syncMenuMotionTier)
+ syncMenuMotionTier()
 })()

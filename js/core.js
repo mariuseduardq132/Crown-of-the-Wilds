@@ -2,7 +2,7 @@
 const ctx=map.getContext('2d'),colors=['#ddd2ae','#59eeff','#ff7868'],names=['Sprout Slime','Jade Wolf','Lava Golem']
 let c=ctx,seed=12,rand=()=> (seed=seed*16807%2147483647)/2147483647
 let nodes,sel,time,ai,run,end,rate=1,paused
-function init(){plan();const [base,target]=campaignBases()
+function init(resumeSaved=false){plan(resumeSaved);const [base,target]=campaignBases()
 nodes.forEach((a,i)=>{a.n=4+((i*3+level*5)%8)+level})
 Object.assign(nodes[base],{o:1,n:26})
 Object.assign(nodes[target],{o:2,n:14+level*3})

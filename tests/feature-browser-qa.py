@@ -3,7 +3,7 @@ import http.server, threading, subprocess, re, json, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-old='c7b19f2472a6ddfa8e476c108d897423382515df'
+old='a879cbebcec63a398d5c847e4081cab24034679a'
 def git_file(name):return subprocess.check_output(['git','show',old+':'+name],cwd=ROOT)
 def manifest(blob):return json.loads(re.search(rb',hashes=(\{.+?\});',blob.splitlines()[0]).group(1))
 old_worker=git_file('sw.js')
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)))
  t.goto(url,wait_until='domcontentloaded')
  t.wait_for_function("() => navigator.serviceWorker.controller && document.body.innerText.includes('Offline ready')",timeout=120000)
- assert '0.33.27' in t.locator('#home').inner_text()
+ assert '0.33.28' in t.locator('#home').inner_text()
  t.evaluate("localStorage.setItem('save-test','kept')")
  stage='new';requests.clear()
  t.locator('#home small[role=button]').click()
@@ -55,14 +55,23 @@ with sync_playwright() as pw:
  t.locator('#start').click()
  assert t.locator('.flag:disabled').count()==3
  assert t.locator('.campaignLockIcon').count()==3
- t.evaluate("progress[0]=11;selectRealm()")
- assert t.locator('.flag:disabled').count()==3
- assert '11/12' in t.locator('.campaignLockHint').first.inner_text()
- t.evaluate("progress[0]=12;campaignStore.setItem('wilds.quest0',12);selectRealm()")
- assert t.locator('.flag:disabled').count()==0
+ for predecessor,requirement in enumerate(['Complete 6 Human levels','Complete 6 Ice Elf levels','Complete 6 Scorpion levels']):
+  t.evaluate("i=>{progress[i]=5;selectRealm()}",predecessor)
+  assert t.locator('.flag').nth(predecessor+1).is_disabled()
+  hint=t.locator('.flag').nth(predecessor+1).locator('.campaignLockHint').inner_text()
+  assert requirement in hint and '5/6' in hint
+  t.evaluate("i=>{progress[i]=6;campaignStore.setItem('wilds.quest'+i,6);selectRealm()}",predecessor)
+  assert not t.locator('.flag').nth(predecessor+1).is_disabled()
+  assert t.locator('.flag:disabled').count()==2-predecessor
  t.reload(wait_until='domcontentloaded');t.locator('#start').click()
  assert t.locator('.flag:disabled').count()==0
- t.evaluate("progress[0]=0;campaignStore.setItem('wilds.quest0',0);selectRealm()")
+ # A former Human-12 unlock does not grandfather unused factions, but
+ # genuinely started later campaigns retain access with their progress.
+ t.evaluate("()=>{progress[0]=12;progress[1]=progress[2]=progress[3]=0;selectRealm()}")
+ assert not t.locator('.flag').nth(1).is_disabled() and t.locator('.flag').nth(2).is_disabled() and t.locator('.flag').nth(3).is_disabled()
+ t.evaluate("()=>{progress[2]=1;selectRealm()}")
+ assert not t.locator('.flag').nth(2).is_disabled() and t.locator('.flag').nth(3).is_disabled()
+ t.evaluate("()=>{for(let i=0;i<4;i++){progress[i]=0;campaignStore.setItem('wilds.quest'+i,0)}selectRealm()}")
  t.locator('.flag').first.click()
 
  if t.is_visible('#awakening'):t.locator('#awakening .omit').click()

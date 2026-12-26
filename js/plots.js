@@ -158,7 +158,8 @@ function houseArt(g,x,y,w){
 // Bake local soil and gravel into the perimeter once per biome.
 const yardFrames=new Map()
 function yardFrame(realm){
- if(yardFrames.has(realm))return yardFrames.get(realm)
+ const high=typeof proceduralHigh==='function'&&proceduralHigh(),key=high?realm+8:realm
+ if(yardFrames.has(key))return yardFrames.get(key)
  const img=document.createElement('canvas')
  img.width=224;img.height=160
  const g=img.getContext('2d'),soil=geology[realm]
@@ -166,6 +167,15 @@ function yardFrame(realm){
  g.filter='brightness(88%) saturate(82%)'
  g.drawImage(worksite,-13,-12,26,17.4)
  g.filter='none'
+ if(high)try{
+  const relief=proceduralRelief('wood_planks'),image=g.getImageData(0,0,img.width,img.height),d=image.data
+  for(let y=0;y<img.height;y++)for(let x=0;x<img.width;x++){
+   const i=(y*img.width+x)*4,r=d[i],v=d[i+1],b=d[i+2]
+   if(d[i+3]<230||r-v<13||v-b<8||r-b>125)continue
+   const t=relief(x*.9,y*.9)*8;d[i]=r+t;d[i+1]=v+t;d[i+2]=b+t
+  }
+  g.putImageData(image,0,0)
+ }catch{}
  // Remove the hard sandy outline but retain the stakes and timber above it.
  g.save();g.translate(0,-3.8);g.scale(13,9.3)
  const edge=g.createRadialGradient(0,0,.49,0,0,1)
@@ -182,7 +192,7 @@ function yardFrame(realm){
  const x=10.8*r*Math.cos(t),y=-1+4.8*r*Math.sin(t)
  groundFleck(g,x,y,.42+j%4*.2,.25+j%3*.11,j)
  }
- yardFrames.set(realm,img)
+ yardFrames.set(key,img)
  return img
 }
 // Six rows, four nations per row. Reuse the same atlas in the build menu.

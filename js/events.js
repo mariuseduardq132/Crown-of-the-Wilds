@@ -17,7 +17,7 @@ battleSaves.onclick=()=>{options.close();showBook('Saves')}
 options.addEventListener('beforetoggle',()=>{
  battleSaves.hidden=session==='Tutorial'||end
  back.hidden=session!=='Story'
- if(!game.hidden)missionName.textContent=[game.querySelector('strong').textContent,game.querySelector('strong').title].filter(Boolean).join(' · ')+' · '+(session==='Story'?starGuide():session)
+ if(!game.hidden)missionName.textContent=[game.querySelector('strong').textContent,game.querySelector('strong').title].filter(Boolean).join(' · ')+' · '+(session==='Story'?battleStarDetails(end,victory):session)
 })
 for(const id of ['reset'])document.getElementById(id).addEventListener('click',()=>options.close(),true)
 

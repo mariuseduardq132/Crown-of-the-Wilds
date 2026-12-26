@@ -163,20 +163,29 @@ function starGoals(){
  const safe=trackedVillageLosses()?state.villageLosses<=state.villageAllowance:!state.villageLost
  return [Math.round(time*1000)/1000<=limit,safe]
 }
-function starGuide(){
+function starGuide(finished=false){
  const [fast,safe]=starGoals()
  const protection=trackedVillageLosses()?tr('Village losses')+' '+state.villageLosses+'/'+state.villageAllowance:tr('No village lost')
- return tr('★ Capture all sites')+' · '+(fast?'★':'☆')+' ≤ '+clockText(state.deadline)+' · '+(safe?'★ ':'☆ ')+protection
+ const status=ok=>tr(ok?(finished?'Met':'On track'):'Missed')
+ return tr('Win for 1★')+' · '+tr('Time limit')+' '+clockText(state.deadline)+' (1★ · '+status(fast)+') · '+protection+' (1★ · '+status(safe)+')'
 }
 function missionScore(){
  return 1+starGoals().filter(Boolean).length
+}
+// missionScore() remains the award calculation. The battle HUD only
+// shows a possible total until victory, never already-earned stars.
+function battleStarLabel(finished=false,won=false){
+ return tr(finished?'Earned':'Up to')+' '+(finished&&!won?0:missionScore())+'★'
+}
+function battleStarDetails(finished=false,won=false){
+ return battleStarLabel(finished,won)+' · '+starGuide(finished)
 }
 function report(){
  const k=missionScore(),gain=addMedals(faction,level,k)
  const sideOrder=state.orderWon||contract().done
  journal[level]={order:!!(sideOrder||journal[level]?.order),stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
  try{campaignStore.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
- return (sideOrder?' · Order fulfilled':'')+' · '+clockText(time)+' · '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★ · '+starGuide()
+ return (sideOrder?' · Order fulfilled':'')+' · '+clockText(time)+' · '+tr('Earned')+' '+'★'.repeat(k)+'☆'.repeat(3-k)+' · +'+gain+' ★ · '+starGuide(true)
 }
 
 // A bit per army lets occupation and first-capture rewards share the same IDs.
