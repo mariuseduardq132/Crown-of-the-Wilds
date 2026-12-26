@@ -40,7 +40,7 @@ async function waitUntil(check,ms=180000){
  throw Error('Timed out waiting for installed update'+(last?': '+last.message:''))
 }
 ;(async()=>{
- let app,profilePath,phase='start loopback server'
+ let app,profilePath,failed=false,phase='start loopback server'
  const mark=s=>{phase=s;console.log('QA phase:',s)}
  const watchdog=setTimeout(()=>{console.error('QA watchdog: timed out at',phase);process.exit(1)},8*60000)
  try{
@@ -59,7 +59,9 @@ async function waitUntil(check,ms=180000){
   profilePath=await app.evaluate(({app,dialog},url)=>{
    const req=process.getBuiltinModule('module').createRequire(app.getAppPath()+'/desktop/main.cjs')
    const up=req('electron-updater').autoUpdater,original=up.setFeedURL.bind(up)
+   globalThis.qaVerifiedDownload=null
    up.setFeedURL=()=>original({provider:'generic',url,useMultipleRangeRequest:false})
+   up.on('update-downloaded',info=>{globalThis.qaVerifiedDownload={version:info.version,file:info.downloadedFile}})
    const message=dialog.showMessageBox.bind(dialog)
    dialog.showMessageBox=(win,options)=>options?.message?.startsWith('Update to ')?Promise.resolve({response:1}):message(win,options)
    return app.getPath('userData')
@@ -73,7 +75,21 @@ async function waitUntil(check,ms=180000){
   await w.click('#updater [data-id="check"]')
   mark('wait for verified download')
   await w.waitForFunction(async()=>(await window.crownDesktop.call('status')).status==='ready',{},{timeout:180000})
-  assert(requests.some(r=>r.name===installer&&r.method==='GET'),'Actual installer was not fetched from the verified loopback fixture')
+  // A differential download can reuse verified bytes; prove the actual event's
+  // installer is byte-identical to the unpublished fixture, not merely that the
+  // UI reported ready or that a particular HTTP request happened.
+  const status=await w.evaluate(()=>window.crownDesktop.call('status'))
+  console.log('QA download metadata',JSON.stringify({status:status.status,next:status.next,total:status.total,requests}))
+  const downloaded=await app.evaluate(()=>{
+   const info=globalThis.qaVerifiedDownload
+   if(!info?.file)return null
+   const fs=process.getBuiltinModule('fs'),crypto=process.getBuiltinModule('crypto')
+   return {version:info.version,size:fs.statSync(info.file).size,sha512:crypto.createHash('sha512').update(fs.readFileSync(info.file)).digest('base64')}
+  })
+  console.log('QA actual downloaded installer',JSON.stringify(downloaded))
+  assert.equal(status.next,to,'Wrong update version')
+  assert(requests.some(r=>r.name==='latest.yml'&&r.method==='GET'),'Loopback fixture metadata was not fetched')
+  assert.deepEqual(downloaded,{version:to,size:fs.statSync(path.join(release,installer)).size,sha512:digest},'Actual updater artifact differs from the verified fixture')
   const oldPid=app.process().pid
   const exit=new Promise(resolve=>app.process().once('exit',resolve))
   mark('click update and restart')
@@ -100,10 +116,11 @@ async function waitUntil(check,ms=180000){
   assert.equal(await app.evaluate(({app})=>app.getPath('userData')),profilePath)
   console.log('PASS profile retained; network requests',JSON.stringify(requests))
  }catch(e){
-  console.error('QA failed at',phase, e);throw e
+  failed=true;console.error('QA failed at',phase, e);throw e
  }finally{
   console.log('QA cleanup');server.closeAllConnections();server.close()
-  if(app){try{await Promise.race([app.close(),delay(10000).then(()=>{throw Error('QA app close timed out')})])}catch(e){console.error(e);app.process().kill();throw e}}
+  if(app&&failed){app.process().kill()}
+  else if(app){try{await Promise.race([app.close(),delay(10000).then(()=>{throw Error('QA app close timed out')})])}catch(e){console.error(e);app.process().kill();throw e}}
   clearTimeout(watchdog)
  }
 })().catch(e=>{console.error(e);process.exit(1)})
