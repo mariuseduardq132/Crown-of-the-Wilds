@@ -79,3 +79,17 @@ test('metadata rejection happens before download',async()=>{
  assert.equal((await start().check()).status,'failed')
  assert.equal(downloads,0)
 })
+test('0.33.31 to 0.33.32 follows the staged update and backup flow',async()=>{
+ const {up,info,dir}=fixture()
+ info.version='0.33.32'
+ info.files[0].url='Crown-Setup-0.33.32-x64.exe'
+ const write=(name,data)=>fs.writeFileSync(path.join(dir,name),JSON.stringify(data))
+ const u=updates({up,dir,version:'0.33.31',repo:'games/wilds',write,send:()=>{},confirm:async()=>true})
+ assert.equal((await u.check()).status,'ready')
+ assert.equal(u.get().next,info.version)
+ assert(!up.launched)
+ const marker={'wilds.fixture':'synthetic'}
+ await u.install(marker,true)
+ assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'before-update.json'))),marker)
+ assert(up.launched)
+})

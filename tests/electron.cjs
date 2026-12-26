@@ -21,6 +21,31 @@ const assert=require('node:assert')
  assert.equal(security.node,'undefined')
  assert.equal(security.version,require('../package.json').version)
  console.log('PASS packaged desktop isolation, security policy and version')
+ // Only the disposable test process intercepts shell handoffs. No checkout request.
+ await app.evaluate(({shell})=>{
+  globalThis.externalCalls=[]
+  shell.openExternal=async url=>{globalThis.externalCalls.push(url)}
+  if(!shell.openExternal.toString().includes('externalCalls'))throw Error('External navigation mock unavailable')
+ })
+ try{
+  for(const offline of [false,true]){
+   await w.context().setOffline(offline)
+   await w.reload({waitUntil:'domcontentloaded'})
+   await w.waitForSelector('#start')
+   const result=await w.evaluate(async()=>{
+    const response=await fetch(location.href)
+    const link=expansionConfig.checkout
+    window.open(link,'_blank','noopener,noreferrer')
+    return {link,policy:response.headers.get('content-security-policy'),online:navigator.onLine}
+   })
+   assert.equal(result.online,!offline)
+   assert.equal(result.policy,security.policy)
+   assert.equal(new URL(result.link).origin,'https://buy.stripe.com')
+   assert.deepStrictEqual(await app.evaluate(()=>globalThis.externalCalls.splice(0)),[result.link])
+   assert.equal(w.url(),'wilds://game/index.html')
+   console.log('PASS CSP and intercepted checkout handoff',offline?'offline':'online')
+  }
+ }finally{await w.context().setOffline(false)}
 
  console.log(await w.title(),await w.evaluate(()=>window.crownDesktop.call('status')))
  await w.click('nav button:has-text("Settings")')
