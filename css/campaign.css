@@ -58,3 +58,12 @@
 #atlas.distant .pin.shoreEast em{left:57%}
 #atlas.distant .pin.shoreEast span{left:72.75%;transform:translateX(-100%)}
 #atlas.distant .pin.shoreSouth span{top:auto;bottom:85%;left:0;transform:translateX(-100%)}
+
+/* Keep the tips and the last line of the unlock hint above the fold,
+   including when the portrait viewport is rotated into game coordinates. */
+@media (pointer:coarse) and (max-width:430px), (pointer:coarse) and (max-height:430px){
+ #campaigns .flag .portrait{height:clamp(19cqw,calc(var(--h) - 228px),30cqw)}
+ #campaigns .flag{padding-bottom:5cqw}
+ #campaigns .flag b{height:auto;min-height:3cqw}
+ #campaigns .flag p{margin-block:.45cqw}
+}

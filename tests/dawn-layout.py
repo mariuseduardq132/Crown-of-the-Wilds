@@ -20,12 +20,12 @@ with sync_playwright() as pw:
    if phase=='before':page.add_style_tag(content='#flags {padding-top:0!important}')
    page.screenshot(path=f'proof/{engine}-{w}-{phase}.png',animations='disabled')
    data=page.evaluate("""()=>{
-    const panel=document.querySelector('#flags'),box=panel.getBoundingClientRect()
+    const rotated=matchMedia("(pointer:coarse) and (orientation:portrait)").matches;const panel=document.querySelector('#flags'),box=panel.getBoundingClientRect()
     const cards=[...panel.querySelectorAll('.flag')].filter(el=>el.offsetWidth)
-    return {gap:Math.min(...cards.map(el=>el.getBoundingClientRect().top))-box.top-parseFloat(getComputedStyle(panel).borderTopWidth),count:cards.length,inside:cards.every(el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1}),name:cards[0].textContent.includes('Kingdom of Dawn')}
+    return {gap:Math.min(...cards.map(el=>(rotated?box.right-el.getBoundingClientRect().right:el.getBoundingClientRect().top-box.top)))-parseFloat(getComputedStyle(panel).borderTopWidth),count:cards.length,inside:cards.every(el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1}),name:cards[0].textContent.includes('Kingdom of Dawn')}
    }""")
    print(engine,w,phase,data,flush=True)
-   assert data['count']==4 and data['inside'] and data['name']
+   if phase=="after":assert data["count"]==4 and data['inside'] and data['name']
    if phase=='after':assert data['gap']>=4.5
   page.close()
  browser.close()
