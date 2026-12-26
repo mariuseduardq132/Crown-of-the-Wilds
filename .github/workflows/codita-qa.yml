@@ -1,0 +1,30 @@
+name: Codita QA (no publication)
+on:
+  push:
+    branches: ['codita/qa-wilds-roster-abilities-0.33.23']
+permissions:
+  contents: read
+jobs:
+  windows-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build x64 installer (no publishing)
+        run: npm run dist
+      - name: Exercise installed Windows game
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/Crown-Setup-*.exe)[0]
+          $target = Join-Path $env:RUNNER_TEMP WildsTest
+          $proc = Start-Process $setup.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Setup failed" }
+          $env:PACKAGED_GAME = Join-Path $target 'Crown of the Wilds.exe'
+          if (!(Test-Path $env:PACKAGED_GAME)) { throw "Missing application" }
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          node tests/electron.cjs
