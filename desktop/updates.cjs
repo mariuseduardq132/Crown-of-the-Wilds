@@ -74,4 +74,17 @@ function updates({up,dir,version,repo,send,write,confirm}){
  }
  return {check,install,get:()=>state}
 }
-module.exports={repository,describe,updates}
+// Recheck the real window and screen at the privileged boundary. Do not
+// trust a stale countdown event from another screen or a hidden window.
+async function autoApply({win,wc,updater,next}){
+ const foreground=()=>!win.isDestroyed()&&!wc.isDestroyed()&&win.isVisible()&&!win.isMinimized()&&win.isFocused()
+ const ready=()=>updater.get().status==='ready'&&typeof next==='string'&&next===updater.get().next
+ if(!ready()||!foreground())return
+ const snapshot=await wc.executeJavaScript(`(()=>{
+  const h=document.getElementById('home'),g=document.getElementById('game'),d=document.getElementById('updater')
+  if(!h||h.hidden||h.inert||!g?.hidden||!d?.open||document.hidden||!document.hasFocus()||[...document.querySelectorAll('dialog[open]')].some(e=>e!==d))return null
+  return Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('wilds.')).map(k=>[k,localStorage.getItem(k)]))
+ })()`)
+ if(snapshot&&foreground()&&ready())await updater.install(snapshot,false,true)
+}
+module.exports={repository,describe,updates,autoApply}

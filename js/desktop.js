@@ -11,42 +11,65 @@ if(window.crownDesktop){
  const btn=k=>document.querySelector('[data-id="'+k+'"]')
  const mb=n=>(n/1048576).toFixed(1)+' MB'
  const profile=()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('wilds.')).map(k=>[k,localStorage.getItem(k)]))
- let config={},offered=''
- function offerUpdate(){
-  const {installed,next,status}=config
-  if(!installed||!next||next===offered||!['downloading','ready'].includes(status))return
-  if(dlg.open){offered=next;return}
-  if(home.hidden||document.hidden||document.querySelector('dialog[open]'))return
-  offered=next
-  dlg.classList.add('startup')
-  dlg.querySelector('form button').textContent='Later'
-  dlg.showModal()
+ let config={},deferred='',countdown=null,seconds=15,applying=false,returnToSettings=false
+ // Only the foreground main menu is a safe place to restart without a click.
+ // A user returning from a battle or another modal gets a fresh countdown.
+ const safeMenu=()=>!home.hidden&&!home.inert&&game.hidden&&!document.hidden&&document.hasFocus()&&
+  [...document.querySelectorAll('dialog[open]')].every(e=>e===dlg)
+ function ready(){return config.installed&&config.locked&&config.status==='ready'&&!!config.next}
+ function stopCountdown(){
+  if(countdown!==null)clearInterval(countdown)
+  countdown=null;seconds=15
  }
- let countdown
- function scheduleRestart(){
-  if(countdown||!config.locked||config.status!=='ready'||!dlg.open||!dlg.classList.contains('startup'))return
-  let seconds=15
-  countdown=setInterval(()=>{
-   if(!dlg.open||config.status!=='ready'||home.hidden){
-    clearInterval(countdown);countdown=null;return
-   }
-   if(!document.hasFocus()||document.hidden)return
-   dlg.querySelector('output').textContent='Applying update and restarting in '+seconds+'s · Later postpones until exit.'
-   if(--seconds<0){
-    clearInterval(countdown);countdown=null
-    api.call('autoInstall',profile()).then(render)
-   }
-  },1000)
+ function countdownText(){dlg.querySelector('output').textContent='Applying update and restarting in '+seconds+'s · Later postpones until exit.'}
+ async function tickRestart(){
+  if(!ready()||!dlg.open||!safeMenu()||deferred===config.next){stopCountdown();syncRestart();return}
+  if(--seconds>0){countdownText();return}
+  stopCountdown();applying=true
+  try{render(await api.call('autoInstall',config.next))}
+  catch{dlg.querySelector('output').textContent='Update postponed. You can apply it on exit.';deferred=config.next}
+  finally{applying=false;syncRestart()}
  }
- dlg.addEventListener('toggle',scheduleRestart)
+ function syncRestart(){
+  // The optional manual shortcut remains available only on a safe screen.
+  btn('install').disabled=!safeMenu()||applying
+  if(!ready()||!safeMenu()||deferred===config.next||applying){
+   stopCountdown()
+   if(ready()&&dlg.open&&!applying)dlg.querySelector('output').textContent='Verified · Updates in place on exit. No setup wizard.'
+   return
+  }
+  if(!dlg.open){
+   dlg.classList.add('startup');dlg.querySelector('form button').textContent='Later'
+   dlg.showModal()
+  }
+  // A manually opened Updates dialog also gets the countdown. Unlike the
+  // previous offered flag, a download announced during a battle is not lost.
+  dlg.classList.add('startup');dlg.querySelector('form button').textContent='Later'
+  if(countdown===null){seconds=15;countdownText();countdown=setInterval(tickRestart,1000)}
+ }
+ const postpone=()=>{if(dlg.classList.contains('startup')&&ready()){deferred=config.next;stopCountdown()}}
+ dlg.addEventListener('cancel',postpone)
+ dlg.querySelector('form button').addEventListener('click',postpone)
  dlg.onclose=()=>{
-  clearInterval(countdown);countdown=null
-  dlg.classList.remove('startup')
+  // The close event is queued; a newer release may already have reopened it.
+  if(dlg.open)return
+  stopCountdown();dlg.classList.remove('startup')
   dlg.querySelector('form button').textContent='Close'
+  if(returnToSettings){
+   returnToSettings=false
+   if(!home.hidden&&game.hidden&&!options.open)options.showModal()
+  }
+  syncRestart()
  }
- new MutationObserver(offerUpdate).observe(home,{attributes:true,attributeFilter:['hidden']})
- document.addEventListener('visibilitychange',offerUpdate)
- document.addEventListener('close',offerUpdate,true)
+ // React to screen changes, modal closure, and foreground state, not just
+ // network progress. Lost focus/visibility cancels and resets the timer.
+ const observer=new MutationObserver(syncRestart)
+ for(const el of [home,game])observer.observe(el,{attributes:true,attributeFilter:['hidden','inert']})
+ document.addEventListener('visibilitychange',syncRestart)
+ document.addEventListener('close',e=>{if(e.target!==dlg)syncRestart()},true)
+ document.addEventListener('toggle',e=>{if(e.target!==dlg||dlg.open)syncRestart()},true)
+ window.addEventListener('focus',syncRestart)
+ window.addEventListener('blur',stopCountdown)
  function render(s){
   config={...config,...s}
   const {version,repo,status,next,total,transferTotal,speed,percent,bytes,error,notes,locked,installed,backup}=config
@@ -60,11 +83,15 @@ if(window.crownDesktop){
   dlg.querySelector('output').textContent=!installed?'Updates require the Windows installation.':!repo?'Offline mode. Add your own trusted repository to enable updates.':({checking:'Checking GitHub Releases…',current:'You have the latest version.',ready:locked?'Verified · Updates in place on exit. No setup wizard.':'Verified · Update in place and restart.',failed:'Update failed. '+error,downloading:Math.floor(percent)+'% · '+mb(bytes)+' / '+mb(transferTotal||total)+' · '+mb(speed)+'/s',installing:'Updating your existing installation…'})[status]||'Automatic checks enabled.'
   dlg.querySelector('pre').textContent=next?'Version '+next+' · Package '+mb(total)+'\n'+(transferTotal>0&&transferTotal<total?'Differential transfer: '+mb(transferTotal)+'\n':'')+notes:''
   dlg.querySelector('h2').textContent=next&&['downloading','ready'].includes(status)?'Update available · '+next:'Game updates'
-  offerUpdate()
-  scheduleRestart()
+  syncRestart()
   btn('updates').textContent=status==='ready'?'Update ready':status==='downloading'?'Updating '+Math.floor(percent)+'%':'Updates'
  }
- btn('updates').onclick=async()=>{render(await api.call('status'));if(!dlg.open)dlg.showModal()}
+ btn('updates').onclick=async()=>{
+  // When opened from home Settings, return to that same safe menu rather
+  // than nesting modals and indefinitely blocking an automatic update.
+  if(!home.hidden&&game.hidden&&options.open){returnToSettings=true;options.close()}
+  render(await api.call('status'));if(!dlg.open)dlg.showModal();syncRestart()
+ }
  btn('fullscreen').onclick=()=>api.call('fullscreen')
  btn('folder').onclick=()=>api.call('folder')
  btn('source').onclick=()=>{
@@ -73,7 +100,7 @@ if(window.crownDesktop){
   api.call('source',value)
  }
  btn('check').onclick=async()=>render(await api.call('check'))
- btn('install').onclick=()=>{api.call('install',profile())}
+ btn('install').onclick=()=>{if(safeMenu()&&!applying){stopCountdown();deferred=config.next;api.call('install',profile()).then(render)}}
  btn('restore').onclick=async()=>{
   const prior=await api.call('restore')
   if(!prior||prior.version)return

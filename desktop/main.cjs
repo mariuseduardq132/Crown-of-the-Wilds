@@ -1,6 +1,6 @@
 const {app,protocol,net,BrowserWindow,ipcMain,dialog,session,shell}=require('electron')
 const path=require('node:path'),fs=require('node:fs'),{pathToFileURL}=require('node:url')
-const {repository,updates}=require('./updates.cjs')
+const {repository,updates,autoApply}=require('./updates.cjs')
 const meta=require('../package.json')
 const dir=path.join(app.getPath('appData'),'CrownOfTheWilds')
 fs.mkdirSync(dir,{recursive:true})
@@ -66,7 +66,7 @@ else app.whenReady().then(async()=>{
    prefs.repo=value;write('desktop.json',prefs);app.relaunch();app.quit()
   }
   if(action==='check')await updater?.check()
-  if(action==='autoInstall'&&meta.releaseRepo&&win.isFocused())await updater?.install(value,false,true)
+  if(action==='autoInstall'&&meta.releaseRepo&&updater)await autoApply({win,wc,updater,next:value})
   if(action==='install')await updater?.install(value)
   if(action==='restore'&&await yes('Restore the pre-update profile?', 'The current profile will be backed up first.'))return read('before-update.json',null)
   return {...updater?.get(),version:app.getVersion(),repo,installed,locked:!!meta.releaseRepo,backup:fs.existsSync(path.join(dir,'before-update.json'))}

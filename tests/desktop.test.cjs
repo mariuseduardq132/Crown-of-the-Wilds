@@ -143,3 +143,30 @@ test('unwritable backup prevents even a silent installation',async()=>{
  assert.equal(u.get().status,'failed');assert(!up.launched)
  assert.match(u.get().error,/Disk full/)
 })
+
+test('automatic IPC checks exact ready version and foreground before backing up',async()=>{
+ const {autoApply}=require('../desktop/updates.cjs'),{up,dir,start}=fixture(),u=start()
+ let focused=true,visible=true,minimized=false,screenSafe=true,reads=0,args
+ up.quitAndInstall=(...a)=>{args=a}
+ const win={isDestroyed:()=>false,isVisible:()=>visible,isMinimized:()=>minimized,isFocused:()=>focused}
+ const wc={isDestroyed:()=>false,executeJavaScript:async()=>{reads++;return screenSafe?{'wilds.quest0':'3'}:null}}
+ const apply=next=>autoApply({win,wc,updater:u,next})
+ await apply('0.16.0');assert.equal(reads,0)
+ await u.check()
+ await apply('0.16.1');assert.equal(reads,0)
+ focused=false;await apply('0.16.0');assert.equal(reads,0)
+ focused=true;visible=false;await apply('0.16.0');assert.equal(reads,0)
+ visible=true;minimized=true;await apply('0.16.0');assert.equal(reads,0)
+ minimized=false;screenSafe=false;await apply('0.16.0');assert.equal(reads,1);assert.equal(args,undefined)
+ assert(!fs.existsSync(path.join(dir,'before-update.json')))
+ screenSafe=true;await apply('0.16.0');assert.deepEqual(args,[true,true]);assert.equal(reads,2)
+ assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'before-update.json'))),{'wilds.quest0':'3'})
+})
+test('automatic IPC declines when focus is lost during renderer snapshot',async()=>{
+ const {autoApply}=require('../desktop/updates.cjs')
+ let focused=true,installs=0
+ const win={isDestroyed:()=>false,isVisible:()=>true,isMinimized:()=>false,isFocused:()=>focused}
+ const wc={isDestroyed:()=>false,executeJavaScript:async()=>{focused=false;return {'wilds.quest0':'1'}}}
+ const updater={get:()=>({status:'ready',next:'0.16.0'}),install:()=>installs++}
+ await autoApply({win,wc,updater,next:'0.16.0'});assert.equal(installs,0)
+})

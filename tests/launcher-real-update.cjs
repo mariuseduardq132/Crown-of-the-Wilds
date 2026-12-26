@@ -106,17 +106,20 @@ async function waitForStatus(w,accepted,ms){
   assert.deepEqual(downloaded,{version:to,size:fs.statSync(path.join(release,installer)).size,sha512:digest},'Actual updater artifact differs from the verified fixture')
   const oldPid=app.process().pid
   const exit=new Promise(resolve=>app.process().once('exit',resolve))
-  mark('click update and restart')
-  try{await w.click('#updater [data-id="install"]',{timeout:15000})}catch(e){if(!/closed|target/i.test(String(e)))throw e}
-  // No interaction with the setup program. It must update the same custom
-  // installation path silently and relaunch the game by itself.
-  mark('wait for old process exit')
+  mark('foreground safe main menu, automatic countdown')
+  await w.bringToFront()
+  await app.evaluate(({BrowserWindow})=>{const win=BrowserWindow.getAllWindows()[0];win.show();if(win.isMinimized())win.restore();win.focus()})
+  await w.waitForFunction(()=>!document.hidden&&document.hasFocus()&&!home.hidden&&game.hidden&&document.querySelector('#updater output').textContent.includes('Applying update and restarting in'),{},{timeout:20000})
+  // No click on either Update & restart or the setup program. At the end
+  // of the real foreground countdown the launcher must update the same
+  // custom installation path silently and relaunch the game by itself.
+  mark('wait for automatic old process exit')
   await Promise.race([exit,delay(45000).then(()=>{throw Error('Old app did not exit after update')} )])
   app=null
   mark('wait for same path update and automatic restart')
   await waitUntil(()=>installedVersion().startsWith(to)&&running().some(pid=>pid!==oldPid)&&!fs.existsSync(path.join(profilePath,'pending.json')))
   assert.equal(JSON.parse(fs.readFileSync(path.join(profilePath,'before-update.json'),'utf8'))['wilds.qa.silent-update'],'preserved')
-  console.log('PASS real updater applied silently at same path and restarted',from,to)
+  console.log('PASS real updater applied automatically and silently at same path and restarted without install click',from,to)
   // Close the restarted CI instance by its exact test executable path, then
   // re-open under Playwright to inspect the actual retained browser profile.
   mark('close restarted disposable process')

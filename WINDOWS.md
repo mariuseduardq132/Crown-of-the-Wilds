@@ -10,7 +10,7 @@ Instalează jocul o singură dată. Versiunile oficiale fixează sursa GitHub a 
 
 În Settings → Updates (Actualizări), poți vedea progresul, cantitatea transferată, viteza și notele. Dacă este disponibilă o descărcare diferențială, launcherul folosește blocurile modificate și verifică pachetul rezultat cu SHA-512. Dacă blocurile necesare nu sunt disponibile sau transferul diferențial eșuează, poate descărca pachetul complet. SHA-512 verifică integritatea față de latest.yml; nu autentifică editorul.
 
-După descărcarea verificată, Update & restart cere confirmare, face o copie de siguranță a profilului și aplică actualizarea silențios peste instalarea existentă, fără asistentul de instalare. Apoi pornește din nou jocul. La ieșire, o actualizare pregătită se aplică silențios fără repornire. Actualizarea pregătită la pornire poate fi amânată cu Later până la ieșire; nu întrerupe o misiune activă.
+După descărcarea verificată, din meniul principal vizibil și activ apare o numărătoare inversă de 15 secunde: jocul salvează automat copia de siguranță a profilului, aplică actualizarea silențios în aceeași instalare și repornește singur. Nu trebuie să apeși Update & restart. Later amână actualizarea până la ieșire, când se aplică fără repornire. Numărătoarea nu rulează în timpul unei misiuni, când fereastra este minimizată, ascunsă ori nu are focus, sau când alt dialog este deschis; la revenire începe din nou. Pentru surse personalizate, rămâne disponibilă instalarea manuală cu confirmare.
 
 Dacă o actualizare eșuează, poți relua verificarea. Profilul rămâne în %APPDATA%\CrownOfTheWilds; opțiunea Restore backup păstrează o copie a progresului curent înainte să restaureze salvările. O revenire manuală la un executabil anterior rămâne o procedură separată.
 
