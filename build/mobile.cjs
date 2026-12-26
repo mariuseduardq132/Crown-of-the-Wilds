@@ -1,7 +1,9 @@
 const fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path')
 const out='mobile-dist'
 fs.mkdirSync(out,{recursive:true})
-const files=['index.html','game.webmanifest','build/icon.png','mobile/install.js','mobile/crown192.png','mobile/apple-touch-icon.png']
+const buildVersion=JSON.parse(fs.readFileSync('package.json','utf8')).version
+fs.writeFileSync('mobile/version.js','window.CROWN_BUILD_VERSION='+JSON.stringify(buildVersion)+';\n')
+const files=['mobile/version.js','index.html','game.webmanifest','build/icon.png','mobile/install.js','mobile/crown192.png','mobile/apple-touch-icon.png']
 for(const dir of ['js','css','assets']){
  for(const file of fs.readdirSync(dir,{recursive:true})){
   const rel=dir+'/'+file.replaceAll('\\','/')

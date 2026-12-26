@@ -26,20 +26,55 @@ function texture(g,r){
  if(r<4)g.drawImage(img,0,0,640,332)
  else g.drawImage(img,r%2*img.width/2+2,r>=6?img.height/2+2:2,img.width/2-4,img.height/2-4,0,0,640,332)
 }
+// Feather the visual coverage in mask space. Safari versions without the
+// Canvas filter property still receive softly blended biome boundaries. The
+// integer districts (used for ownership/navigation) are never rewritten.
+function featherTerrainMask(alpha,w,h){
+ const temp=new Uint8Array(alpha.length),out=new Uint8Array(alpha.length),r=3,span=2*r+1
+ let source=alpha
+ for(let pass=0;pass<2;pass++){
+  for(let y=0;y<h;y++){
+   const row=y*w;let sum=0
+   for(let x=-r;x<=r;x++)sum+=source[row+Math.max(0,Math.min(w-1,x))]
+   for(let x=0;x<w;x++){
+    temp[row+x]=Math.round(sum/span)
+    sum+=source[row+Math.min(w-1,x+r+1)]-source[row+Math.max(0,x-r)]
+   }
+  }
+  for(let x=0;x<w;x++){
+   let sum=0
+   for(let y=-r;y<=r;y++)sum+=temp[Math.max(0,Math.min(h-1,y))*w+x]
+   for(let y=0;y<h;y++){
+    out[y*w+x]=Math.round(sum/span)
+    sum+=temp[Math.min(h-1,y+r+1)*w+x]-temp[Math.max(0,y-r)*w+x]
+   }
+  }
+  source=out
+ }
+ return out
+}
 function paintLands(g){
  if(!districts)createDistricts()
  const realms=nodes.map(architecture),kinds=[...new Set(realms)]
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
  texture(g,kinds[0])
  if(kinds.length===1)return
  const mask=document.createElement('canvas'),layer=document.createElement('canvas')
  mask.width=320;mask.height=166;layer.width=g.canvas.width;layer.height=g.canvas.height
- const m=mask.getContext('2d'),buf=m.createImageData(320,166),l=layer.getContext('2d',{willReadFrequently:true})
+ const m=mask.getContext('2d'),buf=m.createImageData(320,166),l=layer.getContext('2d')
+ // The destination may be the full map or a tightly zoomed viewport. Match
+ // its exact world matrix rather than rasterising a miniature world first.
+ const matrix=g.getTransform(),alpha=new Uint8Array(districts.length)
  for(const r of kinds.slice(1)){
- for(let i=0;i<districts.length;i++)buf.data[i*4+3]=realms[districts[i]]===r?255:0
- m.putImageData(buf,0,0)
- l.save();l.clearRect(0,0,layer.width,layer.height);l.scale(layer.width/640,layer.height/332);texture(l,r)
- l.globalCompositeOperation='destination-in';l.filter='blur(8px)';l.drawImage(mask,-1,-1,642,334);l.restore()
- g.drawImage(layer,0,0,640,332)
+  for(let i=0;i<districts.length;i++)alpha[i]=realms[districts[i]]===r?255:0
+  const feather=featherTerrainMask(alpha,320,166)
+  for(let i=0;i<feather.length;i++)buf.data[i*4+3]=feather[i]
+  m.putImageData(buf,0,0)
+  l.save();l.resetTransform();l.clearRect(0,0,layer.width,layer.height)
+  l.setTransform(matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f)
+  l.imageSmoothingEnabled=true;l.imageSmoothingQuality='high';texture(l,r)
+  l.globalCompositeOperation='destination-in';l.drawImage(mask,0,0,640,332);l.restore()
+  g.save();g.resetTransform();g.drawImage(layer,0,0);g.restore()
  }
 }
 function refreshLands(){

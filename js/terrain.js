@@ -79,8 +79,8 @@ function plan(){
  region=session==='Story'?regionAt(level,faction):{flow:1}
  pilotBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
  channel=null;woodPlan=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
- const coords=patterns[level%6]
- nodes=coords.map(([x,y],i)=>({x:x+Math.round(9*Math.cos(faction*2+i)),y:y+Math.round(4*Math.sin(faction+i)),o:0,n:0,castle:[1,4,2,5][faction%4]==i||[1,4,2,5][enemy%4]==i||i==3&&level%2==1}))
+ const coords=patterns[level%6],layoutFoe=campaignLayoutEnemy()
+ nodes=coords.map(([x,y],i)=>({x:x+Math.round(9*Math.cos(faction*2+i)),y:y+Math.round(4*Math.sin(faction+i)),o:0,n:0,castle:[1,4,2,5][faction%4]==i||[1,4,2,5][layoutFoe%4]==i||i==3&&level%2==1}))
  links=[[[1,0],[0,2],[0,3],[3,6],[4,6],[6,5],[1,4],[2,5]],
  [[1,0],[0,2],[2,7],[7,5],[5,6],[6,4],[4,3],[3,1],[3,7],[0,3]],
  [[1,7],[7,4],[1,0],[2,0],[0,7],[0,3],[3,6],[6,7],[6,4],[6,5],[3,2],[3,5]],
@@ -184,16 +184,19 @@ function surfaceGrain(g,road=false){
  pattern.setTransform(new DOMMatrix().scale(road?.5:1))
  return pattern
 }
-function terrainFinish(g){
+function terrainFinish(g,detail=false){
  // The painted biomes stay visible. A muted granular wash and directional
  // light make bare ground less uniformly flat, before roads or scenery.
  g.save();g.fillStyle=surfaceGrain(g);g.fillRect(0,0,640,332)
  const light=g.createLinearGradient(0,0,640,332)
  light.addColorStop(0,'#ffe9b619');light.addColorStop(.4,'#ffe9b605')
  light.addColorStop(.62,'#142d3e00');light.addColorStop(1,'#142d3e17')
- g.fillStyle=light;g.fillRect(0,0,640,332);g.restore()
+ g.fillStyle=light;g.fillRect(0,0,640,332)
+ if(detail){g.globalAlpha*=.15;g.fillStyle=surfaceGrain(g,true);g.fillRect(0,0,640,332)}
+ g.restore()
 }
 function landscape(){
+ detailTile=null;lastCamera=''
  const ground=document.createElement('canvas');ground.width=pilot()?1672:1920;ground.height=Math.round(ground.width*332/640)
  const g=ground.getContext('2d',{willReadFrequently:true});g.scale(ground.width/640,ground.height/332);paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g)
  if(pilot()){
@@ -494,7 +497,7 @@ scenery.onload=()=>ground=null
 scenery.src='assets/models/scenery/wilds.webp'
 let grove=[],woodPlan=null
 function decorate(g,detail=false){
- if(!detail){forest.fill(0);aprons.clear();foreground=[]}
+ if(!detail){forest.fill(0);aprons.clear();foreground=[];windTufts.length=0}
  const monuments=region.rivalry?rivalLandmarks():[]
  const props=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
  for(const p of props){
@@ -504,7 +507,7 @@ function decorate(g,detail=false){
  }
  seed=227+level*41+faction
  scatterStone(g,props,detail)
- understory(g,props)
+ understory(g,props,!detail)
  if(region.rivalry)drawRivalLandmarks(g,monuments)
  else if(region.town)abandonedHomes(g,props)
  else if(session==='Story'&&!region.lake)roadsideFarm(g,props)
@@ -515,13 +518,14 @@ function decorate(g,detail=false){
  const x=p.x+(p.y-v.y)*offset/d,y=p.y+(v.x-p.x)*offset/d
  if(Math.abs(y-waterY(x))<12||nodes.some(a=>dist(a,{x,y})<33)||roadCost[indexAt({x,y})]<1)continue
  const soil=geology[landAt(x,y)]
- rushes(g,x,y,1.3+rand()*2.2,soil)
+ rushes(g,x,y,1.3+rand()*2.2,soil,!detail)
  if(j%3===0)rock(g,x+1,y+1,.6+rand()*1.25,soil)
  }
  if(!detail)grove=[];for(const p of props){
  treeGroundShadow(g,p)
  if(pilot()){if(!detail)foreground.push({...p,foot:p.y+p.w*.36});continue}
- if(!p.cluster&&p.biome!==7&&grove.length<26&&p.w>=30){grove.push(p);continue}
+ if(detail){if(grove.some(q=>q.x===p.x&&q.y===p.y))continue}
+ else if(!p.cluster&&p.biome!==7&&grove.length<26&&p.w>=30){grove.push(p);continue}
  treeArt(g,p)
  }
  const spans=crossings
@@ -603,10 +607,11 @@ function draw(){
  if(map.width!==640*ratio){map.width=640*ratio;map.height=332*ratio}
  const scale=ratio*view.z
  c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);if(pilot())drawPilotGround(scale)
- else{c.imageSmoothingQuality=quality.value.toLowerCase();c.drawImage(ground,0,0,640,332)}
+ else drawZoomGround(scale)
  revealLand()
  if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
  c.imageSmoothingQuality=quality.value.toLowerCase()
+ grassBreeze()
  for(const p of grove){
  const {x,y,w}=p
  c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
@@ -753,6 +758,30 @@ quality.addEventListener('change',()=>{
 // At overview scale cache distant scenery with the static ground. Fall back
 // to sorted props when a unit actually needs to pass behind one.
 let cachedScenery=null
+// Native-source close zoom: redraw only an idle High-quality viewport from
+// the existing terrain and procedural decoration, not a 3x whole-world map.
+// This avoids enlarging a previously downsampled tree, road or stream tile.
+function drawZoomGround(scale){
+ c.imageSmoothingQuality=quality.value.toLowerCase()
+ if(quality.value!=='High'||view.z<1.8||fadingGround){
+  if(view.z<1.8||quality.value!=='High')detailTile=null
+  c.drawImage(ground,0,0,640,332);return
+ }
+ const {x,y}=view,key=[x,y,scale].join('/')
+ const now=performance.now()
+ if(key!==lastCamera){lastCamera=key;stableAt=now+220}
+ if(now>=stableAt&&detailTile?.key!==key){
+  const tile=detailTile?.tile||document.createElement('canvas')
+  tile.width=map.width;tile.height=map.height
+  const g=tile.getContext('2d',{willReadFrequently:true}),saved=seed
+  g.setTransform(scale,0,0,scale,-x*scale,-y*scale)
+  g.imageSmoothingQuality='high'
+  try{paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true);roadPaint(g);decorate(g,true)}finally{seed=saved}
+  detailTile={key,tile}
+ }
+ if(detailTile?.key===key){c.save();c.resetTransform();c.drawImage(detailTile.tile,0,0);c.restore()}
+ else c.drawImage(ground,0,0,640,332)
+}
 function drawPilotGround(scale){
  cachedScenery=null
  const {x,y,z}=view,w=640/z,h=332/z
@@ -768,7 +797,8 @@ function drawPilotGround(scale){
   const staticProps=new Set()
   if(scale<=2.65)g.drawImage(ground,0,0,640,332)
   else{
-   g.drawImage(pilotBase,0,0,640,332)
+   if(quality.value==='High'&&z>=1.8){paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true)}
+   else g.drawImage(pilotBase,0,0,640,332)
    try{roadPaint(g);decorate(g,true)}finally{seed=saved}
   }
   if(z===1){

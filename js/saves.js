@@ -45,7 +45,7 @@ function restore(raw){
  session=d.session;custom=d.custom;faction=d.faction;route=d.route;pageRealm=faction>>2
  legacyFull=d.nodes.length>5&&compactMissions.includes(d.level)
  legacyAtlas=!(d.atlas>=2);oldBorders=!(d.atlas>=3)
- legacyRoads=d.roads!==6;oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level)}finally{oldBorders=false;legacyAtlas=false;oldLayout=false;legacyFull=false;legacyRoads=false}
+ legacyRoads=d.roads!==6;oldLayout=d.nodes.length===baseSites(d.level);try{battle(d.level,-1,true)}finally{oldBorders=false;legacyAtlas=false;oldLayout=false;legacyFull=false;legacyRoads=false}
  d.nodes.forEach((v,i)=>Object.assign(nodes[i],Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__'))))
  for(const a of nodes){
  a.tier=clamp(a.tier,1,3)

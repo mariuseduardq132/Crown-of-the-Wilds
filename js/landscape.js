@@ -33,7 +33,7 @@ function contactShadow(g,x,y,w,h){
 // Keep the atlas artwork and its exact transparency. A one-time directional
 // colour wash brings out the material, without filters on every tree or rock.
 const sceneryFrames=new WeakMap()
-function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade){
+function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.86){
  let frames=sceneryFrames.get(sheet)
  if(!frames){frames=new Map();sceneryFrames.set(sheet,frames)}
  if(frames.has(key))return frames.get(key)
@@ -45,6 +45,18 @@ function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade){
  const light=g.createLinearGradient(0,0,canvas.width*.65,canvas.height)
  light.addColorStop(0,highlight);light.addColorStop(.52,'#ffffff00')
  light.addColorStop(1,shade);g.fillStyle=light;g.fillRect(0,0,canvas.width,canvas.height)
+ // The atlas base often carries a bright little patch of its own dirt. Tint
+ // that patch toward the local biome and soften only the very bottom edge.
+ // Leaves, branches and the rock face keep their original transparency.
+ if(baseTone){
+  const base=g.createLinearGradient(0,canvas.height*.64,0,canvas.height)
+  base.addColorStop(0,baseTone+'00');base.addColorStop(.55,baseTone+'08');base.addColorStop(1,baseTone+'3b')
+  g.fillStyle=base;g.fillRect(0,0,canvas.width,canvas.height)
+  g.globalCompositeOperation='destination-in'
+  const fade=g.createLinearGradient(0,0,0,canvas.height)
+  fade.addColorStop(0,'#000');fade.addColorStop(foot,'#000');fade.addColorStop(Math.min(1,foot+.09),'#000d');fade.addColorStop(1,'#0007')
+  g.fillStyle=fade;g.fillRect(0,0,canvas.width,canvas.height)
+ }
  g.globalCompositeOperation='source-over';frames.set(key,canvas)
  return canvas
 }
@@ -85,14 +97,58 @@ function rock(g,x,y,r,p){
  }
  g.restore()
 }
-function rushes(g,x,y,r,p){
+// A bounded selection of EXISTING painted grass clumps. The static grass is
+// retained at every quality; only a few of its original blades bend in wind.
+const windTufts=[]
+function rememberWindGrass(x,y,r,p){
+ const realm=p===geology[0]?0:p===geology[5]?5:-1
+ if(realm<0||windTufts.length>=72||r<1.6||x<6||x>634||y<8||y>324)return null
+ if(onRoadAt(x,y)||roadCost[indexAt({x,y})]<1||Math.abs(y-waterY(x))<12+lakeWidth(x)+r)return null
+ const hash=(Math.imul(Math.round(x*13)+37,374761393)^Math.imul(Math.round(y*17)+53,668265263))>>>0
+ if(hash%3!==0||windTufts.some(t=>Math.abs(t.x-x)<5&&Math.abs(t.y-y)<5))return null
+ const tuft={x,y,r,realm,blades:[]};windTufts.push(tuft);return tuft
+}
+function rushes(g,x,y,r,p,record=false){
+ const tuft=record?rememberWindGrass(x,y,r,p):null
  g.save();g.translate(x,y);g.scale(r,r)
  for(let j=0;j<8;j++){
- const dx=rand()*2-1
+ const dx=rand()*2-1,tip=-rand()*.92-.16
+ if(tuft&&(j===1||j===4||j===6))tuft.blades.push([dx,tip,j%3===0])
  g.fillStyle=j%3?p[3]:p[4]
- g.beginPath();g.moveTo(-.22,0);g.lineTo(dx,-rand()*.92-.16);g.lineTo(.18,.1);g.fill()
+ g.beginPath();g.moveTo(-.22,0);g.lineTo(dx,tip);g.lineTo(.18,.1);g.fill()
  }
  g.restore()
+}
+function grassBreeze(){
+ if(quality.value==='Low'||!pilotMotion()||fadingGround||!windTufts.length)return
+ const limit=quality.value==='Medium'?18:touchPlots.matches?26:40,right=view.x+640/view.z,bottom=view.y+332/view.z
+ const visible=[]
+ for(const t of windTufts){
+  if(t.x+4<view.x||t.x-4>right||t.y+2<view.y||t.y-5>bottom)continue
+  const wind=.32*Math.sin(time*1.65+t.x*.045+t.y*.018)+.12*Math.sin(time*2.9+t.y*.07)
+  visible.push([t,wind]);if(visible.length>=limit)break
+ }
+ if(!visible.length)return
+ c.save()
+ // Batch by biome and highlight so a frame needs at most four fills, rather
+ // than creating temporary canvases or gradients for each blade.
+ for(const realm of [0,5])for(const highlight of [false,true]){
+  c.fillStyle=geology[realm][highlight?4:3];c.globalAlpha=highlight?.8:.67;c.beginPath()
+  for(const [t,wind] of visible){
+   if(t.realm!==realm)continue
+   for(const [dx,dy,lit] of t.blades){
+    if(lit!==highlight)continue
+    const r=t.r,x=t.x,y=t.y,bend=wind*r*dy*dy,tipX=x+dx*r+bend,tipY=y+dy*r+Math.abs(wind)*.13*r
+    // Fixed roots and a bending upper half instead of translating grass.
+    c.moveTo(x-.22*r,y)
+    c.quadraticCurveTo(x+(dx*.37-.05)*r+bend*.18,y+dy*r*.58,tipX,tipY)
+    c.quadraticCurveTo(x+(dx*.42+.11)*r+bend*.28,y+dy*r*.57,x+.18*r,y+.1*r)
+    c.closePath()
+   }
+  }
+  c.fill()
+ }
+ c.restore()
 }
 function scatterStone(g,trees,detail){
  const placed=[]
@@ -113,7 +169,7 @@ function scatterStone(g,trees,detail){
  }
  }
  else{rock(g,x,y,r,p);rock(g,x-r*.92,y+r*.14,r*.5,p)}
- rushes(g,x+r*.5,y+r*.22,r*.57,p)
+ rushes(g,x+r*.5,y+r*.22,r*.57,p,!detail)
  for(let k=0;k<6;k++)rock(g,x+(rand()-.5)*r*3,y+rand()*r*.62,.4+rand()*.8,p)
  }
 }
@@ -365,7 +421,8 @@ function basalt(g,x,y,w,realm){
  if(Math.sin(x*11+y)<0)g.scale(-1,1)
  if(sx&&sy){
   const bright=[1,7].includes(realm)?'#dcf4ff24':'#ffe6b224'
-  const stone=sceneryFrame(crags,realm,sx*(realm%4)+2,sy*(realm>>2)+1,sx-4,sy-2,bright,'#1918262b')
+  const groundColour=geology[realm][realm===0||realm===5?3:0]
+  const stone=sceneryFrame(crags,realm,sx*(realm%4)+2,sy*(realm>>2)+1,sx-4,sy-2,bright,'#1918262b',groundColour,.76)
   g.drawImage(stone,-w*.5,-w*.64,w,w*.76)
  }
  g.restore()
@@ -479,6 +536,10 @@ function eveningLights(){
 // The second, wider sampling radius restores relief on half-size atlas regions.
 function soilRelief(g){
  const {width:w,height:h}=g.canvas
+ // Treat the image data as raster pixels, never world coordinates. Resetting
+ // explicitly also protects the viewport from backend-specific transforms.
+ g.save();g.resetTransform()
+ try{
  let frame
  try{frame=g.getImageData(0,0,w,h)}catch(e){if(e.name==='SecurityError')return;throw e}
  const rgba=frame.data,light=new Uint8Array(w*h)
@@ -494,6 +555,7 @@ function soilRelief(g){
  rgba[k]+=delta;rgba[k+1]+=delta;rgba[k+2]+=delta
  }
  g.putImageData(frame,0,0)
+ }finally{g.restore()}
 }
 
 // Place the canopy as well as the trunk outside the travel corridor.
@@ -556,7 +618,7 @@ function roadsideWoods(){
 }
 
 // Broken edges of grass, shale and leaf litter, baked below the canopies.
-function understory(g,trees){
+function understory(g,trees,record=false){
  for(const p of trees){
  if(!p.cluster)continue
  const soil=geology[p.biome],base=p.y+p.w*.33
@@ -564,7 +626,7 @@ function understory(g,trees){
  const angle=rand()*Math.PI*2,r=p.w*(.23+rand()*.36)
  const x=p.x+Math.cos(angle)*r,y=base+Math.sin(angle)*r*.38
  if(roadCost[indexAt({x,y})]<1||Math.abs(y-waterY(x))<12||landAt(x,y)!==p.biome)continue
- if(j%8===0)rushes(g,x,y,1+rand()*1.8,soil)
+ if(j%8===0)rushes(g,x,y,1+rand()*1.8,soil,record&&Math.abs(x-p.x)>p.w*.4)
  else if(j%7===0)rock(g,x,y,.55+rand()*.85,soil)
  else{
  g.fillStyle=soil[j%2?1:4]+'91'

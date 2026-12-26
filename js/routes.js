@@ -49,8 +49,14 @@ function campaignPins(f,ch){
 function localRivals(n,f){
  return landmark(n,f).realms.filter(id=>id!==f)
 }
+// The central Wilds pin keeps its four geographic neighbours, but only the
+// Monsters defend it against the three other Chapter I player factions.
+function wildsMonsterDuel(n,f){
+ return f>=0&&f<3&&n>=0&&n<12&&wildOrders[f]?.[n]===2
+}
 // Home missions defend against the nearest invader on this chapter's trail.
 function campaignEnemy(n,f){
+ if(wildsMonsterDuel(n,f))return 3
  for(let d=0;d<12;d++){
   for(const k of [n+d,n-d]){
    if(Math.floor(k/12)!==Math.floor(n/12))continue
@@ -183,9 +189,14 @@ function siteAt(p){
 
 // Prefer short, authored roads. Joining different components first preserves
 // access to every site, including the optional mage tower.
+// Keep the original opponent's geometry when switching the defending nation;
+// the site positions, castle locations and road graph do not move.
+function campaignLayoutEnemy(){
+ return session==='Story'&&(typeof sideMission==='undefined'||sideMission<0)&&wildsMonsterDuel(level,faction)?localRivals(level,faction)[0]:enemy
+}
 function campaignBases(){
  const corners=[1,4,2,5]
- return level<2||level>=6?[0,1]:[corners[faction%4],corners[enemy%4]]
+ return level<2||level>=6?[0,1]:[corners[faction%4],corners[campaignLayoutEnemy()%4]]
 }
 // A single front perpendicular to the line between strongholds. Limit the
 // opening territory without swapping isolated sites across that front.

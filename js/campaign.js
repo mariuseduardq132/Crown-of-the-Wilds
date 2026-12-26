@@ -656,11 +656,14 @@ function expedition(){
  if(d<145||links.filter(e=>e.includes(i)).length<2||links.filter(e=>e.includes(j)).length<2)links.push([i,j])
  }
 }
-function battle(j,side=-1){
+function battle(j,side=-1,resumeSaved=false){
  sideMission=side
  if(session==='Story'&&needsShores(faction,j))return expansion.open()
  if(session==='Story'&&j>=12&&!secondChapter(faction))return showWorld()
  level=j
+ // A new encounter, including replay from an older campaign record, uses
+ // the new duel. Manual saves of a battle already in progress remain intact.
+ if(!resumeSaved&&session==='Story'&&side<0&&wildsMonsterDuel(j,faction))route[j+1]=3
  const duel=rivalryAt(side,faction)
  enemy=duel?.foe??(side>=0&&sideRealms[side]!==faction?sideRealms[side]:route[j+1])
  colors[1]=tones[faction];colors[2]=tones[enemy]

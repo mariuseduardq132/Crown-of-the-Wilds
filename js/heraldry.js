@@ -62,11 +62,11 @@ function insignia(b,u){
  if(u.o>1){c.fillStyle='#ff5949';c.beginPath();c.moveTo(-2,9);c.lineTo(2,9);c.lineTo(0,12);c.fill()}
  for(let j=0;j<(u.veterancy||0);j++){c.fillStyle='#ffdd67';c.fillRect(-3+j*2.35,-10,1.9,1.9)}
 }
-function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise){
- const swing=Math.sin(beat),hit=u.hit>0,defend=hit||u.protect>time
- const motion=u.engine?0:walk?pace*(swing*.045+(run?.13:.052)):.016*swing
+function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose){
+ const stride=pose.stride,swing=pose.swing,hit=u.hit>0,defend=hit||u.protect>time
+ const motion=u.engine?0:pose.idle*.016*(1-pose.blend)+pace*(stride*.045+(run?.13:.052))*pose.blend
  const lean=motion+(thrust-wind*.65)*[.25,-.14,.28,-.1,.19,-.22,.13,-.15][role]-clamp(u.hit/.15,0,1)*.16
- const breathe=u.engine||quieterMotion.matches?0:(walk?.024:.009)*swing
+ const breathe=u.engine||pose.quiet?0:(.009+.015*pose.blend)*swing
  const h=z*(1+breathe-(defend?.045:0)-wind*.05)
  c.save();c.translate(x,y)
  // Two offset support phases keep one boot planted under the hips.
@@ -75,7 +75,7 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise){
  if(walk&&legs&&quality.value!=='Low'){
  c.lineCap='round'
  for(const sign of [-1,1]){
- const foot=sign*swing*pace*z*(run?.25:.19)
+ const foot=sign*stride*pace*z*(run?.25:.19)
  const lift=Math.max(0,sign*Math.cos(beat))*pace*z*.15
  const knee=foot*.48+z*.09+lift*.5
  c.strokeStyle=sign<0?'#281d19':'#50362a';c.lineWidth=z*.115
