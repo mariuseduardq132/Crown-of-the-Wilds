@@ -31,7 +31,7 @@ function objectiveRing(a,w){
  }
  c.restore()
 }
-function drawSettlement(a,i){
+function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilotMotion())){
  const {x,y,o,castle,tower}=a,nation=architecture(a)
  const mobile=typeof touchPlots!=='undefined'&&touchPlots.matches
  const w=(mobile?(castle?57:tower?49:43):(castle?54:tower?43:36))*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
@@ -49,8 +49,9 @@ function drawSettlement(a,i){
  const strength=Math.min(1,a.n/a.cap)
  // Retain a grounding shadow as the building loses strength.
  if(quality.value!=='Low')contactShadow(c,x,y+h*.06,w*.64,h*.18)
- c.save();c.globalAlpha=((nation===1?.67:.39)+.09*Math.sin(time*.035))*strength
- c.drawImage(frame.shadow,x-w*(.566+.06*Math.sin(time*.035)),y-h*.33,w*1.5566,h*.566)
+ c.save();c.globalAlpha=((nation===1?.65:.4)-.08*light.dusk)*strength
+ const sw=w*1.5566*(quality.value==='Low'?1:1+.45*(light.spread-1))
+ c.drawImage(frame.shadow,x-w*.566+w*light.dx*.13-(sw-w*1.5566)*.5,y-h*.33+h*(light.dy-.075)*.4,sw,h*.566)
  c.restore()
  }
  const k=colors[o],active=i===sel||sel==null&&inspectedSite===a
@@ -111,9 +112,11 @@ function drawSettlement(a,i){
  if(time-a.hitAt<1.6){
  for(let j=0;j<3;j++){
  const dx=(j-1)*w*.19,dy=-h*(.41-.33*damage)+Math.sin(i+j)*3
- const glow=c.createRadialGradient(dx,dy,0,dx,dy,9)
- glow.addColorStop(0,'#ffb32ded');glow.addColorStop(1,'#ff450000')
- c.fillStyle=glow;c.fillRect(dx-9,dy-9,18,18)
+ c.save()
+ if(quality.value!=='Low'){
+  c.globalAlpha=.76;c.globalCompositeOperation='screen';bloomSpot(c,dx,dy,10,9,'#ff963f')
+ }else{c.globalAlpha=.38;c.fillStyle='#ff9f3f';c.beginPath();c.ellipse(dx,dy,4.2,3.8,0,0,Math.PI*2);c.fill()}
+ c.restore()
  for(let m=0;m<4;m++){
  const v=(time*1.5+m*.25+j*.37)%1
  c.fillStyle=m%2?'#ff842c':'#fff496'

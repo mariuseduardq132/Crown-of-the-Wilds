@@ -207,6 +207,7 @@ function landscape(){
   detailTile=null
  }
  roadPaint(g)
+ guardianTrailArt(g)
  return ground
 }
 // A world-space pigment mask keeps intersections continuous even where three
@@ -475,6 +476,10 @@ function strikeArt(f){
  }
  const r=(age-flight)/(duration-flight)
  if(r>=0&&quality.value!=='Low'){
+ if(quality.value==='High'&&f.ranged&&!f.arrow&&!f.engine&&fx.length<=(touchPlots.matches?36:64)){
+  c.save();c.globalCompositeOperation='screen';c.globalAlpha=(1-r)*.48
+  bloomSpot(c,f.tx,endY,5.5+2*r,5.5+2*r,f.k);c.restore()
+ }
  c.globalAlpha=(1-r)*.58;c.fillStyle=f.k
  c.beginPath();c.arc(f.tx,endY,1+3*r,0,7);c.fill()
  c.fillStyle='#fff9dc';c.beginPath();c.arc(f.tx,endY,1.75*(1-r),0,7);c.fill()
@@ -516,6 +521,7 @@ function decorate(g,detail=false){
  const p=lane[j],v=lane[j+1],d=dist(p,v)||1
  const offset=(j%8===3?-1:1)*(ROAD*.5+3)
  const x=p.x+(p.y-v.y)*offset/d,y=p.y+(v.x-p.x)*offset/d
+ if(typeof guardianClearance==="function"&&guardianClearance({x,y},2))continue
  if(Math.abs(y-waterY(x))<12||nodes.some(a=>dist(a,{x,y})<33)||roadCost[indexAt({x,y})]<1)continue
  const soil=geology[landAt(x,y)]
  rushes(g,x,y,1.3+rand()*2.2,soil,!detail)
@@ -606,6 +612,9 @@ function draw(){
  const ratio=screenRatio()
  if(map.width!==640*ratio){map.width=640*ratio;map.height=332*ratio}
  const scale=ratio*view.z
+ // Use the native 2D antialias and resolution-aware sprite sampling. No
+ // screen-wide blur or extra full-resolution framebuffer on mobile.
+ c.imageSmoothingEnabled=true
  c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);if(pilot())drawPilotGround(scale)
  else drawZoomGround(scale)
  revealLand()
@@ -616,7 +625,7 @@ function draw(){
  const {x,y,w}=p
  c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
  treeArt(c,p,true);c.restore()}
- cloudPass();sunAndRiver();tactics();destinationArt();drawPlots()
+ cloudPass();groundMistPass();sunAndRiver();tactics();destinationArt();drawPlots();guardianArt()
  drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w){
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
@@ -776,7 +785,7 @@ function drawZoomGround(scale){
   const g=tile.getContext('2d',{willReadFrequently:true}),saved=seed
   g.setTransform(scale,0,0,scale,-x*scale,-y*scale)
   g.imageSmoothingQuality='high'
-  try{paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true);roadPaint(g);decorate(g,true)}finally{seed=saved}
+  try{paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true);roadPaint(g);guardianTrailArt(g);decorate(g,true)}finally{seed=saved}
   detailTile={key,tile}
  }
  if(detailTile?.key===key){c.save();c.resetTransform();c.drawImage(detailTile.tile,0,0);c.restore()}
@@ -799,7 +808,7 @@ function drawPilotGround(scale){
   else{
    if(quality.value==='High'&&z>=1.8){paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true)}
    else g.drawImage(pilotBase,0,0,640,332)
-   try{roadPaint(g);decorate(g,true)}finally{seed=saved}
+   try{roadPaint(g);guardianTrailArt(g);decorate(g,true)}finally{seed=saved}
   }
   if(z===1){
    for(const p of foreground.slice().sort((a,b)=>a.foot-b.foot)){

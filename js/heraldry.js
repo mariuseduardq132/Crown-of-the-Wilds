@@ -171,9 +171,9 @@ function pennant(a,w){
 function sunAndRiver(){
  if(quality.value==='Low')return
  c.save()
- c.fillStyle=['#7098a00b','#ffbb4012','#b6541a12','#99ceff22'][seasonIndex()];c.fillRect(0,0,640,332)
- const dusk=.5-.5*Math.cos(time*.035)
- c.fillStyle='rgba(38,33,78,'+dusk*.18+')';c.fillRect(0,0,640,332)
+ c.fillStyle=['#7098a008','#ffbb400b','#b6541a0a','#99ceff12'][seasonIndex()];c.fillRect(0,0,640,332)
+ const dusk=sceneLighting(time,pilotMotion()).dusk
+ c.fillStyle='rgba(38,33,68,'+dusk*.10+')';c.fillRect(0,0,640,332)
  if(pilotMotion()&&(pilot()||region.flow))currentArt()
  c.restore()
 }

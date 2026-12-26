@@ -25,6 +25,7 @@ function validateSave(d){
  }
  if(d.version>=6&&(!Number.isSafeInteger(d.company)||new Set(d.team.map(u=>u.id)).size!==d.team.length||!Array.isArray(d.formations)||!d.formations.every(f=>list(f,2)&&point(f[1])&&point(f[1].goal)&&int(f[1].target+1,d.nodes.length+1)&&Number.isFinite(f[1].angle)&&(!f[1].slots||Array.isArray(f[1].slots)&&f[1].slots.every(point))&&Array.isArray(f[1].path)&&f[1].path.every(point))||!Array.isArray(d.picked)||!Number.isSafeInteger(d.serial)||!d.team.every(u=>int(u.inside+1,d.nodes.length+1)&&Number.isFinite(u.phase)&&Number.isSafeInteger(u.id)&&u.id>0&&u.id<=d.serial&&(!u.slot||point(u.slot)))))throw Error('Invalid army')
  if(d.medals!==undefined&&!validMedals(d.medals))throw Error('Invalid medals')
+ if(d.state.guardian!==undefined&&(d.version!==7||d.worldWidth!==640||d.session!=='Story'||!guardianLevels.has(d.level)||!validGuardian(d.state.guardian)))throw Error('Invalid guardian')
  return d
 }
 function restore(raw){
@@ -77,7 +78,7 @@ function restore(raw){
  }
  }
  const originalDeadline=state.deadline
- state=d.state;state.deadline??=originalDeadline;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;lastSight=-1;difficulty.selectedIndex=d.ratings
+ state=d.state;if(state.guardian&&!guardianPlacementSafe(state.guardian))delete state.guardian;state.deadline??=originalDeadline;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;lastSight=-1;difficulty.selectedIndex=d.ratings
  progress=progress.map((p,i)=>Math.max(p,d.progress[i]));journal=d.journal
  const localHistory=readRecord('wilds.notes'+faction,{})
  medals[faction].scores.forEach((stars,j)=>{

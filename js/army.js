@@ -436,6 +436,9 @@ function dispatchClick(p){
  const soldier=badge?.unit||team.filter(u=>!sheltered(u)&&u.o===1&&dist(u,p)<6).sort((a,b)=>dist(p,a)-dist(p,b))[0]
  if(soldier&&(!a||badge||dist(soldier,p)<3)){
  selectUnits(expandSquads([soldier]));casting=false;mode='Recruit'
+ }else if(typeof guardianHit==="function"&&guardianHit(p)){
+ if(selected){sendFormation(p,null);return}
+ alertGame("Neutral guardian · Select a squad, then tap the guardian.");dirty=true;ui();return
  }else if(selectPlot(p)){return
  }else if(selected){
  if(a&&selected.inside===i){selectUnits([]);sel=i;openMarket(a);dirty=true;ui();return}

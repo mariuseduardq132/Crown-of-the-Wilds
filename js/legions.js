@@ -144,7 +144,7 @@ function drawRanks(){
  const list=team.filter(u=>u.x>=view.x-14&&u.x<=right&&u.y>=view.y-5&&u.y<=bottom&&!sheltered(u)&&u.hp>0&&seen(u)).sort((a,b)=>a.y-b.y)
  // Interleave sprites by ground contact. Keep original indices for selections.
  const sites=nodes.map((a,i)=>({a,i,foot:a.y+(a.ruin?0:a.castle?8:5)})).sort((a,b)=>a.foot-b.foot)
- const demo=pilot(),motion=pilotMotion(),animated=demo&&motion
+ const demo=pilot(),motion=pilotMotion(),animated=demo&&motion,light=sceneLighting(time,motion&&quality.value!=='Low')
  const pixelScale=map.width*view.z/640,spriteQuality=troopTextureFilter(quality.value,pixelScale,list.length)
  if(demo){
   for(const p of foreground)if(!cachedScenery?.has(p)&&p.x+p.w>view.x&&p.x-p.w<right&&p.foot+p.w*.15>view.y&&p.foot-p.w<bottom)sites.push(p)
@@ -158,12 +158,12 @@ function drawRanks(){
    const p=sites[cursor++]
    if(!p.a){paintProp(p,list,animated);continue}
    const {a,i}=p
-   drawSettlement(a,i)
+   drawSettlement(a,i,light)
   }
   c.imageSmoothingQuality=spriteQuality
  }
  // Reuse a single transient pose per draw, not one allocation per soldier.
- const shade=Math.sin(time*.035)*1.5,poseScratch={}
+ const shade=light.dx*1.5,poseScratch={},layeredShadows=quality.value==='High'&&list.length<=(touchPlots.matches?72:120)
  c.imageSmoothingQuality=spriteQuality
  for(let u of list){
  paintUntil(u.y)
@@ -194,7 +194,7 @@ function drawRanks(){
  c.globalAlpha=1
  }
  if(quality.value!=='Low'&&list.length<180){
-  contactShadow(c,u.x+shade*.4,u.y+.12,z*.7,z*.25)
+  actorShadow(c,u.x,u.y+.12,z*.72,z*.25,light,layeredShadows)
  }else{
   c.fillStyle='#120e10a0';c.beginPath();c.ellipse(u.x+shade,u.y,z*(animated?.53-rise*.07:.5),z*.17,0,0,7);c.fill()
  }
