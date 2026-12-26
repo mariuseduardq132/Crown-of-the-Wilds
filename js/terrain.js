@@ -627,7 +627,8 @@ function draw(){
  treeArt(c,p,true);c.restore()}
  cloudPass();groundMistPass();sunAndRiver();tactics();destinationArt();drawPlots();guardianArt()
  drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();selectionBox();if(trainingContext)guideLight()}
-function portrait(g,i,x,y,w){
+function portrait(g,i,x,y,w,realmArt=false){
+ if(realmArt&&typeof drawWildsArt==='function'&&drawWildsArt(g,wildsArtColumn(i),3,x,y,w))return
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
  if(i>=74){specialistPortrait(g,i,x,y,w);return}
  if(i>=18){

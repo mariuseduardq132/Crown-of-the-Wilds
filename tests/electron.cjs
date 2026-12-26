@@ -117,17 +117,37 @@ const assert=require('node:assert')
  await w.waitForFunction(()=>ground&&state.guardian&&guardianSprite)
  await w.screenshot({path:'guardian-test.png'})
  console.log('PASS optional guardian, movement and save migration')
- // Recruit the new support class from the real national recruitment menu.
- const supportName=await w.evaluate(()=>{
-  const a=nodes.find(x=>x.o===1&&x.castle)||nodes[state.origin];sel=nodes.indexOf(a);a.tier=2
-  stock[0]=500;view={x:0,y:0,z:1};openMarket(a);mode='Realm';dirty=true;ui()
-  return realmTroopTitle(faction,supportRole,a.tier)
- })
- const supportCard=w.locator('#shop button').filter({hasText:supportName})
- assert.equal(await supportCard.count(),1)
- await supportCard.click()
- assert(await w.evaluate(()=>team.filter(u=>u.o===1&&u.role===supportRole).length===5&&team.filter(u=>u.o===1&&u.role===supportRole).every(u=>troopTitle(u)===realmTroopTitle(u.nation,supportRole,2))))
- console.log('PASS native support recruitment and tier title')
+ // Tower-only native recruitment, including single trolls and actual sprite rendering.
+ await w.waitForFunction(()=>wildsSpecialists.naturalWidth===2816)
+ for(const nation of [0,1,2,3]){
+  const info=await w.evaluate(n=>{
+   faction=n;route=[n,...Array.from({length:24},(_,j)=>campaignEnemy(j,n))];battle(4)
+   const castle=nodes.find(x=>x.o===1&&x.castle)||nodes[state.origin];castle.tier=3;sel=nodes.indexOf(castle)
+   stock[0]=500;view={x:0,y:0,z:1};openMarket(castle);mode='Realm';dirty=true;ui()
+   const name=realmTroopTitle(faction,supportRole,3)
+   const castleVisible=[...shop.children].some(b=>b.textContent.includes(name))
+   const tower=nodes.find(x=>x.tower);tower.o=1;tower.tier=3;sel=nodes.indexOf(tower)
+   openMarket(tower);mode='Realm';dirty=true;ui()
+   return {name,castleVisible}
+  },nation)
+  assert(!info.castleVisible,'Specialist offered at a castle')
+  const supportCard=w.locator('#shop button').filter({hasText:info.name})
+  assert.equal(await supportCard.count(),1)
+  await supportCard.click()
+  const check=await w.evaluate(()=>{
+   run=false
+   const group=team.filter(u=>u.o===1&&u.role===supportRole),u=group[0]
+   const pixels=miniature(u,228).getContext('2d').getImageData(0,0,228,228).data
+   let opaque=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>150)opaque++
+   const saved=JSON.parse(JSON.stringify(capture()))
+   restore(saved)
+   const restored=team.filter(v=>v.o===1&&v.role===supportRole)
+   return {size:restored.length,expected:faction===1?1:5,title:troopTitle(restored[0]),art:wildsUnitArt(restored[0]),opaque}
+  })
+  assert.equal(check.size,check.expected);assert.equal(check.title,info.name)
+  assert(check.art>=0&&check.opaque>500,'Sprite not rendered')
+ }
+ console.log('PASS tower recruitment, original art pixels, single Frost Troll and save restoration')
  await w.keyboard.press('Escape');await w.click('#leaveBattle');await w.waitForSelector('#start')
  console.log('PASS')
  } finally{await app.close()}

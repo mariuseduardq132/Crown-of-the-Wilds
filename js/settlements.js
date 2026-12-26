@@ -179,7 +179,7 @@ function updateInspector(a){
  stationed.dataset.key=key;stationed.replaceChildren()
  for(const [id,u] of groups){
  const b=document.createElement('button'),pic=document.createElement('canvas')
- pic.width=pic.height=64;portrait(pic.getContext('2d'),u.skin||u.i,0,0,64)
+ pic.width=pic.height=64;portrait(pic.getContext('2d'),u.skin||u.i,0,0,64,typeof wildsUnitArt==='function'&&wildsUnitArt(u)>=0)
  b.append(pic);b.title=troopTitle(u)+' · Tier '+tierMark[u.trainingTier||1];b.dataset.grade=tierMark[u.trainingTier||1];b.setAttribute('aria-label',b.title)
  b.onclick=()=>house(a,id);stationed.append(b)
  }

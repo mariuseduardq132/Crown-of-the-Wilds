@@ -60,7 +60,7 @@ function showSquad(group){
  low=Math.min(low,tier);high=Math.max(high,tier)
  hp+=v.hp;max+=v.max;attack+=v.atk;range=Math.max(range,v.range)}
  const canvas=squadCard.firstChild,g=canvas.getContext('2d')
- g.clearRect(0,0,96,96);portrait(g,u.skin||u.i,0,0,96)
+ g.clearRect(0,0,96,96);portrait(g,u.skin||u.i,0,0,96,typeof wildsUnitArt==='function'&&wildsUnitArt(u)>=0)
  const box=squadCard.lastChild
  box.firstChild.textContent=(mixed?'Mixed force':troopTitle(u))+' · '+Math.ceil(hp)+'/'+max
  box.children[1].value=hp/max
