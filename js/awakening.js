@@ -56,6 +56,14 @@ const wildChronicle=(()=>{
  document.body.append(root)
  const [folio,scene,firstImage,mist,article,count,title,body,next,skip]=['.folio','.scene','img','aside','article','small','h2','p','.advance','.omit'].map(s=>root.querySelector(s))
  const score=new Audio('assets/awakening/score.mp3'),paper=new Audio('assets/awakening/paper.mp3')
+ function syncFolioSound(){
+  score.muted=!+volume.value;score.volume=(+volume.value||0)*.0083
+  paper.muted=!+effects.value;paper.volume=(+effects.value||0)*.0055
+  if(paper.muted)paper.pause()
+ }
+ volume.addEventListener?.('input',syncFolioSound)
+ effects.addEventListener?.('input',syncFolioSound)
+
  score.loop=true
  const ro=()=>gameLocale.value==='ro'
  const word=(en,r)=>ro()?r:en
@@ -161,7 +169,7 @@ const wildChronicle=(()=>{
   if(body.textContent!==text){typing.finish();return}
   const target=index+1
   if(target>=end){close();return}
-  paper.volume=effects.value/100;paper.currentTime=0;paper.play().catch(()=>{})
+  syncFolioSound();if(!paper.muted){paper.currentTime=0;paper.play().catch(()=>{})}
   if(short){index=target;render();return}
   const page=prepared?.target===target?prepared:preparePage(target)
   const active={page,started:false,leaf:null,animation:null,timeout:0}
@@ -189,7 +197,7 @@ const wildChronicle=(()=>{
    mist.append(spark)
   }
   skip.textContent=word('Skip','Sari peste')
-  player.pause();score.volume=volume.value/100;score.play().catch(()=>{})
+  player.pause();syncFolioSound();score.play().catch(()=>{})
   render();next.focus()
  }
  root.onclick=e=>e.target===skip?close():advance()

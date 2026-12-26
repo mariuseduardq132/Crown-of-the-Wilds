@@ -41,3 +41,20 @@
 .flag.campaignLocked .campaignLockIcon{position:absolute;top:8%;right:7%;width:clamp(28px,4.2cqw,52px);height:clamp(28px,4.2cqw,52px);display:grid;place-items:center;color:#ffdd8a;border:2px solid #d5af60;border-radius:50%;background:radial-gradient(circle,#523921,#211609);box-shadow:0 2px 6px #000b;z-index:1}
 .campaignLockIcon svg{width:63%;height:63%;display:block}
 .flag.campaignLocked .campaignLockHint{margin:.5cqw .5cqw 1cqw;padding:.55cqw;border:1px solid #ae884b;border-radius:.55cqw;color:#ffedc5;background:#21190e;font-size:clamp(10px,1.3cqw,16px);line-height:1.2}
+
+
+/* The annotated coast includes locations right at the painted frame.
+   Keep their exact route anchors, but put the interactive pennant inside
+   the art instead of over the chapter controls or outside the viewport. */
+#atlas.distant .pin.shoreNorth{transform:translate(-20.833%,-12%);transform-origin:20.833% 12%}
+#atlas.distant .pin.shoreNorth::before{display:block;position:absolute;top:12%;left:20.833%;width:.62cqw;height:.62cqw;transform:translate(-50%,-50%);background:#ffe181;border:1px solid #613906;border-radius:50%;z-index:2}
+#atlas.distant .pin.shoreNorth em{top:96%}
+#atlas.distant .pin.shoreNorth span{top:123%}
+/* Mirroring the art around its centre moves the pole foot from 20.833%
+   to 72.75% after the existing .78 scale; translate the button by exactly
+   that amount so the foot still lands on the original marked coordinate. */
+#atlas.distant .pin.shoreEast{transform:translate(-72.75%,-90.625%);transform-origin:72.75% 90.625%}
+#atlas.distant .pin.shoreEast svg{transform:scale(-.78,.78);transform-origin:50% 90.625%}
+#atlas.distant .pin.shoreEast em{left:57%}
+#atlas.distant .pin.shoreEast span{left:72.75%;transform:translateX(-100%)}
+#atlas.distant .pin.shoreSouth span{top:auto;bottom:85%;left:0;transform:translateX(-100%)}

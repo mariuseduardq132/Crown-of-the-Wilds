@@ -15,7 +15,7 @@ function begin(){
  run=false
  stock=[100,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Recruit';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
  learn=roster.map(()=>({rank:0,xp:0,branch:0}))
- for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();layoutPlots();spawnGuardian();for(const a of nodes)a.n=a.cap
+ for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart();if(typeof freezeWaterClimate==='function')freezeWaterClimate();layoutPlots();spawnGuardian();for(const a of nodes)a.n=a.cap
  if(session==='Tutorial')resetLesson()
  stageTerrain()
  ui()
@@ -42,7 +42,7 @@ function readyStrike(u,t){
 }
 function strike(u,t){
  if(u.o===t.o)return
- u.lastAttack=time;combatUntil=time+7;cue(0);u.cd=(u.engine?2.45:u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));faceAlong(u,t.x-u.x,t.y-u.y)
+ u.lastAttack=time;combatUntil=time+7;cue(u.engine?'siege':u.range>22?classOf(u)===1?'arrow':'spell-hit':'melee');u.cd=(u.engine?2.45:u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));faceAlong(u,t.x-u.x,t.y-u.y)
  let damage=damageOf(u,t)
  nationalStrike(u,t,damage)
  if(!t.ruin)experience(u,t.hp==null?1:damage>=t.hp?5:2)

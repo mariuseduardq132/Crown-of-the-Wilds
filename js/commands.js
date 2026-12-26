@@ -187,7 +187,7 @@ function selectionBox(){
  c.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);c.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);c.restore()
 }
 function overlay(t,b){closeMarket();title.textContent=t;go.textContent=b;veil.hidden=false}
-pause.onclick=()=>{if(end)return;paused=!paused;if(paused)overlay('Paused','Resume');else veil.hidden=true;ui()}
+pause.onclick=()=>{if(end)return;paused=!paused;if(paused)overlay('Paused','Resume');else veil.hidden=true;ui();if(typeof syncGameAudio==='function')syncGameAudio()}
 reset.onclick=()=>{closeMarket();init()};speed.onclick=()=>{rate=3-rate;speed.textContent=rate+'×'}
 
 // Keep a single shop, anchored to the active settlement.
