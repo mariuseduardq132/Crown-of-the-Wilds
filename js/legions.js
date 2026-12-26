@@ -356,6 +356,22 @@ function rankAccent(p,u,role,pace,run,wind,release){
  p.lag=(weight*(run?.85:.52)+idle*.26+rebound-wind*.48)*a[5]
  return p
 }
+// Decorative marching dust is sampled evenly from the depth-sorted army.
+// A hard budget means a 1,250-unit battle cannot flood a phone with puffs.
+function rankDustSample(index,count,preset,mobile){
+ const cap=preset==='High'?(mobile?32:64):preset==='Medium'?(mobile?14:24):0
+ const budget=Math.min(cap,count)
+ return count>0&&budget>0&&Math.floor((index+1)*budget/count)>Math.floor(index*budget/count)
+}
+function paintRankDust(u){
+ const phase=Number.isFinite(u.phase)?u.phase:0,puff=((time*2.2+phase)%1+1)%1
+ const x=u.x-(u.dirX??u.face)*(2+4*puff),y=u.y-(u.dirY||0)*(2+4*puff)-puff*2
+ c.save();c.globalAlpha=.42*(1-puff)
+ // Reuse cached soft biome material instead of a hard opaque ellipse or
+ // allocating a gradient for every footstep.
+ bloomSpot(c,x,y,1.9+2.7*puff,1.15+1.6*puff,geology[landAt(u.x,u.y)][2])
+ c.restore()
+}
 function drawRanks(){
  drawn=0
  const right=view.x+640/view.z+14,bottom=view.y+332/view.z+21
@@ -384,7 +400,9 @@ function drawRanks(){
  // Reuse a single transient pose per draw, not one allocation per soldier.
  const shade=light.dx*1.5,poseScratch={layers:list.length<=(touchPlots.matches?56:96)||view.z>=2},layeredShadows=quality.value==='High'&&list.length<=(touchPlots.matches?72:120)
  c.imageSmoothingQuality=spriteQuality
+ let rankIndex=0
  for(let u of list){
+ const index=rankIndex++
  paintUntil(u.y)
  let k=colors[u.o]
  const nation=u.nation??u.banner??(u.o===1?faction:enemy)
@@ -408,12 +426,7 @@ function drawRanks(){
  let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
  if(animated&&walking&&u.moving)stepMark(u,beat)
- if(!demo&&!quiet&&walking&&quality.value!=='Low'&&(list.length<100||u.id%3===0)&&Math.abs(u.y-waterY(u.x))>10){
- const puff=(time*2.2+u.phase)%1
- c.globalAlpha=.42*(1-puff);c.fillStyle=geology[landAt(u.x,u.y)][2]
- c.beginPath();c.ellipse(u.x-(u.dirX??u.face)*(2+4*puff),u.y-(u.dirY||0)*(2+4*puff)-puff*2,1.3+puff,1+puff,0,0,7);c.fill()
- c.globalAlpha=1
- }
+ if(!demo&&!quiet&&walking&&rankDustSample(index,list.length,quality.value,touchPlots.matches)&&Math.abs(u.y-waterY(u.x))>10)paintRankDust(u)
  if(quality.value!=='Low'&&list.length<180){
   actorShadow(c,u.x,u.y+.12,z*.72,z*.25,light,layeredShadows)
  }else{

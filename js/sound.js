@@ -14,6 +14,9 @@ let ambientVoice=null,ambientBuffer=null
 // Unit lifecycle is deliberately separate from repeated attack/action cues.
 // Keys identify stable troop models, not mutable stats, names, IDs or RNG.
 const troopSpawned=new WeakSet(),troopEnded=new WeakSet(),troopCacheKeys=new Set(),troopFallback=new Map()
+// Media fallback retains distinct procedural cues for these otherwise shared or silent families.
+const distinctFallbackKeys=new Set(['arrow','siege','guardian','spell-hit','click','order']),distinctFallback=new Map()
+const fallbackObjectURLs=new WeakMap()
 const troopBurst={spawn:-Infinity,death:-Infinity}
 const troopCacheLimit=32
 const troopBurstGap={spawn:180,death:150}
@@ -141,13 +144,15 @@ function stopEffects(){
  for(const voice of effectVoices){try{voice.stop()}catch{}try{voice.disconnect()}catch{}}
  effectVoices.clear()
  for(let i=0;i<4;i++)if(streams[i])streams[i].pause()
- for(const a of troopFallback.values())a.pause()
+ for(const a of troopFallback.values()){a.pause();releaseFallbackURL(a)}
+ for(const a of distinctFallback.values()){a.pause();releaseFallbackURL(a)}
 }
 function syncGameAudio(){
  const level=effectLevel()
  if(effectMaster)effectMaster.gain.value=level*masterScale()
  for(let i=0;i<4;i++)if(streams[i])streams[i].volume=level*.30
  for(const a of troopFallback.values())a.volume=level*.22
+ for(const a of distinctFallback.values())a.volume=level*.24
  if(!level||document.hidden||!battleAudioActive())stopEffects()
  ambience()
 }
@@ -203,7 +208,17 @@ function cue(i){
    const variant=(effectVariants.get(key)||0)%4;effectVariants.set(key,variant+1)
    let a=troopFallback.get(troop.event)
    if(!a){a=new Audio();troopFallback.set(troop.event,a)}else a.pause()
-   a.src=troopWaveURI(synthesizeEffect(key,variant,12000),12000);a.volume=effectLevel()*.22
+   setFallbackSource(a,synthesizeEffect(key,variant,12000),12000);a.volume=effectLevel()*.22
+   startMedia(a)
+  }catch{}
+ }else if(effectUnavailable&&distinctFallbackKeys.has(key)){
+  // Bounded one media element per family, no external recordings or extra files.
+  // Existing MP3 fallback stays for the other action effects.
+  try{
+   const variant=(effectVariants.get(key)||0)%4;effectVariants.set(key,variant+1)
+   let a=distinctFallback.get(key)
+   if(!a){a=new Audio();distinctFallback.set(key,a)}else a.pause()
+   setFallbackSource(a,synthesizeEffect(key,variant,12000),12000);a.volume=effectLevel()*.24
    startMedia(a)
   }catch{}
  }else if(effectUnavailable&&spec[3]>=0){
@@ -211,9 +226,9 @@ function cue(i){
   try{a.currentTime=0}catch{}startMedia(a)
  }
 }
-// Tiny PCM WAV URI, dependency-free; fallback does not require Blob URLs
-// or extra audio files. Limited rate keeps media effects inexpensive.
-function troopWaveURI(samples,rate){
+// Tiny PCM WAV, dependency-free. The desktop CSP permits blob media,
+// not data: media; use a revocable object URL when the browser supports it.
+function troopWaveBytes(samples,rate){
  const bytes=new Uint8Array(44+samples.length*2),view=new DataView(bytes.buffer)
  function tag(n,v){for(let i=0;i<v.length;i++)bytes[n+i]=v.charCodeAt(i)}
  tag(0,'RIFF');view.setUint32(4,bytes.length-8,true);tag(8,'WAVE');tag(12,'fmt ')
@@ -221,6 +236,10 @@ function troopWaveURI(samples,rate){
  view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true)
  tag(36,'data');view.setUint32(40,samples.length*2,true)
  for(let i=0;i<samples.length;i++)view.setInt16(44+i*2,Math.round(samples[i]*32767),true)
+ return bytes
+}
+function troopWaveURI(samples,rate){return waveDataURI(troopWaveBytes(samples,rate))}
+function waveDataURI(bytes){
  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
  let encoded=''
  for(let i=0;i<bytes.length;i+=3){
@@ -228,6 +247,22 @@ function troopWaveURI(samples,rate){
   encoded+=alphabet[n>>>18]+alphabet[n>>>12&63]+(i+1<bytes.length?alphabet[n>>>6&63]:'=')+(i+2<bytes.length?alphabet[n&63]:'=')
  }
  return 'data:audio/wav;base64,'+encoded
+}
+function releaseFallbackURL(a){
+ const previous=fallbackObjectURLs.get(a)
+ if(!previous)return
+ fallbackObjectURLs.delete(a)
+ try{URL.revokeObjectURL(previous)}catch{}
+}
+function setFallbackSource(a,samples,rate){
+ releaseFallbackURL(a)
+ const bytes=troopWaveBytes(samples,rate)
+ if(typeof Blob==='function'&&typeof URL!=='undefined'&&typeof URL.createObjectURL==='function'&&typeof URL.revokeObjectURL==='function'){
+  const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}))
+  fallbackObjectURLs.set(a,url)
+  a.onended=a.onerror=()=>{if(fallbackObjectURLs.get(a)===url)releaseFallbackURL(a)}
+  try{a.src=url}catch(e){releaseFallbackURL(a);throw e}
+ }else a.src=waveDataURI(bytes)
 }
 // Quiet, non-musical airy wind and rustle; six seconds are generated once,
 // with zero-ended envelope for an unobtrusive loop. Kept separate from the

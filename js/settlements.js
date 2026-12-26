@@ -61,7 +61,7 @@ function lineageKeepFrame(house){
  return frame
 }
 function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilotMotion())){
- const {x,y,o,castle,tower}=a,nation=architecture(a)
+ const {x,y,o,castle,tower}=a,nation=architecture(a),motion=pilotMotion()
  const mobile=typeof touchPlots!=='undefined'&&touchPlots.matches
  const w=(mobile?(castle?57:tower?49:43):(castle?54:tower?43:36))*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
  const surface=castle?keeps:hamlets
@@ -83,12 +83,12 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  c.translate(x,y)
  if(active){
  c.scale(1,.54)
- const age=quieterMotion.matches?1:clamp((performance.now()-(a.selectedAt??-2000))/260,0,1)
- const r=w*(.66-.18*(1-age)**3)+Math.sin(performance.now()*.003)*.7
+ const clock=motion?performance.now():0,age=motion?clamp((clock-(a.selectedAt??-2000))/260,0,1):1
+ const r=w*(.66-.18*(1-age)**3)+(motion?Math.sin(clock*.003)*.7:0)
  c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=k+'30';c.fill()
  c.lineWidth=3.4;c.strokeStyle='#171d25be';c.stroke()
  c.strokeStyle=k;c.lineWidth=2.2;c.stroke()
- c.rotate(performance.now()*.00042)
+ c.rotate(clock*.00042)
  for(let j=0;j<4;j++){
  c.rotate(Math.PI/2);c.beginPath();c.arc(0,0,r+2.6,-.52,.52)
  c.strokeStyle='#ffe799';c.lineWidth=1.2;c.stroke()
@@ -102,7 +102,7 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  if(a.ruin||a.rebuilding)siteDebris(a,w,h)
  const damage=a.ruin||a.rebuilding?0:1-a.n/a.cap
  c.save()
- const falling=a.ruin&&pilotMotion()?clamp(1-(time-a.breachedAt)/.55,0,1):0
+ const falling=a.ruin&&motion?clamp(1-(time-a.breachedAt)/.55,0,1):0
  if(falling>0){
   c.translate(x,y);c.rotate(.17*(1-falling));c.translate(-x,-y)
   c.beginPath();c.rect(x-w,y-h*.28*falling,w*2,h*.33*falling);c.clip()
@@ -112,7 +112,7 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
  c.beginPath();c.moveTo(x-w,y+w)
  for(let j=-12;j<=12;j++)c.lineTo(x+j*w/12,top+(a.rebuilding?Math.sin(j*13+i)*1.8:Math.sin(j*23+i)*3))
  c.lineTo(x+w,y+w);c.clip()
- if(time-a.hitAt<.2)c.translate(Math.sin(time*82)*.65,0)
+ if(motion&&time-a.hitAt<.2)c.translate(Math.sin(time*82)*.65,0)
  }
  const sheet=castle?keeps:hamlets
  if(a.ruin&&!falling){ /* Debris is already visible. */ }
@@ -146,14 +146,15 @@ function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilo
   c.globalAlpha=.76;c.globalCompositeOperation='screen';bloomSpot(c,dx,dy,10,9,'#ff963f')
  }else{c.globalAlpha=.38;c.fillStyle='#ff9f3f';c.beginPath();c.ellipse(dx,dy,4.2,3.8,0,0,Math.PI*2);c.fill()}
  c.restore()
- for(let m=0;m<4;m++){
+ for(let m=0;motion&&m<(quality.value==='High'?4:quality.value==='Medium'?2:0);m++){
  const v=(time*1.5+m*.25+j*.37)%1
  c.fillStyle=m%2?'#ff842c':'#fff496'
  c.beginPath();c.ellipse(dx+Math.sin(j*10+m+time*8)*2,dy-v*9,1.3-v,2.4-v,-.3,0,7);c.fill()
  }
  }
  }
- for(let j=0;!a.mending&&j<damage*18;j++){
+ const smokeBudget=quality.value==='High'?(mobile?10:18):quality.value==='Medium'?7:0
+ for(let j=0;motion&&!a.mending&&j<damage*smokeBudget;j++){
  const t=(time*.68+j*.619)%1,dx=Math.sin(j%4*11+i)*w*.28+t*t*7,dy=-h*(.46-.31*damage)-t*23
  c.globalAlpha=.92*(1-t)
  c.fillStyle=t>.32?'#302e35':j%2?'#ff8224':'#ffce53'

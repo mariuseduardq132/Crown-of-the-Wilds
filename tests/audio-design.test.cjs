@@ -130,3 +130,23 @@ test('game lifecycle hooks follow real successful recruitment, garrison recovery
  assert.match(battle,/admitSquads\(\)[\s\S]*?troopCue\('death',u\)[\s\S]*?troopCue\('death',u\)[\s\S]*?team=team\.filter\(u=>u\.hp>0\)/)
  assert.match(save,/team=d\.team\s*if\(typeof silenceRestoredTroopDeaths==='function'\)silenceRestoredTroopDeaths\(team\)/)
 })
+
+test('media fallback distinguishes projectile, siege and UI click without loading extra files and honours mute',()=>{
+ const h=harness(true);h.run("unlockGameAudio();cue('arrow')");h.advance(500);h.run("cue('siege')");h.advance(500);h.run("cue('click')")
+ const sounds=h.media.filter(a=>a.src?.startsWith('data:audio/wav;base64,'))
+ assert.equal(sounds.length,3);assert.equal(new Set(sounds.map(a=>a.src)).size,3)
+ h.ctx.effects.value='0';h.run('syncGameAudio()');assert(sounds.every(a=>a.paused))
+})
+
+test('fallback uses CSP-compatible blob WAV when available and revokes replaced and ended URLs',()=>{
+ const h=harness(true),created=[],revoked=[]
+ h.ctx.Blob=class{constructor(parts,opts){this.parts=parts;this.type=opts.type}}
+ h.ctx.URL={createObjectURL(blob){assert.equal(blob.type,'audio/wav');created.push(blob);return 'blob:test-'+created.length},revokeObjectURL(url){revoked.push(url)}}
+ h.run("unlockGameAudio();cue('arrow')")
+ const a=h.media.find(a=>a.src==='blob:test-1');assert(a)
+ h.advance(500);h.run("cue('arrow')")
+ assert.equal(a.src,'blob:test-2');assert.deepEqual(revoked,['blob:test-1'])
+ a.onended();assert.deepEqual(revoked,['blob:test-1','blob:test-2'])
+ h.advance(500);h.run("troopCue('spawn',{i:0,o:1,hp:3})")
+ assert(h.media.some(a=>a.src==='blob:test-3'))
+})
