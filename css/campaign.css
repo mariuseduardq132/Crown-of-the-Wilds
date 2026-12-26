@@ -2,7 +2,7 @@
 .realm{width:min(96vw,145vh);font:1.55cqw Georgia;container-type:inline-size}
 .bar{display:flex;align-items:center;justify-content:space-between;font:bold 2.3cqw Georgia;margin:1.3cqw 0}
 .bar button{font:1.55cqw Georgia}
-#flags{display:flex;gap:1.4cqw;border-top:6px ridge #efbd63;padding:0 1cqw}
+#flags{display:flex;gap:1.4cqw;border-top:6px ridge #efbd63;padding:clamp(5px,1cqw,12px) 1cqw 0}
 .flag{flex:1;display:block;padding:0 0 4cqw;clip-path:polygon(0 0,100% 0,100% 90%,50% 100%,0 90%);border:2px solid var(--tone);background:linear-gradient(#121820 58%,var(--shade));transition:.2s}
 .flag:hover{transform:translateY(-.7cqw);background:var(--shade)}
 .portrait{height:33cqw;background:linear-gradient(transparent 72%,#10171e),url(../assets/models/leaders/wilds.webp) var(--offset) top/400% auto}
@@ -58,3 +58,12 @@
 #atlas.distant .pin.shoreEast em{left:57%}
 #atlas.distant .pin.shoreEast span{left:72.75%;transform:translateX(-100%)}
 #atlas.distant .pin.shoreSouth span{top:auto;bottom:85%;left:0;transform:translateX(-100%)}
+
+/* Keep the tips and the last line of the unlock hint above the fold,
+   including when the portrait viewport is rotated into game coordinates. */
+@media (pointer:coarse) and (max-width:430px), (pointer:coarse) and (max-height:430px){
+ #campaigns .flag .portrait{height:clamp(19cqw,calc(var(--h) - 228px),30cqw)}
+ #campaigns .flag{padding-bottom:5cqw}
+ #campaigns .flag b{height:auto;min-height:3cqw}
+ #campaigns .flag p{margin-block:.45cqw}
+}

@@ -106,3 +106,12 @@ test('limbless or ranged portrait does not receive a melee foot split when stati
   draw();calls.length=0;draw();assert.equal(calls.length,2,'body + existing animated sleeve, not artificial boot movement')
  }
 })
+test('56 recruit identities select dedicated axial cells, preserving authored sides',()=>{
+ const {cx,g,calls}=context()
+ cx.recruitTurns=[{naturalWidth:1120},{naturalWidth:1120}]
+ for(let id=0;id<56;id++)for(let axis=2;axis<=3;axis++){
+  calls.length=0
+  cx.portraitView(g,{skin:id+74},axis)
+  assert.deepEqual(calls[0].slice(0,5),[cx.recruitTurns[axis-2],id%7*160,Math.floor(id/7)*160,160,160])
+ }
+})
