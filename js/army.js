@@ -1,7 +1,8 @@
 // Fixed base strength keeps squad identity stable through upgrades and damage.
 const squadCaps=[9,9,7,6,7,5,3,9,7,6,5,7,5]
 const realmCaps=[9,5,5,2,5]
-function squadSize(u){return u.guard?realmCaps[u.role]||6:squadCaps[u.i]}
+const realmCompanySize=(nation,role)=>session==='Story'&&nation===1&&role===4?1:realmCaps[role]
+function squadSize(u){return u.guard?u.frostTroll===true?1:realmCaps[u.role]||6:squadCaps[u.i]}
 function organise(list){
  const current=new Map()
  for(const u of list){
@@ -57,7 +58,7 @@ function spawn(a,i,hp=0){
  team.push(u);return u
 }
 function purchase(i,realm=false){
- const a=nodes[sel],n=(realm?realmCaps:squadCaps)[i],price=priceAt(i,realm)
+ const a=nodes[sel],n=realm?realmCompanySize(faction,i):squadCaps[i],price=priceAt(i,realm)
  if(!a||a.o!=1||!allows(a,i,realm)||(!realm&&!unlockedAt(a,i))||price>stock[0]||n>availableSpace(1)||squadCount()>=squadLimit())return
  stock[0]-=price
  const recruits=[]

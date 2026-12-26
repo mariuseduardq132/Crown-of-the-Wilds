@@ -42,6 +42,33 @@ const detailSheets=['wilds','shores','profile'].map(name=>{
  img.src='assets/models/units/'+name+'-detail.webp'
  return img
 })
+// Original Wilds specialists: 11 fixed columns, side/front/rear rows.
+const wildsSpecialists=new Image()
+wildsSpecialists.fetchPriority='low'
+wildsSpecialists.onload=()=>{
+ atlasCache.clear();dirty=true
+ if(typeof stationed!=='undefined')stationed.dataset.key=''
+ if(typeof loop==='function')loop.still=false
+}
+wildsSpecialists.src='assets/models/units/wilds-specialists.webp'
+const wildsArtSkins=[26,28,29,27,20,19,79,22,89,96,86]
+function wildsArtColumn(skin){
+ return typeof session!=='undefined'&&session==='Story'?wildsArtSkins.indexOf(skin):-1
+}
+function wildsUnitArt(u){
+ if(typeof wildsNative!=='function'||!wildsNative(u)||u.nation===1&&u.role===4&&u.frostTroll!==true)return -1
+ return wildsArtColumn(u.skin)
+}
+function drawWildsArt(g,col,axis,x,y,w){
+ if(col<0||!wildsSpecialists.naturalWidth)return false
+ g.save()
+ if(axis===0){g.translate(x+w,0);g.scale(-1,1);x=0}
+ g.imageSmoothingQuality='high'
+ g.drawImage(wildsSpecialists,col*256,(axis===2?2:axis===3?1:0)*256,256,256,x,y,w,w)
+ g.restore()
+ return true
+}
+function hasWildsArt(u){return wildsUnitArt(u)>=0&&!!wildsSpecialists.naturalWidth}
 function detailedUnit(g,nation,axis,bow){
  const page=axis===0?2:nation>>2
  const sheet=detailSheets[page]
@@ -67,6 +94,7 @@ function detailedUnit(g,nation,axis,bow){
  return true
 }
 function uniform(g,u,axis,nation){
+ if(drawWildsArt(g,wildsUnitArt(u),axis,-37,-37,74))return true
  const regular=u.guard&&u.skin>=18&&u.skin<42
  if((regular&&(u.role===0&&nation!==6||u.role===1&&classOf(u)===1)||u.skin>=74&&u.i===1&&nation===6)
     &&detailedUnit(g,nation,axis,regular&&u.role===1))return true
@@ -97,7 +125,7 @@ function miniature(u,size=76){
  const axis=u.heading==='north'?2:u.heading==='south'?3:Number(u.face>0)
  const side=size===228?228:size===152?152:76,scale=side/76
  const uniformKey=((((u.skin??u.i)*16+nation)*8+classOf(u))*2+Number(!!u.guard))*8+axis*2+Number(u.face>0)
- const key=uniformKey*3+scale-1
+ const key=hasWildsArt(u)?'wilds:'+uniformKey+':'+scale:uniformKey*3+scale-1
  const cached=atlasCache.get(key)
  if(cached){
   // Refresh only the close-up entries; overview lookups stay cheap.
@@ -168,7 +196,7 @@ function drawRanks(){
  for(let u of list){
  paintUntil(u.y)
  let k=colors[u.o]
- const z=u.engine?12:u.boss?19:u.veterancy===3?8.1:7.25
+ const z=u.engine?12:u.boss?19:u.frostTroll===true?(u.trainingTier===3?14.5:12.5):u.veterancy===3?8.1:7.25
  const pace=u.frozen>time||!Number.isFinite(u.pace)?0:clamp(u.pace,0,1)
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
  const cycle=u.engine?.05:role===4?.38:running?.31:.21
@@ -209,7 +237,7 @@ function drawRanks(){
  if(quality.value!=='High'&&list.length>(quality.value==='Low'?42:110)&&view.z<1.6&&!on&&!wind&&!thrust&&u.hit<=0&&!u.veterancy){
  // Keep a planted foot and a moving foot without rotating hundreds of canvases.
  const step=walking?pace*pose.stride:0
- if(walking&&!u.engine){
+ if(walking&&!u.engine&&!hasWildsArt(u)){
   c.fillStyle='#37251d'
   c.fillRect(x-1.3+step,y-.8+Math.min(0,step),1.2,1.3)
   c.fillRect(x+.1-step,y-.8-Math.max(0,step),1.2,1.3)
@@ -218,7 +246,7 @@ function drawRanks(){
  }else drawFighter(u,im,x,y,z,role,walking&&(!demo||animated),running,beat,thrust,wind,pace,rise,pose)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
- let w=u.boss?21:touchPlots.matches?8:7
+ let w=u.boss?21:u.frostTroll===true?12:touchPlots.matches?8:7
  c.fillStyle='#191523';c.fillRect(x-w*.5,y-z-1,w,2.1)
  c.fillStyle=u.frozen>time?'#ceffff':k;c.fillRect(x-w*.5,y-z-.5,w*u.hp/u.max,.7)
  }
@@ -299,7 +327,7 @@ function drawBadges(){
  // Anchor the single badge over the larger part of a returning squad.
  if(b.stationed>b.count){b.unit=b.guard;b.site=b.guard.inside;b.count=b.stationed}
  const u=b.unit,site=nodes[b.site]
- const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-23}
+ const base=site?bannerPoint(site):{x:b.x/b.count,y:b.y-(u.frostTroll===true?29:23)}
  const left=view.x+10,right=view.x+640/view.z-10,top=view.y+10,bottom=view.y+332/view.z-10
  if(site&&atGate.get(b.site).length>1){
   const row=atGate.get(b.site),slot=row.indexOf(b)
@@ -328,7 +356,7 @@ function drawBadges(){
   followBadge(b,base,prev,left,right,top,bottom)
   badgeHistory.set(key,b)
  }
- b.fraction=Math.min(1,living.get(u.squad)/(u.initialSize||squadSize(u)))
+ b.fraction=u.frostTroll===true?clamp(u.hp/u.max,0,1):Math.min(1,living.get(u.squad)/(u.initialSize||squadSize(u)))
  badges.push(b)
  c.save();c.translate(b.x,b.y)
  insignia(b,u);c.restore()

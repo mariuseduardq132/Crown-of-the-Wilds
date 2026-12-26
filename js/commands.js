@@ -3,9 +3,9 @@ const costText=v=>v.map((n,i)=>n?symbols[i]+n:'').filter(Boolean).join(' ')
 const buildings={0:'Mine',3:'Sanctum',5:'House'}
 function panel(){
  dirty=false;shop.replaceChildren()
- function card(label,sub,action,idx){
+ function card(label,sub,action,idx,realmArt=false){
  let b=document.createElement('button')
- if(idx!=null){let icon=document.createElement('canvas');icon.width=icon.height=84;portrait(icon.getContext('2d'),idx,0,0,84);b.append(icon)}
+ if(idx!=null){let icon=document.createElement('canvas');icon.width=icon.height=84;portrait(icon.getContext('2d'),idx,0,0,84,realmArt);b.append(icon)}
  let name=document.createElement('div'),detail=document.createElement('small')
  name.textContent=tr(label);detail.textContent=sub;b.append(name,detail);b.onclick=action;shop.append(b);return b
  }
@@ -22,13 +22,13 @@ function panel(){
  })
  if(mode==='Realm'){
  const house=blood()
- for(const i of wildsSupportAvailable(faction,house)?[0,1,2,4,3]:[0,1,2,3]){
+ for(const i of site.tower&&wildsSupportAvailable(faction,house)?[0,1,2,4,3]:[0,1,2,3]){
  if(i<2&&!allows(site,i,true))continue
  const engine=i===3,support=i===supportRole,need=realmRecruitTier(i),locked=site.tier<need
  const v=realmTroopTitle(faction,i,Math.max(site.tier,need),house)
- const n=realmCaps[i],price=priceAt(i,true)
+ const n=realmCompanySize(faction,i),price=priceAt(i,true)
  const icon=engine?140+faction:support?supportSkin(faction):house?12+house:nationalSkin(faction,i)
- const b=card(v,locked?'Unlock · Lv '+need:'● '+price+' · ×'+n,()=>levy(i),icon)
+ const b=card(v,locked?'Unlock · Lv '+need:'● '+price+' · ×'+n,()=>levy(i),icon,!house)
  const [hp,atk,range]=engine?siegeStats[faction]:support?supportProfiles[faction]:profiles[faction][i]
  const boost=recruitBoost(Math.max(site.tier,need))
  b.title=v+' × '+n+' · HP '+Math.round(Math.ceil(hp*(decree(3)?1.12:1))*boost)+' · Attack '+(atk*boost).toFixed(1)+' · Range '+range+' · '+(engine?'Siege · Strong against walls':counters[nativeRoles[faction][i]])

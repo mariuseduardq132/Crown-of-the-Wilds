@@ -3,7 +3,7 @@ function raiseCompany(a,nation,role,realm=true,budget=state,key='foe'){
  const owner=session==='Custom Battle'?nation:null
  if(realm&&role>=2&&!allows(a,role,true,nation))return []
  if(a.o<2||squadCount(a.o,owner)>=squadLimit(a.o,owner))return []
- const n=realm?realmCaps[role]:squadCaps[role]
+ const n=realm?realmCompanySize(nation,role):squadCaps[role]
  const price=priceAt(role,realm,a)
  if(!n||availableSpace(a.o)<n||!(budget[key]>=price))return []
  const group=Array.from({length:n},()=>realm?enlist(a,nation,role):spawn(a,role))

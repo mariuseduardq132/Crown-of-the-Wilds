@@ -24,7 +24,12 @@ const sigils=[
  'M-5 2H4V3H-5Z M-4 -5L-2 -3L2 -4L2 -3L-2 -2L-1 1H3L1 2H-3Z M-3 3A1 1 0 1 0 -1 3A1 1 0 1 0 -3 3Z M2 3A1 1 0 1 0 4 3A1 1 0 1 0 2 3Z', // siege
  'M-1.3 -5H1.3V-1.3H5V1.3H1.3V5H-1.3V1.3H-5V-1.3H-1.3Z', // healer
  'M-4.8 -1V-2Q-4 -5 0 -5Q4 -5 4.8 -2V-1H-4.8Z M-4.8 1H-.9V5L-4.8 3Z M4.8 1H.9V5L4.8 3Z', // knight helm
- 'M-1 -3Q4 -6 4 -1L2 1L4 2L5 4L3 4L1 2L-1 2L-3 4L-5 4L-4 2L-2 1L-3 0L-3 -2L-1 -2L0 0L2 -1Q2 -4 -1 -3Z' // scorpion tail & pincers
+ 'M-1 -3Q4 -6 4 -1L2 1L4 2L5 4L3 4L1 2L-1 2L-3 4L-5 4L-4 2L-2 1L-3 0L-3 -2L-1 -2L0 0L2 -1Q2 -4 -1 -3Z', // scorpion tail & pincers
+ 'M0 -5L1.7 -1.7L5 -1L2 1L3 5L0 2.8L-3 5L-2 1L-5 -1L-1.7 -1.7Z', // ninja star
+ 'M-4 4Q1 2 4 -5L5 -4Q3 2 -2 5L-3 6Z M-4 0L1 4L0 5L-5 1Z', // curved samurai blade
+ 'M-5 2L-3 -3L0 -5L3 -3L5 2L3 5L-3 5Z M-3 -1L-1 0L-2 1Z M3 -1L1 0L2 1Z', // troll face
+ 'M-5 -2H1L2 -3H5V0H1L0 4H-3L-2 1H-5Z', // frost gunsmith
+ 'M-5 -4Q0 -1 5 -4L4 -1L1 1L1 5H-1V1L-4 -1Z' // crossbow
 ].map(d=>new Path2D(d))
 const seals=new Map()
 const rimColors=[
@@ -66,6 +71,13 @@ function seal(role,n,tier=1){
 function badgeRole(u){
  if(!u.engine&&u.i===6)return 9
  if(wildsNative(u)){
+  if(u.role===4){
+   if(u.nation===1&&u.frostTroll===true)return 22
+   if(u.nation===2)return 20
+   if(u.nation===3)return 21
+  }
+  if(u.nation===1&&u.role===1)return 23
+  if(u.nation===0&&u.role===1&&u.trainingTier>=2)return 24
   if(u.nation===0&&u.role===2)return 18
   if(u.nation===2&&u.role===2)return 19
   return 10+classOf(u)
@@ -92,7 +104,8 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose){
  c.save();c.translate(x,y)
  // Two offset support phases keep one boot planted under the hips.
  const vertical=u.heading==='north'||u.heading==='south'
- const legs=!u.engine&&(u.guard?u.skin!==26:![0,2,6].includes(u.i))
+ const nativeArt=typeof hasWildsArt==='function'&&hasWildsArt(u)
+ const legs=!nativeArt&&!u.engine&&(u.guard?u.skin!==26:![0,2,6].includes(u.i))
  if(walk&&legs&&quality.value!=='Low'){
  c.lineCap='round'
  for(const sign of [-1,1]){
@@ -121,13 +134,13 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose){
  const crop=walk&&legs&&quality.value!=='Low'?pace*.105:0
  c.drawImage(img,0,0,img.width,img.height*(1-crop),-z*.5,-h,z,h*(1-crop))
  if(u.veterancy){c.fillStyle=u.veterancy===3?'#ffcd47':'#fae7ad';c.fillRect(-1,-h-1,2,.52)}
- if(!u.engine&&vertical&&role===1&&quality.value!=='Low'&&(wind||thrust)){
+ if(!nativeArt&&!u.engine&&vertical&&role===1&&quality.value!=='Low'&&(wind||thrust)){
   c.save();c.translate(0,-h*.48);c.rotate(u.heading==='north'?-Math.PI/2:Math.PI/2)
   c.strokeStyle='#ffcb86';c.lineWidth=.48;c.beginPath();c.arc(1,0,2.4,-1.27,1.27);c.stroke()
   c.strokeStyle='#fff4dc';c.lineWidth=.22;c.beginPath();c.moveTo(1.7,-2.3);c.lineTo(1.7-wind*2.7,0);c.lineTo(1.7,2.3);c.stroke()
   c.restore()
  }
- if(!u.engine&&!vertical&&quality.value!=='Low'&&(thrust||wind||defend)){
+ if(!nativeArt&&!u.engine&&!vertical&&quality.value!=='Low'&&(thrust||wind||defend)){
  c.scale(u.face*z/8,z/8);c.translate(1.7-swing*pace*.43+(role===2?thrust*1.6:0),-3.3-wind*.43)
  c.lineCap='round'
  if((defend&&!thrust)||role===3){
