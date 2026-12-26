@@ -6,7 +6,7 @@ if(window.crownDesktop){
  options.querySelector('h2').after(div)
  const dlg=document.createElement('dialog')
  dlg.id='updater'
- dlg.innerHTML='<h2>Game updates</h2><p></p><section><label>GitHub Releases<input placeholder="owner/repository" maxlength="140"></label><button data-id="source">Save source & restart</button></section><output role="status"></output><progress max="100"></progress><pre></pre><button data-id="check">Check for updates</button><button data-id="install">Install & restart</button><button data-id="restore">Restore backup</button><button data-id="folder">Open profile folder</button><form method="dialog"><button>Close</button></form>'
+ dlg.innerHTML='<h2>Game updates</h2><p></p><section><label>GitHub Releases<input placeholder="owner/repository" maxlength="140"></label><button data-id="source">Save source & restart</button></section><output role="status"></output><progress max="100"></progress><pre></pre><button data-id="check">Check for updates</button><button data-id="install">Update & restart</button><button data-id="restore">Restore backup</button><button data-id="folder">Open profile folder</button><form method="dialog"><button>Close</button></form>'
  document.body.append(dlg)
  const btn=k=>document.querySelector('[data-id="'+k+'"]')
  const mb=n=>(n/1048576).toFixed(1)+' MB'
@@ -31,7 +31,7 @@ if(window.crownDesktop){
     clearInterval(countdown);countdown=null;return
    }
    if(!document.hasFocus()||document.hidden)return
-   dlg.querySelector('output').textContent='Installing and restarting in '+seconds+'s · Later postpones until exit.'
+   dlg.querySelector('output').textContent='Applying update and restarting in '+seconds+'s · Later postpones until exit.'
    if(--seconds<0){
     clearInterval(countdown);countdown=null
     api.call('autoInstall',profile()).then(render)
@@ -57,8 +57,8 @@ if(window.crownDesktop){
   btn('restore').hidden=!backup
   const bar=dlg.querySelector('progress')
   bar.hidden=status!=='downloading';bar.value=percent||0
-  dlg.querySelector('output').textContent=!installed?'Updates require the Windows installation.':!repo?'Offline mode. Add your own trusted repository to enable updates.':({checking:'Checking GitHub Releases…',current:'You have the latest version.',ready:locked?'Verified · Installs automatically when you exit the game.':'Verified and ready to install.',failed:'Update failed. '+error,downloading:Math.floor(percent)+'% · '+mb(bytes)+' / '+mb(transferTotal||total)+' · '+mb(speed)+'/s',installing:'Restarting…'})[status]||'Automatic checks enabled.'
-  dlg.querySelector('pre').textContent=next?'Version '+next+' · '+mb(total)+'\n'+notes:''
+  dlg.querySelector('output').textContent=!installed?'Updates require the Windows installation.':!repo?'Offline mode. Add your own trusted repository to enable updates.':({checking:'Checking GitHub Releases…',current:'You have the latest version.',ready:locked?'Verified · Updates in place on exit. No setup wizard.':'Verified · Update in place and restart.',failed:'Update failed. '+error,downloading:Math.floor(percent)+'% · '+mb(bytes)+' / '+mb(transferTotal||total)+' · '+mb(speed)+'/s',installing:'Updating your existing installation…'})[status]||'Automatic checks enabled.'
+  dlg.querySelector('pre').textContent=next?'Version '+next+' · Package '+mb(total)+'\n'+(transferTotal>0&&transferTotal<total?'Differential transfer: '+mb(transferTotal)+'\n':'')+notes:''
   dlg.querySelector('h2').textContent=next&&['downloading','ready'].includes(status)?'Update available · '+next:'Game updates'
   offerUpdate()
   scheduleRestart()

@@ -17,20 +17,27 @@ function updates({up,dir,version,repo,send,write,confirm}){
  const pending=path.join(dir,'pending.json')
  let state={version,repo,status:'idle'},busy=false
  if(fs.existsSync(pending)){
-  const old=JSON.parse(fs.readFileSync(pending))
-  if(old.version===version)state={...state,status:'failed',error:'The previous update did not finish. You can retry. Your profile backup was kept.'}
-  else fs.unlinkSync(pending)
+  try{
+   const old=JSON.parse(fs.readFileSync(pending))
+   if(typeof old?.version!=='string'||typeof old?.next!=='string')throw Error('Invalid update marker')
+   if(old.version===version)state={...state,status:'failed',error:'The previous update did not finish. You can retry. Your profile backup was kept.'}
+   else fs.unlinkSync(pending)
+  }catch{
+   // An interrupted marker write must never stop the already-installed game
+   // from opening. Keep the marker and backup until a successful retry.
+   state={...state,status:'failed',error:'The previous update status could not be read. You can retry. Your profile backup was kept.'}
+  }
  }
  const show=data=>{state={...state,...data};send(state)}
  const fail=e=>show({status:'failed',error:String(e.message||e).slice(0,500)})
  up.autoDownload=false;up.autoInstallOnAppQuit=false;up.allowPrerelease=false;up.allowDowngrade=false;up.disableDifferentialDownload=false
  up.on('error',fail)
- up.on('download-progress',p=>show({status:'downloading',percent:p.percent,speed:p.bytesPerSecond,bytes:p.transferred,transferTotal:p.total}))
+ up.on('download-progress',p=>{if(state.status==='downloading')show({status:'downloading',percent:p.percent,speed:p.bytesPerSecond,bytes:p.transferred,transferTotal:p.total})})
  async function check(){
-  if(!repo||busy||state.status==='ready')return state
+  if(!repo||busy||['ready','installing'].includes(state.status))return state
   busy=true
   try{
-   show({status:'checking',error:'',notes:'',next:'',total:0,percent:0,bytes:0,speed:0})
+   show({status:'checking',error:'',notes:'',next:'',total:0,transferTotal:0,percent:0,bytes:0,speed:0})
    const [owner,name]=repo.split('/')
    up.setFeedURL({provider:'github',owner,repo:name})
    let result
@@ -60,7 +67,9 @@ function updates({up,dir,version,repo,send,write,confirm}){
    write('before-update.json',profile)
    write('pending.json',{version,next:state.next})
    show({status:'installing'})
-   up.quitAndInstall(onExit||automatic,!onExit)
+   // All verified updates apply silently to the existing installation; the
+   // manual button still requires confirmation and only restarts after backup.
+   up.quitAndInstall(true,!onExit)
   }catch(e){fail(e)}finally{busy=false}
  }
  return {check,install,get:()=>state}

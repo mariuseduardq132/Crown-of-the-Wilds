@@ -1,0 +1,91 @@
+// Runs only on a disposable GitHub Windows runner. The production feed remains
+// locked; redirect the updater instance inside the test process to loopback.
+const { _electron }=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto')
+const {execFileSync}=require('node:child_process')
+const delay=ms=>new Promise(r=>setTimeout(r,ms))
+const from='0.33.34',to='0.33.35'
+assert.equal(process.platform,'win32')
+assert.equal(process.env.GITHUB_ACTIONS,'true','Run only in disposable CI')
+const game=path.resolve(process.env.PACKAGED_GAME||''),runner=path.resolve(process.env.RUNNER_TEMP||'')
+assert(game.toLowerCase().startsWith(runner.toLowerCase()+path.sep)&&path.basename(game)==='Crown of the Wilds.exe')
+const release=path.resolve(process.env.TEST_RELEASE_DIR||'')
+assert(release.toLowerCase().startsWith(runner.toLowerCase()+path.sep))
+const installer='Crown-Setup-'+to+'-x64.exe',manifest=fs.readFileSync(path.join(release,'latest.yml'),'utf8')
+assert(manifest.includes('version: '+to))
+const digest=crypto.createHash('sha512').update(fs.readFileSync(path.join(release,installer))).digest('base64')
+assert.deepEqual([...manifest.matchAll(/sha512: (\S+)/g)].map(m=>m[1]),[digest,digest])
+const files=new Set(['latest.yml',installer,installer+'.blockmap','Crown-Setup-'+from+'-x64.exe.blockmap'])
+const requests=[]
+const server=http.createServer((req,res)=>{
+ let name;try{name=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname).slice(1)}catch{return res.writeHead(400).end()}
+ if(!files.has(name)||!['GET','HEAD'].includes(req.method))return res.writeHead(404).end()
+ const file=path.join(release,name);if(!fs.existsSync(file))return res.writeHead(404).end()
+ const size=fs.statSync(file).size;let start=0,end=size-1,status=200
+ if(req.headers.range){const match=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range);if(!match)return res.writeHead(416,{'Content-Range':'bytes */'+size}).end();start=+match[1];end=match[2]?Math.min(+match[2],size-1):size-1;if(!Number.isSafeInteger(start)||start<0||start>end)return res.writeHead(416,{'Content-Range':'bytes */'+size}).end();status=206}
+ const headers={'Content-Type':name.endsWith('.yml')?'text/yaml':'application/octet-stream','Content-Length':end-start+1,'Accept-Ranges':'bytes'}
+ if(status===206)headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+ requests.push({name,method:req.method,status,bytes:end-start+1})
+ res.writeHead(status,headers)
+ if(req.method==='HEAD')return res.end()
+ fs.createReadStream(file,{start,end}).pipe(res)
+})
+function ps(script){return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{env:{...process.env,CROWN_QA_GAME:game},encoding:'utf8',timeout:20000}).trim()}
+const running=()=>ps("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $env:CROWN_QA_GAME -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }").split(/\s+/).filter(Boolean).map(Number)
+const installedVersion=()=>ps("(Get-Item -LiteralPath $env:CROWN_QA_GAME).VersionInfo.ProductVersion")
+async function waitUntil(check,ms=180000){
+ const deadline=Date.now()+ms;let last
+ while(Date.now()<deadline){try{if(await check())return}catch(e){last=e}await delay(1000)}
+ throw Error('Timed out waiting for installed update'+(last?': '+last.message:''))
+}
+;(async()=>{
+ let app,profilePath
+ try{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  const url='http://127.0.0.1:'+server.address().port+'/'
+  app=await _electron.launch({executablePath:game,timeout:60000})
+  const w=await app.firstWindow({timeout:60000});await w.waitForSelector('#start')
+  assert.equal(await w.evaluate(()=>window.CROWN_BUILD_VERSION),from)
+  // Wait for the ordinary boot check to finish, then intercept only this test's
+  // update provider. The executable's own locked production settings are intact.
+  await w.waitForFunction(async()=>['current','failed'].includes((await window.crownDesktop.call('status')).status),{},{timeout:90000})
+  profilePath=await app.evaluate(({app,dialog},url)=>{
+   const req=process.getBuiltinModule('module').createRequire(app.getAppPath()+'/desktop/main.cjs')
+   const up=req('electron-updater').autoUpdater,original=up.setFeedURL.bind(up)
+   up.setFeedURL=()=>original({provider:'generic',url,useMultipleRangeRequest:false})
+   const message=dialog.showMessageBox.bind(dialog)
+   dialog.showMessageBox=(win,options)=>options?.message?.startsWith('Update to ')?Promise.resolve({response:1}):message(win,options)
+   return app.getPath('userData')
+  },url)
+  await w.evaluate(()=>localStorage.setItem('wilds.qa.silent-update','preserved'))
+  await w.click('nav button:has-text("Settings")')
+  await w.click('[data-id="updates"]')
+  await w.click('#updater [data-id="check"]')
+  await w.waitForFunction(async()=>(await window.crownDesktop.call('status')).status==='ready',{},{timeout:180000})
+  assert(requests.some(r=>r.name===installer&&r.method==='GET'),'Actual installer was not fetched from the verified loopback fixture')
+  const oldPid=app.process().pid
+  const exit=new Promise(resolve=>app.process().once('exit',resolve))
+  try{await w.click('#updater [data-id="install"]',{timeout:15000})}catch(e){if(!/closed|target/i.test(String(e)))throw e}
+  // No interaction with the setup program. It must update the same custom
+  // installation path silently and relaunch the game by itself.
+  await Promise.race([exit,delay(45000).then(()=>{throw Error('Old app did not exit after update')} )])
+  app=null
+  await waitUntil(()=>installedVersion().startsWith(to)&&running().some(pid=>pid!==oldPid)&&!fs.existsSync(path.join(profilePath,'pending.json')))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(profilePath,'before-update.json'),'utf8'))['wilds.qa.silent-update'],'preserved')
+  console.log('PASS real updater applied silently at same path and restarted',from,to)
+  // Close the restarted CI instance by its exact test executable path, then
+  // re-open under Playwright to inspect the actual retained browser profile.
+  ps("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $env:CROWN_QA_GAME } | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }")
+  await waitUntil(()=>running().length===0,30000)
+  app=await _electron.launch({executablePath:game,timeout:60000})
+  const after=await app.firstWindow({timeout:60000});await after.waitForSelector('#start')
+  assert.equal(await after.evaluate(()=>window.CROWN_BUILD_VERSION),to)
+  assert.equal(await after.evaluate(()=>localStorage.getItem('wilds.qa.silent-update')),'preserved')
+  assert.equal(await app.evaluate(({app})=>app.getPath('userData')),profilePath)
+  console.log('PASS profile retained; network requests',JSON.stringify(requests))
+ }finally{
+  if(app)await app.close().catch(()=>{})
+  server.close()
+ }
+})().catch(e=>{console.error(e);process.exitCode=1})

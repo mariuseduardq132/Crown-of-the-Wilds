@@ -1,16 +1,18 @@
-# Crown of the Wilds 0.17.0 • Windows x64
+# Crown of the Wilds • Windows x64
 
-Rulează Crown-Setup-0.17.0-x64.exe și alege folderul. Installerul include motorul Electron și resursele jocului. Jocul funcționează offline. Comută între fereastră și ecran complet cu F11. Pachetul local nu este semnat digital. Verifică sursa și compară rezultatul comenzii PowerShell Get-FileHash .\Crown-Setup-0.17.0-x64.exe cu SHA256SUMS.txt.
+Rulează Crown-Setup-<versiune>-x64.exe și alege folderul. Installerul include motorul Electron și resursele jocului. Jocul funcționează offline. Comută între fereastră și ecran complet cu F11. Pachetul local nu este semnat digital. Verifică sursa și compară rezultatul comenzii PowerShell Get-FileHash -Algorithm SHA512 .\Crown-Setup-<versiune>-x64.exe cu SHA512SUMS.
 
 Profilul desktop rămâne în %APPDATA%\CrownOfTheWilds între actualizări. Salvările din browser sunt separate. Pentru o copie manuală închide jocul și copiază tot folderul profilului. Nu modifica appId, calea profilului sau originea wilds://game între versiuni.
 
-## Actualizări
+## Actualizări fără reinstalare manuală
 
-Fără depozit jocul rămâne în modul offline. După crearea unui depozit public GitHub pe care îl controlezi, introdu proprietar/depozit în Settings → Updates → GitHub Releases. Alege Save source & restart. Nu folosi un depozit străin, deoarece poate furniza cod executabil. Versiunile construite prin Actions fixează sursa la depozitul de build.
+Instalează jocul o singură dată. Versiunile oficiale fixează sursa GitHub a proiectului, verifică automat la pornire și la fiecare 15 minute și descarcă în fundal. Nu trebuie să cauți sau să deschizi manual un nou fișier Setup. Jocul rulează și offline; actualizarea e reluată când conexiunea este disponibilă.
 
-Jocul verifică la pornire și din șase în șase ore sau la Check for updates. Descărcarea începe automat, cu note, dimensiune, progres și viteză. Păstrează versiunile precedente și fișierele .blockmap pentru descărcările diferențiale. Dacă acestea nu sunt disponibile, electron-updater poate descărca pachetul complet. SHA-512 verifică integritatea față de latest.yml. Nu autentifică editorul.
+În Settings → Updates (Actualizări), poți vedea progresul, cantitatea transferată, viteza și notele. Dacă este disponibilă o descărcare diferențială, launcherul folosește blocurile modificate și verifică pachetul rezultat cu SHA-512. Dacă blocurile necesare nu sunt disponibile sau transferul diferențial eșuează, poate descărca pachetul complet. SHA-512 verifică integritatea față de latest.yml; nu autentifică editorul.
 
-Install & restart solicită confirmare și face o copie înainte de instalare. Dacă descărcarea eșuează, reîncearcă verificarea. Dacă jocul nu mai pornește, reinstalează ultima versiune funcțională cu jocul închis, păstrând profilul. Restore backup restaurează salvările și preferințele jocului de la actualizare. Revenirea la executabilul anterior este manuală.
+După descărcarea verificată, Update & restart cere confirmare, face o copie de siguranță a profilului și aplică actualizarea silențios peste instalarea existentă, fără asistentul de instalare. Apoi pornește din nou jocul. La ieșire, o actualizare pregătită se aplică silențios fără repornire. Actualizarea pregătită la pornire poate fi amânată cu Later până la ieșire; nu întrerupe o misiune activă.
+
+Dacă o actualizare eșuează, poți relua verificarea. Profilul rămâne în %APPDATA%\CrownOfTheWilds; opțiunea Restore backup păstrează o copie a progresului curent înainte să restaureze salvările. O revenire manuală la un executabil anterior rămâne o procedură separată.
 
 ## Dezvoltare și distribuție
 
