@@ -535,3 +535,35 @@ function roadsideFarm(g,trees){
  plotArt(g,{o:2,realm:n},5,-2,-15,21)
  g.restore()
 }
+
+// Decorative only. Keep the same clearings when districts change hands.
+const rivalArt=new Image()
+function rivalLandmarks(){
+ if(region.clearings)return region.clearings
+ const sites=[],size=[34,35,28,47][faction]
+ const anchor=nodes[faction===3?0:1]
+ const candidates=[]
+ for(let y=42;y<294;y+=14)for(let x=45;x<596;x+=14){
+  const p={x,y,w:size},radius=size*.5
+  if(Math.abs(y-waterY(x))<radius+18+lakeWidth(x))continue
+  if(nodes.some(a=>dist(a,p)<radius+37)||lots.some(a=>dist(a,p)<radius+16))continue
+  if(lanes.some(l=>l.some(v=>dist(v,p)<radius+14)))continue
+  p.score=Math.abs(dist(anchor,p)-145)+Math.sin(x+y)*19
+  candidates.push(p)
+ }
+ for(const p of candidates.sort((a,b)=>a.score-b.score)){
+  if(sites.some(a=>dist(a,p)<size*2.7))continue
+  sites.push(p)
+  if(sites.length===[5,2,5,2][faction])break
+ }
+ return region.clearings=sites
+}
+function drawRivalLandmarks(g,sites){
+ if(!rivalArt.naturalWidth)return
+ const x=faction%2*384,y=faction>=2?384:0
+ for(const p of sites){
+  const w=p.w
+  softSpot(g,p.x,p.y+w*.29,w*.51,w*.19,'#29132dad')
+  g.drawImage(rivalArt,x+2,y+2,380,376,p.x-w/2,p.y-w/2,w,w)
+ }
+}

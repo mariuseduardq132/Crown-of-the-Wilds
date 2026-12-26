@@ -358,11 +358,22 @@ const wildPaths=[
  [9,10,'M290 264 C279 267 285 278 261 279 S250 294 230 298 L217 304'],
  [10,11,'M217 304 Q203 307 196 314 Q172 314 156 331'],
  [1,12,'M251 151 C245 132 256 133 278 120 S297 111 286 102'],
- [4,13,'M556 112 Q532 112 498 115 C491 92 545 104 553 82 Q561 70 530 64'],
- [8,14,'M574 315 C540 344 557 350 545 361 Q543 368 512 373'],
- [11,15,'M156 331 C177 332 187 350 201 356 S222 364 242 375']
+ [4,13,'M556 112 Q532 112 498 115 C491 92 545 104 553 82 Q561 70 530 76'],
+ [8,14,'M574 315 C540 344 557 350 545 361 Q543 368 520 373'],
+ [11,15,'M156 331 C177 332 187 350 201 356 S222 364 220 373']
 ]
 const sideNames=['Pinewatch','Glacier Gate','Ashen Coast','Oasis Road']
+// Indexed by the existing spur IDs (forest, ice, volcanic coast, oasis).
+const rivalries=[
+ {player:0,foe:1,name:'The Frozen Threat'},
+ {player:1,foe:0,name:'The Northern Invasion'},
+ {player:3,foe:2,name:'The Desert Revenge'},
+ {player:2,foe:3,name:'Shadows in the Sand'}
+]
+function rivalryAt(i,f){
+ const r=rivalries[i]
+ return r?.player===f?r:null
+}
 const sideParents=[1,4,8,11]
 const sideRealms=[0,1,3,3]
 const sideFields=[
@@ -372,9 +383,10 @@ const sideFields=[
  [[425,94],[55,204],[60,69],[165,122],[237,212],[279,91],[383,203]]
 ]
 function sideField(){
+ const duel=rivalryAt(sideMission,faction)
  nodes=sideFields[sideMission].map(([x,y],i)=>({x,y,castle:i<2,o:0,n:0}))
  links=[]
- region={...region,flow:[1,-1,0,1][sideMission],woods:sideMission===0,ridge:sideMission===1,lake:sideMission===3,town:sideMission===2}
+ region={...region,rivalry:duel,flow:[1,-1,0,1][sideMission],woods:sideMission===0,ridge:sideMission===1,lake:sideMission===3,town:sideMission===2}
 }
 let sideMission=-1
 function sideScores(f){
@@ -484,12 +496,13 @@ function dottedRoads(f,ch,done){
 }
 function optionalFlags(f,ch,done){
  const scores=sideScores(f)
- sideNames.forEach((name,i)=>{
+ sideNames.forEach((original,i)=>{
+  const duel=rivalryAt(i,f),name=duel?.name??original
   const [x,y]=wildPoint(i+12),b=document.createElement('button')
   const locked=done<=wildOrders[f%4].indexOf(sideParents[i])
   b.disabled=b.hidden=locked;b.className='pin sidePin'
   b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+(scores[i]?shades[f]:'#1d6574')
-  b.title=name+' · '+tr('Optional mission')
+  b.title=name+' · '+(duel?[factions[f],factions[duel.foe]].join(' vs '):tr('Optional mission'))
   b.setAttribute('aria-label',b.title+' · '+scores[i]+' / 3 ★')
   b.innerHTML='<em>'+'★'.repeat(scores[i])+'☆'.repeat(3-scores[i])+'</em>'+campaignPennant(25+i,!scores[i]&&!locked,locked,[])+'<span>'+name+'</span>'
   b.onclick=()=>battle([1,6,9,10][i],i)
@@ -575,7 +588,10 @@ function battle(j,side=-1){
  sideMission=side
  if(session==='Story'&&needsShores(faction,j))return expansion.open()
  if(session==='Story'&&j>=12&&!secondChapter(faction))return showWorld()
- level=j;enemy=route[j+1];if(side>=0&&sideRealms[side]!==faction)enemy=sideRealms[side];colors[1]=tones[faction];colors[2]=tones[enemy]
+ level=j
+ const duel=rivalryAt(side,faction)
+ enemy=duel?.foe??(side>=0&&sideRealms[side]!==faction?sideRealms[side]:route[j+1])
+ colors[1]=tones[faction];colors[2]=tones[enemy]
  game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]
  screenOf(game);init()
@@ -583,7 +599,7 @@ function battle(j,side=-1){
  if(session==='Story'&&faction<4&&level<12&&side<0&&localRivals(level,faction).length===2){
   game.querySelector('strong').title=[faction,...localRivals(level,faction)].map(i=>factions[i]).join(' / ')
  }else game.querySelector('strong').removeAttribute('title')
- if(side>=0)game.querySelector('strong').textContent=sideNames[side]+' · '+tr('Optional mission')
+ if(side>=0)game.querySelector('strong').textContent=(duel?.name??sideNames[side])+' · '+tr('Optional mission')
 }
 function finish(won){queueMicrotask(ambience);
  victory=won;end=true
@@ -595,7 +611,7 @@ function finish(won){queueMicrotask(ambience);
    if(!scores[sideMission])arrival={f:faction,ch:chapter,turn:13+sideMission}
    scores[sideMission]=Math.max(scores[sideMission],score)
    try{campaignStore.setItem('wilds.side.'+faction,JSON.stringify(scores))}catch{}
-   overlay(tr('Victory!')+' · '+sideNames[sideMission]+' · '+'★'.repeat(score)+'☆'.repeat(3-score)+' · '+starGuide(),'Campaign Map')
+   overlay(tr('Victory!')+' · '+(rivalryAt(sideMission,faction)?.name??sideNames[sideMission])+' · '+'★'.repeat(score)+'☆'.repeat(3-score)+' · '+starGuide(),'Campaign Map')
   }else overlay('Defeat','Try Again')
   return
  }

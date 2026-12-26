@@ -32,7 +32,7 @@ function landmark(n,f){
 const wildNodes=[
  [178,125],[281,166],[368,211],[474,156],[556,112],[625,104],
  [417,243],[505,285],[574,315],[290,264],[217,304],[156,331],
- [286,102],[530,64],[512,373],[242,375]
+ [286,102],[530,76],[520,373],[220,373]
 ]
 const wildOrders=[
  [0,1,2,3,4,5,6,7,8,9,10,11],
@@ -194,7 +194,7 @@ function divideFront(){
  const bias=p=>dist(p,a)**2-dist(p,b)**2
  const order=nodes.filter(p=>p!==a&&p!==b).sort((p,q)=>bias(p)-bias(q))
  let count=clamp(order.filter(p=>bias(p)<0).length+1,Math.ceil(nodes.length*.33),Math.floor(nodes.length/2))
- const native=landmark(level,faction).realms
+ const native=region.rivalry?[faction]:landmark(level,faction).realms
  if(!oldBorders&&native.length===1){
   const majority=Math.ceil(nodes.length*.58)
   count=native[0]===faction?majority:nodes.length-majority

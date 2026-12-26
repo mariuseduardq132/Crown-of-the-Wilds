@@ -22,9 +22,9 @@ function loop(now){
 }
 requestAnimationFrame(loop)
 // Texture arrivals must also refresh the battlefield while paused.
-for(const image of [worksite,...art,terrainTwo,hamlets,keeps,sheet,newArt,woodland,stoneBridge,crags,scenery]){
+for(const image of [rivalArt,worksite,...art,terrainTwo,hamlets,keeps,sheet,newArt,woodland,stoneBridge,crags,scenery]){
  image.addEventListener('load',()=>{
-  if(art.includes(image)||image===terrainTwo)landKey=''
+  if(art.includes(image)||image===terrainTwo||image===rivalArt)landKey=''
   loop.still=false
  })
 }
@@ -51,7 +51,8 @@ let pendingArt=[],artDeadline=0
 function stageTerrain(){
  const kinds=new Set(nodes.map(architecture))
  for(const r of kinds)loadLand(r)
- pendingArt=[...Array.from(kinds,r=>r<4?art[r]:terrainTwo),art[4],keeps,hamlets,woodland,stoneBridge,crags,scenery,realmPlots].filter(img=>!img.complete)
+ if(region.rivalry&&!rivalArt.src)rivalArt.src="assets/textures/terrain/rivalries.webp"
+ pendingArt=[...(region.rivalry?[rivalArt]:[]),...Array.from(kinds,r=>r<4?art[r]:terrainTwo),art[4],keeps,hamlets,woodland,stoneBridge,crags,scenery,realmPlots].filter(img=>!img.complete)
  artDeadline=performance.now()+3500
  game.classList.toggle('loadingLand',!!pendingArt.length)
 }

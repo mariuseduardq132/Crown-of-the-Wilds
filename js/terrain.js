@@ -395,7 +395,8 @@ scenery.src='assets/models/scenery/wilds.webp'
 let grove=[],woodPlan=null
 function decorate(g,detail=false){
  if(!detail){forest.fill(0);aprons.clear();foreground=[]}
- const props=roadsideWoods()
+ const monuments=region.rivalry?rivalLandmarks():[]
+ const props=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
  for(const p of props){
  const y=p.y+p.w*.33
  if(!detail)forest[indexAt({x:p.x,y})]=1
@@ -404,7 +405,8 @@ function decorate(g,detail=false){
  seed=227+level*41+faction
  scatterStone(g,props,detail)
  understory(g,props)
- if(region.town)abandonedHomes(g,props)
+ if(region.rivalry)drawRivalLandmarks(g,monuments)
+ else if(region.town)abandonedHomes(g,props)
  else if(session==='Story'&&!region.lake)roadsideFarm(g,props)
  // Match the shoulder plants to the adjacent biome, away from gates and river crossings.
  for(const lane of lanes)for(let j=7;j<58;j+=4){
