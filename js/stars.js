@@ -16,7 +16,7 @@ function readRecord(key,otherwise){
 const medals=factions.map((_,f)=>{
  const history=readRecord('wilds.notes'+f,{})
  const saved=readRecord('wilds.medals'+f,null)
- const scores=Array.from({length:24},(_,j)=>Math.max(saved?.scores[j]||0,history[j]?.stars||0,j<progress[f]?1:0))
+ const scores=Array.from({length:24},(_,j)=>Math.max(saved?.scores?.[j]||0,history[j]?.stars||0,j<progress[f]?1:0))
  const gifts=saved?.gifts||gates.map(g=>progress[f]>=g)
  return {scores,gifts,paid:saved?.paid||[],edicts:saved?.edicts||[]}
 })
