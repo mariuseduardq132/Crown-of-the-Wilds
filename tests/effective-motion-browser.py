@@ -27,20 +27,27 @@ with sync_playwright() as pw:
   t.evaluate("faction=0;session='Story';progress[0]=6;route=[0,...Array.from({length:24},(_,n)=>campaignEnemy(n,0))];battle(4);run=false;quality.value='High';refreshLands();")
   t.wait_for_function('()=>pendingArt.length===0&&ground&&marchArt.every(i=>i.naturalWidth)')
   a=t.evaluate("({t:time,p:ambientClock(),image:map.toDataURL(),n:JSON.stringify(nodes.map(n=>[n.n,n.x,n.y,n.o]))})")
-  t.wait_for_timeout(650)
+  # Canvas software rendering on WebKit CI can take several hundred ms per
+  # frame. Observe the actual bounded RAF phase rather than assume 650ms
+  # gives enough rendered frames; the finite timeout still detects a freeze.
+  t.wait_for_function('p=>ambientClock()>p+.30',arg=a['p'],timeout=20000)
   z=t.evaluate("({t:time,p:ambientClock(),image:map.toDataURL(),n:JSON.stringify(nodes.map(n=>[n.n,n.x,n.y,n.o]))})")
   assert a['t']==z['t']==0 and a['n']==z['n'] and z['p']>a['p']+.15 and a['image']!=z['image'],(a['p'],z['p'])
   frame(f'motion-{width}-before',a['image']);frame(f'motion-{width}-after',z['image'])
   # Independently invoke the production rain and river painters on a scratch
   # canvas with unchanged game state, letting the real RAF phase progress.
   samples='''()=>{const old=c,canvas=document.createElement('canvas');canvas.width=640;canvas.height=332;c=canvas.getContext('2d');const out=[];try{for(const paint of [weather,()=>{c.save();currentArt();c.restore()},grassBreeze]){c.clearRect(0,0,640,332);paint();out.push(canvas.toDataURL())}}finally{c=old}return out}'''
-  p1=t.evaluate(samples);t.wait_for_timeout(430);p2=t.evaluate(samples)
+  p1=t.evaluate(samples);phase=t.evaluate('ambientClock()')
+  t.wait_for_function('p=>ambientClock()>p+.30',arg=phase,timeout=20000);p2=t.evaluate(samples)
   assert p1[0]!=p2[0] and p1[1]!=p2[1], 'rain and river must both move'
   t.evaluate('paused=true;loop.still=false');t.wait_for_timeout(120)
   a=t.evaluate('ambientClock()');t.wait_for_timeout(250);assert t.evaluate('ambientClock()')==a
   t.evaluate('paused=false;options.showModal()');t.wait_for_timeout(120);a=t.evaluate('ambientClock()');t.wait_for_timeout(250);assert t.evaluate('ambientClock()')==a
   t.evaluate('options.close();game.inert=true');t.wait_for_timeout(120);a=t.evaluate('ambientClock()');t.wait_for_timeout(350);assert t.evaluate('ambientClock()')==a
-  t.evaluate('game.inert=false');t.wait_for_timeout(130);assert a<t.evaluate('ambientClock()')<a+.4
+  t.evaluate('game.inert=false')
+  # Read the first observed resumed phase, preserving the no-catch-up bound.
+  resumed=t.wait_for_function('p=>ambientClock()>p?ambientClock():false',arg=a,timeout=20000).json_value()
+  assert a<resumed<a+.4,(a,resumed)
   pref('off');t.wait_for_timeout(100);a=t.evaluate('ambientClock()');t.wait_for_timeout(220);assert t.evaluate('ambientClock()')==a and not t.evaluate('pilotMotion()')
   pref('system');assert not t.evaluate('pilotMotion()');t.emulate_media(reduced_motion='no-preference');assert t.evaluate('pilotMotion()');t.emulate_media(reduced_motion='reduce');assert not t.evaluate('pilotMotion()');pref('on')
   # In-battle clock is a real elapsed-time phase rather than run or speed.
@@ -51,7 +58,7 @@ with sync_playwright() as pw:
   assert dragon['count']==16 and dragon['mismatch']==0 and dragon['total']>0,dragon['count']
   frame(f'drake-{width}-poses',dragon.pop('art'));frames=[]
   for i in range(6):
-   t.wait_for_timeout(180);frames.append(t.evaluate('map.toDataURL()'))
+   phase=t.evaluate('ambientClock()');t.wait_for_function('p=>ambientClock()>p+.12',arg=phase,timeout=20000);frames.append(t.evaluate('map.toDataURL()'))
   assert len(set(frames))>3
   frame(f'drake-{width}-game',frames[2]);print('PASS',width,'On overrides OS; river/rain move at time=0; pause/modal/inert/Off/System; 16 matching drake poses',dragon,flush=True)
   # Production sprite renderer: show representative painted troops in all
@@ -67,7 +74,8 @@ with sync_playwright() as pw:
   group=t.evaluate("""()=>{const from=nodes.find(a=>a.o===1&&a.castle),dest=nodes.find(a=>a!==from&&a.o===1)||nodes.find(a=>a!==from);const troops=Array.from({length:5},()=>enlist(from,0,0));organise(troops);for(const q of troops)enter(q,from);marchUnits(troops,dest);fog.checked=false;paused=false;run=true;view.z=2.4;aim(from.x-640/view.z/2,from.y-332/view.z/2);cameraTarget=null;return troops.map(q=>q.id)}""")
   t.wait_for_function("ids=>team.some(q=>ids.includes(q.id)&&!sheltered(q)&&q.pace>.3&&Number.isFinite(q.gait))",arg=group,timeout=30000)
   moved=t.evaluate("ids=>{const q=team.find(q=>ids.includes(q.id)&&!sheltered(q)&&q.pace>.3);view.z=2.7;aim(q.x-640/view.z/2,q.y-332/view.z/2);draw();return {id:q.id,x:q.x,y:q.y,gait:q.gait,image:map.toDataURL()}}",group)
-  frame(f'march-{width}-game',moved.pop('image'));t.wait_for_timeout(250)
+  frame(f'march-{width}-game',moved.pop('image'))
+  t.wait_for_function("v=>team.some(q=>q.id===v.id&&(q.x!==v.x||q.y!==v.y)&&q.gait!==v.gait)",arg=moved,timeout=20000)
   after=t.evaluate("id=>{const q=team.find(q=>q.id===id);return q&&{x:q.x,y:q.y,gait:q.gait,pace:q.pace}}",moved['id'])
   assert after and (after['x']!=moved['x'] or after['y']!=moved['y']) and after['gait']!=moved['gait'],(moved,after)
   print('PASS',width,'real accepted soldier movement advances gait',flush=True)
