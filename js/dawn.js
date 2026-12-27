@@ -108,7 +108,7 @@
   }
  }
  function sync(){
-  const enabled=setting.value==='on'||setting.value==='system'&&!motion.matches
+  const enabled=quality.value!=='Low'&&(setting.value==='on'||setting.value==='system'&&!motion.matches)
   document.documentElement.classList.toggle('stillMenus',!enabled)
   document.documentElement.classList.toggle('motionEnabled',enabled)
   if(typeof loop==='function')loop.still=false
@@ -123,6 +123,7 @@
  }
  setting.onchange=()=>{try{localStorage.setItem('wilds.menuMotion',setting.value)}catch{}sync()}
  motion.addEventListener('change',sync)
+ quality.addEventListener('change',sync)
  document.addEventListener('visibilitychange',sync)
  new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['hidden','inert']})
  sync()

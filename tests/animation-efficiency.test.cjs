@@ -92,7 +92,7 @@ test('homepage waterfall cancels pending work while story covers it and resumes 
  const sky={isConnected:true,remove(){this.isConnected=false}}
  const home={hidden:false,inert:false,prepend(){sky.isConnected=true}}
  const doc={hidden:false,documentElement:{classList:{toggle(){}}}}
- const ctx=vm.createContext({home,sky,document:doc,setting:{value:'on'},motion:{matches:false},align(){},falls:[],g:{clearRect(){}},requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(id){queue.delete(id)}})
+ const ctx=vm.createContext({home,sky,document:doc,setting:{value:'on'},motion:{matches:false},quality:{value:'High'},align(){},falls:[],g:{clearRect(){}},requestAnimationFrame(fn){queue.set(++id,fn);return id},cancelAnimationFrame(id){queue.delete(id)}})
  vm.runInContext(source.slice(start,end),ctx)
  const sync=()=>vm.runInContext('sync()',ctx)
  sync();assert.equal(queue.size,1)
@@ -102,6 +102,8 @@ test('homepage waterfall cancels pending work while story covers it and resumes 
  doc.hidden=false;sync();assert.equal(queue.size,1)
  home.hidden=true;sync();assert.equal(queue.size,0)
  home.hidden=false;sync();assert.equal(queue.size,1)
+ ctx.quality.value='Low';sync();assert.equal(queue.size,0);assert.equal(sky.isConnected,false)
+ ctx.quality.value='High';sync();assert.equal(queue.size,1)
  ctx.setting.value='off';sync();assert.equal(queue.size,0);assert.equal(sky.isConnected,false)
 })
 test('warm troop rendering accepts already-computed visual metadata without repeating class/art lookups',()=>{
