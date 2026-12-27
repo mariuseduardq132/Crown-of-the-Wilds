@@ -17,7 +17,8 @@ engine = sys.argv[1] if len(sys.argv)>1 else 'webkit'
 output = os.environ.get('STORY_QA_SCREENSHOTS')
 if output: Path(output).mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
-    browser = getattr(pw,engine).launch()
+    opts = {'executable_path':os.environ['CHROMIUM_PATH'],'args':['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']} if engine=='chromium' and os.environ.get('CHROMIUM_PATH') else {}
+    browser = getattr(pw,engine).launch(**opts)
     for width,height,touch in [(1280,720,False),(852,393,True),(393,852,True)]:
         context=browser.new_context(viewport={'width':width,'height':height},has_touch=touch,is_mobile=touch)
         page=context.new_page()
@@ -57,7 +58,10 @@ with sync_playwright() as pw:
         assert page.locator('#awakening').is_hidden()
         assert page.locator('#awakening .leaf').count()==0
         assert page.locator('#world').is_visible()
-        page.click('#storyBtn')
+        # The old atlas Story button was deliberately removed. Exercise the
+        # retained legacy folio directly; verify actual first-level entry below.
+        assert page.locator('#storyBtn').count()==0
+        page.evaluate('wildChronicle.replay()')
         assert page.locator('#awakening .folio > .scene img').get_attribute('src').endswith('/0.webp')
         page.keyboard.press('Escape')
         page.evaluate("menuMotion.value='off';wildChronicle.replay()")
@@ -65,6 +69,20 @@ with sync_playwright() as pw:
         assert page.locator('#awakening .leaf').count()==0
         assert page.locator('#awakening .folio > .scene img').get_attribute('src').endswith('/1.webp')
         assert page.locator('#awakening .folio > article p').inner_text()
+        page.keyboard.press('Escape')
+        assert page.locator('#world').is_visible()
+        assert page.locator('#awakening').is_hidden()
+        # The public campaign now starts the faction-specific prologue only
+        # when the first level is selected. Skip must enter that level.
+        page.locator('.pin.active').click()
+        assert page.locator('#awakening').is_visible()
+        assert page.locator('#game').is_hidden()
+        assert page.locator('#awakening small').inner_text()=='PROLOGUE'
+        assert page.locator('#awakening h2').inner_text()=='Banners of the Dawn'
+        page.locator('#awakening .omit').click()
+        assert page.locator('#game').is_visible() and page.evaluate('level===0')
+        assert page.evaluate("campaignStore.getItem('wilds.intro.0')==='1'")
+        assert page.locator('#awakening').is_hidden()
         assert not errors, errors
         print('PASS',engine,width,height,'two-sided page, exact illustration handoff, rapid tap, Skip, reduced motion',flush=True)
         context.close()
