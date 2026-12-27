@@ -20,7 +20,10 @@ with sync_playwright() as pw:
   t=ctx.new_page();t.set_default_timeout(60000);errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
   t.goto(f'http://127.0.0.1:{s.server_port}/');t.locator('#start').click();t.locator('.flag').first.click()
   if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
-  t.locator('.pin.active').click();t.wait_for_function('()=>ground&&keeps.naturalWidth&&art[0].naturalWidth')
+  t.locator('.pin.active').click()
+  if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
+  if t.is_visible('#lesson'):t.locator('#lesson .lessonTop button[aria-label="Exit tutorial"]').click()
+  t.wait_for_function('()=>ground&&keeps.naturalWidth&&art[0].naturalWidth')
   # Select a representative real river mission in the disposable test game.
   a=t.evaluate("""()=>{faction=0;session='Story';const mission=Array.from({length:24},(_,i)=>i).find(i=>i>=2&&regionAt(i,0).flow);if(mission===undefined)throw Error('No river mission');battle(mission);run=false;time=3;draw();return {high:quality.value,river:region.flow,core:proceduralSceneCache.size,water:!!proceduralWaterPlan,world:ground.width}}""")
   t.wait_for_function('()=>ground&&proceduralSceneCache.size>0&&(!region.flow||proceduralWaterPlan)')

@@ -22,6 +22,7 @@ const changes=[
  ['formation goal far',d=>d.formations[0][1].goal.x=100000],['formation path far',d=>d.formations[0][1].path[0].y=100000],
  ['formation track invalid',d=>d.formations[0][1].track=[]],['formation track point far',d=>d.formations[0][1].track[1].x=100000],
  ['formation slot far',d=>d.formations[0][1].slots[0].x=100000],['invalid node index',d=>d.state.origin=99],
+ ['invalid national cooldown',d=>d.state.nationalReadyAt=-1],['invalid realm spell cooldown',d=>d.state.realms={2:{nation:1,foe:25,nationalReadyAt:'soon'}}],['invalid custom castle spell cooldown',d=>d.nodes[1].nationalReadyAt=1e15],['invalid conversion marker',d=>d.team[0].converted='yes'],
  ['unsupported world',d=>d.worldWidth=100000],['invalid custom multiplier',d=>d.custom.rich=-10],['invalid realm balance',d=>d.state.realms={2:{nation:1,foe:-1}}]
 ]
 test('malformed imported coordinates, balances and references reject before any restoration',()=>{
@@ -31,6 +32,7 @@ test('malformed imported coordinates, balances and references reject before any 
 test('valid current, v6 and v5 snapshots with real old world bounds remain admissible',()=>{
  const v=validate(),d=fixture()
  assert.doesNotThrow(()=>v(d));d.nodes[0].conqueredBiome=0;assert.doesNotThrow(()=>v(d));delete d.nodes[0].conqueredBiome
+ d.state.nationalReadyAt=32;d.nodes[1].nationalReadyAt=32;d.team[0].converted=true;assert.doesNotThrow(()=>v(d));delete d.state.nationalReadyAt;delete d.nodes[1].nationalReadyAt;delete d.team[0].converted
  d.version=6;d.stock=[101,0,0,23,0,0];assert.doesNotThrow(()=>v(d))
  // Legacy 480x249 coordinate system, historically without worldWidth.
  delete d.worldWidth

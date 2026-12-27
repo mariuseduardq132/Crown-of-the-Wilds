@@ -25,7 +25,7 @@ test('compacted, color-coded HUD uses stat frames with individually centered con
  assert.match(s,/#game header #gold b\+b\{[^}]*--resource-rim:/)
  assert.match(s,/#game header #gold canvas\{[^}]*border-radius:50%/)
  assert.match(s,/#game header #gold canvas\{[^}]*width:max\(20px,2.65cqw\)/)
- assert.match(s,/@media\(prefers-reduced-motion:no-preference\)\{\s*#game header button\{transition:/)
+ assert.match(s,/\.motionEnabled #game header button\{transition:/)
  assert.match(s,/#game header #gold b>span\{[^}]*font-variant-numeric:tabular-nums/)
  assert.match(s,/#game header button\{[^}]*justify-content:center[^}]*align-items:center/)
  assert.match(s,/#game header button\{[^}]*flex:none/)

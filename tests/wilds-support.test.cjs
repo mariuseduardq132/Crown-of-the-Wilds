@@ -71,7 +71,7 @@ test('real recruitment panel shows fifth card at proper tier and routes card cli
   get('panel()')
   const native=ctx.shop.children.filter(b=>b.dataset.kind==='native')
   assert.equal(native.length,3)
-  assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='guild').length,4)
+  assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='guild').length,2)
   const support=native[1]
   assert.equal(support.children[1].textContent,names[n])
   assert.equal(support.children[2].textContent,'Unlock · Lv 2')
@@ -84,8 +84,8 @@ test('real recruitment panel shows fifth card at proper tier and routes card cli
   active.onclick();assert.equal(ctx.team.length,n===1?1:5);assert.equal(ctx.stock[0],320)
   assert.equal(get('troopTitle(team[0])'),names[n])
  }
- ctx.faction=4;ctx.nodes=[{o:1,castle:true,tier:3}];get('panel()');assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='native').length,4);assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='guild').length,7)
- ctx.faction=0;ctx.session='Tutorial';get('panel()');assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='native').length,4);assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='guild').length,7)
+ ctx.faction=4;ctx.nodes=[{o:1,castle:true,tier:3}];get('panel()');assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='native').length,4);assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='guild').length,5)
+ ctx.faction=0;ctx.session='Tutorial';get('panel()');assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='native').length,4);assert.equal(ctx.shop.children.filter(b=>b.dataset.kind==='guild').length,5)
 })
 test('human support heals an existing wounded ally through the current fieldMedicine mechanic',()=>{
  const {ctx,get}=harness()
@@ -154,13 +154,13 @@ test('one Recruit tab exposes both native and guild cards, preserves roles and l
  get('panel()')
  const native=ctx.shop.children.filter(b=>b.dataset.kind==='native')
  const guild=ctx.shop.children.filter(b=>b.dataset.kind==='guild')
- assert.equal(native.length,4);assert.equal(guild.length,7)
- assert.equal(new Set([...native,...guild].map(b=>b.dataset.kind+':'+b.dataset.role)).size,11)
- assert.equal(guild[2].can(),false);assert.match(guild[2].children[2].textContent,/Unlock/)
- guild[2].onclick();assert.equal(ctx.team.length,0);assert.equal(ctx.stock[0],999)
+ assert.equal(native.length,4);assert.equal(guild.length,5)
+ assert.equal(new Set([...native,...guild].map(b=>b.dataset.kind+':'+b.dataset.role)).size,9)
+ assert.equal(guild[1].can(),false);assert.match(guild[1].children[2].textContent,/Unlock/)
+ guild[1].onclick();assert.equal(ctx.team.length,0);assert.equal(ctx.stock[0],999)
  native[0].onclick();assert.equal(ctx.team.length,9);assert.equal(ctx.stock[0],899)
  assert(ctx.team.every(u=>u.guard&&u.role===0))
- guild[1].onclick();assert.equal(ctx.team.length,18);assert.equal(ctx.stock[0],799)
+ guild[0].onclick();assert.equal(ctx.team.length,18);assert.equal(ctx.stock[0],799)
  assert(ctx.team.slice(9).every(u=>!u.guard&&u.i===1&&u.nation===0))
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8')
  assert.doesNotMatch(html,/<button>Realm<\/button>/)
@@ -175,7 +175,7 @@ test('merged rosters retain each settlement and mode eligibility across all eigh
   get('panel()')
   const native=ctx.shop.children.filter(x=>x.dataset.kind==='native'),guild=ctx.shop.children.filter(x=>x.dataset.kind==='guild')
   const expectedNative=type==='castle'?['0','1','2','3']:type==='tower'&&session==='Story'&&faction<4?['2','4','3']:type==='tower'?['2','3']:['0','2','3']
-  const expectedGuild=type==='castle'?['0','1','2','3','4','5','6']:type==='tower'?['0','2','5','6']:['0','1','2']
+  const expectedGuild=type==='castle'?['1','3','4','5','6']:type==='tower'?['5','6']:['1']
   assert.deepEqual(native.map(x=>x.dataset.role),expectedNative)
   assert.deepEqual(guild.map(x=>x.dataset.role),expectedGuild)
   for(const card of native)assert.equal(card.can(),get('allows(nodes[0],'+card.dataset.role+',true)'))
@@ -213,4 +213,19 @@ test('every available Recruit card draws the canonical field seal of the troop i
   }
  }
  assert(checked>1000)
+})
+
+test('retired guild roles cannot recruit or charge player/AI in any of eight nations; native IDs remain distinct',()=>{
+ const {ctx,get}=harness()
+ for(const session of ['Story','Tutorial','Custom Battle','Sandbox','Survival','Endless'])for(let n=0;n<8;n++){
+  ctx.session=session;ctx.faction=n;ctx.nodes=[{o:1,castle:true,tier:3,x:30,y:40}];ctx.team=[];ctx.stock=[1000,0]
+  ctx.state.foe=1000
+  get('purchase(0);purchase(2)')
+  assert.equal(ctx.stock[0],1000);assert.equal(ctx.team.length,0)
+  assert.equal(get('allows(nodes[0],0)||allows(nodes[0],2)'),false)
+  assert.equal(get('allows(nodes[0],0,true)&&allows(nodes[0],2,true)'),true)
+  ctx.nodes[0].o=2
+  assert.equal(get('raiseCompany(nodes[0],faction,0,false).length+raiseCompany(nodes[0],faction,2,false).length'),0)
+  assert.equal(ctx.state.foe,1000);assert.equal(ctx.team.length,0)
+ }
 })

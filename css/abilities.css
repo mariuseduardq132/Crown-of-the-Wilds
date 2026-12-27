@@ -32,7 +32,7 @@ body #book #choices button.ability-medallion{--ability-size:58px;margin:3px 4px 
  #game #fieldTools button.ability-medallion{--ability-size:44px}
  #game #fieldTools{gap:7px}
 }
-@media(prefers-reduced-motion:reduce){.ability-medallion{transition:none!important;animation:none!important}}
+.stillMenus .ability-medallion{transition:none!important;animation:none!important}
 
 /* Discrete cooldown progress (updated with the existing seconds badge, not RAF). */
 .ability-meter{display:none;pointer-events:none;position:absolute;inset:1px;border-radius:50%;z-index:1}
@@ -48,3 +48,18 @@ body #book #choices button.ability-medallion{--ability-size:58px;margin:3px 4px 
 .ability-medallion.ready .ability-badge{border-color:var(--ability-accent);color:#fff3cb}
 .ability-medallion.cooling .ability-badge{color:#fff;background:#191923;border-color:#b3a9c2}
 .ability-medallion:active:not(:disabled){filter:brightness(.9)}
+/* National rank and engraved metal/rune medallion. The rim catches light,
+   the recessed radial striations give a texture without extra image assets. */
+#game #fieldTools button.ability-medallion[data-ability^="spell"]{
+ background:repeating-conic-gradient(from 6deg,#fff1bc20 0deg 1deg,transparent 1deg 13deg,#110d1b40 13deg 14deg),radial-gradient(ellipse at 38% 26%,#fff5b438,transparent 32%),radial-gradient(circle at 50% 40%,var(--ability-tone),#16131e 78%);
+ box-shadow:inset 0 0 0 2px #312217,inset 0 0 0 4px #d5bc7140,inset 0 2px 3px #ffffff42,0 2px 5px #0e0a07e8;
+}
+.ability-rank{position:absolute;top:-3px;left:-3px;z-index:3;min-width:1.6em;padding:1px 3px;border:1px solid #d5b97b;border-radius:8px;color:#ffeab3;background:#24201d;font:700 9px/1.1 system-ui;pointer-events:none}
+#nationalUpgrade{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;height:auto;min-height:84px;justify-content:normal;text-align:left;gap:12px;padding:12px;margin:9px 0 13px;border:1px solid var(--ability-accent);border-radius:11px;background:radial-gradient(ellipse at 10% 0%,var(--ability-tone),#121920 80%);box-shadow:inset 0 0 0 3px #12151cb0}
+.national-rank-icon{display:grid;place-items:center;aspect-ratio:1;border:2px solid #bc9c60;border-radius:50%;color:var(--ability-accent);background:repeating-conic-gradient(#f6d99118 0deg 2deg,#090a1500 2deg 18deg),radial-gradient(circle,var(--ability-tone),#18141d);box-shadow:inset 0 0 0 3px #2c231c,0 2px 7px #0008}
+.national-rank-icon svg{width:80%;height:80%}
+#nationalUpgrade h3{margin:0 0 3px;font:700 17px Georgia;color:var(--ability-accent)}
+#guild #nationalUpgrade p{font-size:13px;margin:0 0 3px}
+#nationalUpgrade small{display:block;color:#ffdd99;font:500 11px/1.4 system-ui}
+#nationalUpgrade .national-upgrade-button{white-space:nowrap;min-height:44px;padding:7px 12px;font:700 14px system-ui}
+@media(max-width:590px){#nationalUpgrade{grid-template-columns:44px minmax(0,1fr);gap:8px;padding:9px;min-height:0}#nationalUpgrade .national-upgrade-button{grid-column:1/-1;width:100%}#nationalUpgrade h3{font-size:15px}}

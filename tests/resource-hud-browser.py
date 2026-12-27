@@ -37,6 +37,8 @@ with sync_playwright() as p:
         t.locator('.flag').first.click()
         if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
         t.locator('.pin.active').click()
+        if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
+        if t.is_visible('#lesson'):t.locator('#lesson .lessonTop button[aria-label="Exit tutorial"]').click()
         t.wait_for_selector('#game #gold b:nth-child(2)')
         t.wait_for_function('()=>ground&&woodland.naturalWidth&&keeps.naturalWidth')
         r=validate(t)

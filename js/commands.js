@@ -17,7 +17,7 @@ function panel(){
  let b=document.createElement('button')
  if(unit){
   const icon=document.createElement('canvas');icon.width=icon.height=100;icon.className='recruitSeal';icon.setAttribute('aria-hidden','true')
-  icon.getContext('2d').drawImage(seal(badgeRole(unit),unit.nation??unit.banner??faction,unit.trainingTier),0,0,100,100)
+  icon.getContext('2d').drawImage(troopSeal(unit,unit.nation??unit.banner??faction),0,0,100,100)
   b.append(icon)
  }
  let name=document.createElement('div'),detail=document.createElement('small')
@@ -105,8 +105,11 @@ function ui(){
  if(state.until>time)hint.textContent=state.alert
  hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
  if(waveMode())objective.textContent='Wave '+state.wave+' · Next raid in '+Math.ceil(state.nextWave-time)+'s'
- if(session==='Tutorial')coach()
+ if(session==='Tutorial'||typeof campaignGuide!=='undefined'&&campaignGuide)coach()
  if(session=='Sandbox')objective.textContent='Sandbox · Training grounds'
+ if(session==='Story'&&faction<4&&level<12&&difficulty.selectedIndex>0)objective.textContent+=' · Foe +'+[0,3,6,10,14][difficulty.selectedIndex]+'%'
+ if(typeof crownRelief==='function'&&crownRelief())hint.textContent+=' · Crown supply +'+crownRelief()+' gold/s'
+ if(state.royal?.status===0)objective.textContent+=' · Royal champion at the last enemy site'
  if(team.some(v=>v.boss))objective.textContent+=' · '+team.find(v=>v.boss).title+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP'
 }
 for(let b of tabs.querySelectorAll('button'))b.onclick=()=>{
@@ -190,6 +193,7 @@ map.onpointerup=e=>{
  }
  if(d.pan)return
  if(casting){cast(p);return}
+ if(typeof tryDragonSpotter==='function'&&tryDragonSpotter(p))return
  dispatchClick(p)
 }
 function selectionBox(){

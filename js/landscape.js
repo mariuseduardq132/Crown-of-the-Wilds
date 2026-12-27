@@ -85,7 +85,7 @@ function lightVisible(x,y,r){
 function groundMistPass(){
  if(quality.value==='Low')return
  const high=quality.value==='High',count=high?(touchPlots.matches?3:4):2
- const sky=sceneLighting(time,pilotMotion())
+ const sky=sceneLighting(typeof ambientClock==='function'?ambientClock():time,pilotMotion())
  c.save();c.globalCompositeOperation='screen'
  for(let i=0;i<count;i++){
   const x=(level*37+i*179+sky.clock*(1.15+i*.18))%780-50
@@ -118,7 +118,7 @@ function groundMistPass(){
 // Keep the atlas artwork and its exact transparency. A one-time directional
 // colour wash brings out the material, without filters on every tree or rock.
 const sceneryFrames=new WeakMap()
-function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.86){
+function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.86,trim=null){
  let frames=sceneryFrames.get(sheet)
  if(!frames){frames=new Map();sceneryFrames.set(sheet,frames)}
  if(frames.has(key))return frames.get(key)
@@ -126,6 +126,7 @@ function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.
  canvas.width=Math.ceil(sw);canvas.height=Math.ceil(sh)
  const g=canvas.getContext('2d');g.imageSmoothingQuality='high'
  g.drawImage(sheet,sx,sy,sw,sh,0,0,canvas.width,canvas.height)
+ if(trim)trim(g,canvas.width,canvas.height)
  g.globalCompositeOperation='source-atop'
  const light=g.createLinearGradient(0,0,canvas.width*.65,canvas.height)
  light.addColorStop(0,highlight);light.addColorStop(.52,'#ffffff00')
@@ -264,7 +265,8 @@ function treeGroundShadow(g,p,record=false){
 // Shear around the rooted foot, never slide the tree or animate at Low or when
 // reduced motion is requested. Both sorted and cached scenery share this rule.
 function treeSway(x,y,moving){
- return moving&&quality.value!=='Low'&&pilotMotion()?.027*Math.sin(x*.085+time*1.35+(quality.value==='High'?.48*Math.sin(time*.65+x*.012):0))+.011*Math.cos(time*.7+y):0
+ const now=typeof terrainAmbientTime==='function'?terrainAmbientTime():time, motion=typeof terrainMotion==='function'?terrainMotion():pilotMotion()
+ return moving&&quality.value!=='Low'&&motion?.027*Math.sin(x*.085+now*1.35+(quality.value==='High'?.48*Math.sin(now*.65+x*.012):0))+.011*Math.cos(now*.7+y):0
 }
 function rock(g,x,y,r,p){
  const h=r*(.53+rand()*.63)
@@ -308,17 +310,18 @@ function rushes(g,x,y,r,p,record=false){
  const dx=rand()*2-1,tip=-rand()*.92-.16
  if(tuft&&(j===1||j===4||j===6))tuft.blades.push([dx,tip,j%3===0])
  g.fillStyle=j%3?p[3]:p[4]
- g.beginPath();g.moveTo(-.22,0);g.lineTo(dx,tip);g.lineTo(.18,.1);g.fill()
+ g.beginPath();g.moveTo(-.22,0);g.quadraticCurveTo(dx*.4-.12,tip*.5,dx,tip);g.quadraticCurveTo(dx*.65+.12,tip*.52,.18,.1);g.closePath();g.fill()
+ if(j%3===0){g.fillStyle=p[2]+'70';g.beginPath();g.moveTo(-.06,.02);g.quadraticCurveTo(dx*.51,tip*.61,dx,tip);g.quadraticCurveTo(dx*.35,tip*.51,.04,.06);g.closePath();g.fill()}
  }
  g.restore()
 }
 function grassBreeze(){
- if(quality.value==='Low'||!pilotMotion()||fadingGround||!windTufts.length)return
- const limit=quality.value==='Medium'?18:touchPlots.matches?26:40,right=view.x+640/view.z,bottom=view.y+332/view.z
+ if(quality.value==='Low'||!(typeof terrainMotion==='function'?terrainMotion():pilotMotion())||fadingGround||!windTufts.length)return
+ const now=typeof terrainAmbientTime==='function'?terrainAmbientTime():time,limit=quality.value==='Medium'?18:touchPlots.matches?26:40,right=view.x+640/view.z,bottom=view.y+332/view.z
  const visible=[]
  for(const t of windTufts){
   if(t.x+4<view.x||t.x-4>right||t.y+2<view.y||t.y-5>bottom)continue
-  const wind=.32*Math.sin(time*1.65+t.x*.045+t.y*.018)+.12*Math.sin(time*2.9+t.y*.07)
+  const wind=.32*Math.sin(now*1.65+t.x*.045+t.y*.018)+.12*Math.sin(now*2.9+t.y*.07)
   visible.push([t,wind]);if(visible.length>=limit)break
  }
  if(!visible.length)return
@@ -415,7 +418,12 @@ function courtyard(g,a){
    if(!j){g.beginPath();g.moveTo(xx,yy)}
    else g.lineTo(xx,yy)
    if(j===26){
-    g.strokeStyle=dust+(side?'61':'74');g.lineWidth=r*1.76;g.stroke()
+    // The existing curved driveway/footpath gets a soft worn shoulder,
+    // then a smaller mineral-rich walking surface. Never change its survey.
+    g.strokeStyle=p[0]+'32';g.lineWidth=r*2.28;g.stroke()
+    g.strokeStyle=dust+(side?'38':'53');g.lineWidth=r*1.94;g.stroke()
+    g.strokeStyle=dust+(side?'45':'63');g.lineWidth=r*1.31;g.stroke()
+    g.strokeStyle=p[2]+'12';g.lineWidth=r*.55;g.stroke()
    }
   }
  }
@@ -538,7 +546,7 @@ function courtyard(g,a){
 }
 function settlementLights(a,w){
  if(a.ruin||a.rebuilding||quality.value==='Low'||!lightVisible(a.x,a.y,w*1.15))return
- const moving=pilotMotion(),t=(moving?time:0)+a.x
+ const moving=pilotMotion(),t=(moving?(typeof ambientClock==='function'?ambientClock():time):0)+a.x
  if(a.tower){
  const y=a.y-w*.78,tone=tones[architecture(a)]
  c.save();c.globalAlpha=.72+.12*Math.sin(t*2);c.globalCompositeOperation='screen'
@@ -745,11 +753,12 @@ function battlefieldEffects(){
  }
  }
  c.lineCap='round';c.lineWidth=.48
+ const now=typeof ambientClock==='function'?ambientClock():time
  if(!pilot()&&region.flow&&pilotMotion())for(let j=0;j<24;j++){
- const x=(640+j*73+region.flow*time*5%640)%640
+ const x=(640+j*73+region.flow*now*5%640)%640
  if(crossings.some(v=>Math.abs(v.x-x)<14))continue
- const y=waterY(x)+Math.sin(j*72+time*.6)*3
- const t=Math.max(0,Math.sin(time*2.4+j*72))
+ const y=waterY(x)+Math.sin(j*72+now*.6)*3
+ const t=Math.max(0,Math.sin(now*2.4+j*72))
  c.globalAlpha=t*.9;c.strokeStyle='#e2ffff';c.beginPath()
  c.moveTo(x-2*t,y);c.lineTo(x+2*t,y);c.moveTo(x,y-t);c.lineTo(x,y+t);c.stroke()
  }
@@ -773,50 +782,86 @@ function fishSite(cycle){
  }
  return null
 }
-// Four registered 256px cells. Project their alpha once, off the draw path.
+// Cached articulation from the original painted 256px cells. All sampled
+// pixels come from sky-drake.webp; no recolouring or replacement artwork.
 const skyDrake=new Image()
-let skyShade
-skyDrake.onload=()=>{
- const sheet=document.createElement('canvas')
- sheet.width=sheet.height=256
- const g=sheet.getContext('2d')
- g.drawImage(skyDrake,0,0,256,256)
- g.globalCompositeOperation='source-in'
- g.fillStyle='#14202a';g.fillRect(0,0,256,256)
- skyShade=sheet
+let skyShade,skyFlight
+const drakeFrameCount=16
+function drakePose(beat){
+ const cycle=((beat%1)+1)%1,flap=Math.cos(cycle*2*Math.PI),lag=Math.sin(cycle*2*Math.PI)
+ return {flap,lag,wingScale:.17+.83*Math.abs(flap),pitch:.035*lag,head:-.04*lag,tail:.045*Math.sin(cycle*2*Math.PI-.65),leg:.065*Math.sin(cycle*2*Math.PI+.4)}
 }
+function drakeSilhouette(g,cell,polygon,px,py,tx,ty,angle=0,sx=1,sy=1){
+ g.save();g.translate(tx,ty);g.rotate(angle);g.scale(sx,sy);g.translate(-px,-py)
+ g.beginPath();g.moveTo(polygon[0],polygon[1]);for(let k=2;k<polygon.length;k+=2)g.lineTo(polygon[k],polygon[k+1]);g.closePath();g.clip()
+ g.drawImage(skyDrake,(cell%2)*256,(cell>>1)*256,256,256,0,0,256,256);g.restore()
+}
+function paintDrakePose(g,p){
+ // The two wings use their original upstroke/underside textures, with
+ // continuously folded membrane span around a shared shoulder. The body
+ // parts overlap at joints so the tail and neck never detach at frame changes.
+ const down=p.flap<0,cell=down?2:0,wing=p.wingScale
+ g.save();g.translate(145,164);g.rotate(p.pitch);g.translate(-145,-164)
+ if(down){
+  drakeSilhouette(g,cell,[151,143,191,151,226,174,228,228,205,251,146,253,137,190],161,155,161,150,-.035*p.lag,1,wing)
+  drakeSilhouette(g,cell,[47,165,113,160,143,133,164,147,178,180,158,242,99,255,42,247],153,165,151,153,.035*p.lag,1,wing)
+ }else{
+  drakeSilhouette(g,cell,[139,0,204,0,207,96,189,115,169,153,148,166,135,105],161,149,161,150,-.035*p.lag,1,wing)
+  drakeSilhouette(g,cell,[31,0,145,0,171,56,169,102,157,150,141,169,125,155,104,144,36,116],149,154,151,153,.035*p.lag,1,wing)
+ }
+ // Tail, tucked feet, torso, and head use the same gliding source. Their
+ // overlapping roots remain inside the central painted body at all poses.
+ drakeSilhouette(g,2,[0,144,103,145,133,135,144,160,140,183,0,188],126,164,126,164,p.tail)
+ drakeSilhouette(g,1,[108,163,168,162,183,180,170,201,109,203],144,174,144,174,p.leg)
+ drakeSilhouette(g,1,[101,153,128,142,146,135,165,146,182,139,203,149,197,173,170,186,126,183,103,176],146,164,146,164)
+ drakeSilhouette(g,2,[166,150,180,125,194,105,217,106,253,124,256,150,225,151,209,148,202,166,180,182,170,174],181,160,181,160,p.head)
+ g.restore()
+}
+function bakeDrakeFlight(){
+ const art=document.createElement('canvas'),shade=document.createElement('canvas')
+ art.width=art.height=shade.width=shade.height=1024
+ const g=art.getContext('2d')
+ for(let f=0;f<drakeFrameCount;f++){
+  g.save();g.translate((f%4)*256,(f>>2)*256);g.beginPath();g.rect(0,0,256,256);g.clip();paintDrakePose(g,drakePose(f/drakeFrameCount));g.restore()
+ }
+ const shadow=shade.getContext('2d');shadow.drawImage(art,0,0);shadow.globalCompositeOperation='source-in';shadow.fillStyle='#14202a';shadow.fillRect(0,0,1024,1024)
+ skyFlight=art;skyShade=shade
+ if(typeof loop==='function')loop.still=false
+}
+skyDrake.onload=bakeDrakeFlight
 // Alternate species rather than scheduling a second wildlife loop.
 function skyPass(){
+ const now=typeof ambientClock==='function'?ambientClock():time
  if(quality.value==='Low'||!pilotMotion())return
  const start=23+level%7*3,period=67+faction%3*5
- const phase=wildlifePhase(time,start,period*2,13)
+ const phase=wildlifePhase(now,start,period*2,13)
  if(phase<0)return
  if(!skyDrake.src){skyDrake.src='assets/models/scenery/sky-drake.webp';return}
- if(!skyShade)return
+ if(!skyShade||!skyFlight)return
  const dir=(level+faction)%2?1:-1,x=320+dir*(704*phase-352)
- const y=72+16*Math.sin(phase*Math.PI)+2*Math.sin(time*2.4)
+ const y=72+16*Math.sin(phase*Math.PI)+2*Math.sin(now*2.4)
  if(x+26<view.x||x-26>view.x+640/view.z||y+56<view.y||y-24>view.y+332/view.z)return
- // The body is anchored at (50%,64%) in every cell. A longer upstroke
- // hold lets the dragon glide without stretching its proportions.
- const beat=(phase*13*.94)%1
- const frame=beat<.32?0:beat<.49?1:beat<.73?2:3
- const sx=(frame%2)*256,sy=frame>=2?256:0
+ const beat=(phase*13*.94)%1,frame=Math.floor(beat*drakeFrameCount)%drakeFrameCount
+ const sx=(frame%4)*256,sy=(frame>>2)*256
  c.save();c.translate(x,y);c.scale(dir,1)
  c.globalAlpha=.22
- c.drawImage(skyShade,sx/2,sy/2,128,128,dir*8-20,19,40,25)
+ c.drawImage(skyShade,sx,sy,256,256,dir*8-20,19,40,25)
  c.globalAlpha=.97
- c.drawImage(skyDrake,sx,sy,256,256,-23,-29,46,46)
+ c.drawImage(skyFlight,sx,sy,256,256,-23,-29,46,46)
+ // Optional achievements hook receives the exact actually painted crop.
+ if(typeof rememberDragonPaint==='function')rememberDragonPaint(skyFlight,sx,sy,256,256,x,y,-23,-29,46,46,dir)
  c.restore()
 }
 function wildlifeArt(){
+ const now=typeof ambientClock==='function'?ambientClock():time
  if(quality.value==='Low'||!pilotMotion())return
  const visible=(x,y,r)=>x+r>=view.x&&x-r<=view.x+640/view.z&&y+r>=view.y&&y-r<=view.y+332/view.z
  c.save()
  // A fish appears at most once in forty-odd seconds, in the water only.
  // Ripple and droplets stay on the water even while the fish arcs over it.
- const wait=14+level%4*4,period=41+faction%3*3,fish=wildlifePhase(time,wait,period,1.4)
+ const wait=14+level%4*4,period=41+faction%3*3,fish=wildlifePhase(now,wait,period,1.4)
  if(fish>=0&&region.flow){
-  const p=fishSite(Math.floor((time-wait)/period)),dir=Math.sign(region.flow)
+  const p=fishSite(Math.floor((now-wait)/period)),dir=Math.sign(region.flow)
   if(p&&visible(p.x,p.y,25)){
    const start=p.x-dir*6,end=p.x+dir*9,x=start+(end-start)*fish,y=waterY(x)-8.8*Math.sin(fish*Math.PI)
    const splash=(at,phase)=>{
@@ -834,11 +879,11 @@ function wildlifeArt(){
  }
  // An occasional distant bird crosses the upper part of the battlefield.
  const periodBird=67+faction%3*5
- const bird=wildlifePhase(time,23+level%7*3+periodBird,periodBird*2,7.2)
+ const bird=wildlifePhase(now,23+level%7*3+periodBird,periodBird*2,7.2)
  if(bird>=0){
   const dir=(level+faction)%2?1:-1,x=320+dir*(-352+704*bird),y=29+8*Math.sin(bird*Math.PI)+2.5*Math.sin(bird*11+level)
   if(visible(x,y,9)){
-   const flap=1.35+2.25*Math.sin(time*8.2)
+   const flap=1.35+2.25*Math.sin(now*8.2)
    c.save();c.translate(x,y);c.scale(dir,1);c.globalAlpha=.84
    c.fillStyle='#273341';c.beginPath();c.moveTo(3.6,.2);c.quadraticCurveTo(1,-1.05,-1.9,-.45)
    c.lineTo(-6,-flap);c.quadraticCurveTo(-3.4,1.65,-.55,.7)
@@ -849,7 +894,7 @@ function wildlifeArt(){
  c.restore()
 }
 function eveningLights(){
- const sky=sceneLighting(time,pilotMotion()),dusk=sky.dusk,t=sky.clock
+ const sky=sceneLighting(typeof ambientClock==='function'?ambientClock():time,pilotMotion()),dusk=sky.dusk,t=sky.clock
  if(dusk<.06||quality.value==='Low')return
  c.save();c.globalCompositeOperation='screen'
  for(const a of nodes){
@@ -1008,6 +1053,7 @@ function abandonedHomes(g,trees){
     lanes.some(l=>l.some(q=>dist(p,q)<ROAD*.5+14)))continue
    occupied.push(p);left--
    const nation=subduedBiomeAt(x,y),palette=geology[nation]
+   sceneryRootContact(g,x,y,19,7,nation,false)
    softSpot(g,x,y,10,4,'#291f18b0')
    g.save();g.translate(x,y)
    const size=.49+rand()*.16
@@ -1031,7 +1077,9 @@ function abandonedHomes(g,trees){
    for(let j=0;j<3;j++){
     const u=notch+j*2-3
     g.strokeStyle=j===1?'#866342':'#39291d';g.lineWidth=1.1
-    g.beginPath();g.moveTo(u,-5);g.lineTo(u+rand()*6-3,-10-rand()*5);g.stroke()
+    const endX=u+rand()*6-3,endY=-10-rand()*5
+    g.beginPath();g.moveTo(u,-5);g.lineTo(endX,endY);g.stroke()
+    g.strokeStyle='#c2a17b60';g.lineWidth=.25;g.beginPath();g.moveTo(u-.37,-5);g.lineTo(endX-.32,endY);g.stroke()
    }
    for(let j=0;j<14;j++)rock(g,rand()*25-12,rand()*4-1,.55+rand()*1.5,palette)
    g.restore()
@@ -1147,11 +1195,12 @@ function farmField(g,n,x,y,flip,record){
  }
 }
 function farmBreeze(){
- if(quality.value==='Low'||!pilotMotion()||fadingGround)return
+ if(quality.value==='Low'||!(typeof terrainMotion==='function'?terrainMotion():pilotMotion())||fadingGround)return
+ const now=typeof terrainAmbientTime==='function'?terrainAmbientTime():time
  c.save();c.globalAlpha=.56
  for(const p of farmBreezeTufts){
   if(!lightVisible(p.x,p.y,4))continue
-  const t=farmCropTip(p.x,p.y,p.h,time)
+  const t=farmCropTip(p.x,p.y,p.h,now)
   c.fillStyle=cropTones[p.realm][2];c.beginPath();c.ellipse(t.x,t.y,.14,.26,-.18,0,7);c.fill()
  }
  c.restore()

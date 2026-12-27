@@ -27,6 +27,7 @@ with sync_playwright() as pw:
         page.evaluate("menuMotion.value='on'")
         page.click('#start')
         page.locator('.flag').first.click()
+        page.evaluate('wildChronicle.open(0,showWorld,true)')
         page.wait_for_selector('#awakening:not([hidden]) .scene img')
         page.locator('#awakening .scene img').first.click()
         assert page.locator('#awakening .folio > article p').inner_text()

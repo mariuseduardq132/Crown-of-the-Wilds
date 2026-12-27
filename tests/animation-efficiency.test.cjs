@@ -36,6 +36,17 @@ test('battle animation stops completely on menus, background tabs and inert stor
  h.show(false);assert.equal(h.queue.size,0)
  assert.equal(h.fpsWrites(),0,'hidden meter does not update DOM')
 })
+test('ambient phase advances before first recruit, independent of speed; pauses and hidden time contribute nothing',()=>{
+ const h=frameHarness(),phase=()=>vm.runInContext('ambientClock()',h.ctx)
+ h.ctx.run=false;h.ctx.rate=4;h.show(true);h.step(16.7);h.step(33.4)
+ const first=phase();assert(first>.03&&first<.05);assert.equal(h.ticks.length,0)
+ h.ctx.run=true;h.step(50.1);assert(Math.abs(phase()-first-.0167)<.001);assert(h.ticks.reduce((a,b)=>a+b,0)>.05)
+ h.ctx.paused=true;h.step(67);const frozen=phase();h.step(1000);assert.equal(phase(),frozen)
+ h.ctx.paused=false;h.ctx.options.open=true;h.step(1017);assert.equal(phase(),frozen)
+ h.ctx.options.open=false;h.hidden(true);h.clock(90000);h.hidden(false);h.step(90017);assert(phase()-frozen<.03)
+ h.ctx.pilotMotion=()=>false;const off=phase();h.step(90034);assert.equal(phase(),off)
+ vm.runInContext('resetAmbientClock()',h.ctx);assert.equal(phase(),0)
+})
 test('detailed sprite LRU eviction uses tracked bytes and never scans overview entries',()=>{
  const ctx=vm.createContext({Image:class{},document:{},Map,Set})
  const s=read('js/legions.js');vm.runInContext(s.slice(0,s.indexOf('const marchArt')),ctx)

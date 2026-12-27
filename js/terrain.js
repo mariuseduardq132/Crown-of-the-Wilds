@@ -79,6 +79,7 @@ function placeGates(){
 }
 
 function plan(resumeSaved=false){
+ if(typeof resetTerrainAmbient==='function')resetTerrainAmbient()
  region=session==='Story'?regionAt(level,faction):{flow:1}
  groundBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
  channel=null;woodPlan=null;tributaryPlan=null;riverClimate=riverStops=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
@@ -582,7 +583,7 @@ function landscape(){
  const g=ground.getContext('2d',{willReadFrequently:true});g.scale(ground.width/640,ground.height/332);paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true)
  if(pilot())propCache.clear()
  roadPaint(g)
- guardianTrailArt(g)
+ guardianTrailArt(g);if(typeof state!=='undefined'&&state?.wolves)guardianTrailArt(g,state.wolves)
  // Camera scale must not recreate the ground's color, road strokes or
  // grain. Preserve this canonical underlay before native scenery is added.
  // Low never needs the second surface or settled viewport tile.
@@ -610,7 +611,17 @@ function roadSurface(g){
  pattern.setTransform(new DOMMatrix().scale(4))
  return pattern
 }
+// Paint only dry approaches: the existing continuous road/navigation lane
+// still passes across its bridge; dirt must not shine through the shallows.
+function clipRoadDryLand(g){
+ if(!region.flow)return
+ g.beginPath();g.rect(0,0,640,332)
+ for(let x=0;x<=640;x+=2){const y=waterY(x)+Math.sin(x*.31)*.39-lakeWidth(x)-5.8;x?g.lineTo(x,y):g.moveTo(x,y)}
+ for(let x=640;x>=0;x-=2)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39+lakeWidth(x)+5.8)
+ g.closePath();g.clip('evenodd')
+}
 function roadPaint(g){
+ g.save();clipRoadDryLand(g)
  seed=413+97*level+faction
  g.lineJoin=g.lineCap='round'
  const surface=roadSurface(g)
@@ -768,6 +779,7 @@ function roadPaint(g){
  }
  for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*lane.length)];const soil=geology[subduedBiomeAt(q.x,q.y)];g.fillStyle=soil[n%2?1:2]+(n%2?'34':'58');groundFleck(g,q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6,n)}
  }
+ g.restore()
 }
 const goods=new Image()
 goods.onload=()=>{dirty=true;if(!game.hidden)ui()}
@@ -978,7 +990,7 @@ function decorate(g,detail=false){
  for(const p of props){
  const y=p.y+p.w*.33
  if(!detail)forest[indexAt({x:p.x,y})]=1
- if(p.cluster)softSpot(g,p.x,y,p.w*.78,p.w*.37,geology[p.biome][3]+'88')
+ if(p.cluster)softSpot(g,p.x,y,p.w*.78,p.w*.37,geology[p.biome][0]+'34')
  }
  seed=227+level*41+faction
  scatterStone(g,props,detail)
@@ -1017,33 +1029,22 @@ function decorate(g,detail=false){
  if(!detail&&typeof prepareProceduralWater==='function'){prepareProceduralWater();prepareProceduralLava()}
  let shade=g.createRadialGradient(320,160,130,320,160,370);shade.addColorStop(0,'#251e3000');shade.addColorStop(1,'#251e3099');g.fillStyle=shade;g.fillRect(0,0,640,332)
 }
-const spells=['Royal Blessing','Frost Prison','Sandstorm','Void Rift']
-const spellTips=['Restore 14 HP to nearby allies and settlements','Freeze enemy soldiers for 6 seconds','Poison nearby enemies and damage their walls','Strike enemy soldiers and drain garrisons']
+const spells=['Royal Blessing','Frost Prison','Sandstorm','Soul Binding']
+const spellTips=['Restore 14 HP to nearby allies and settlements','Freeze enemy soldiers for 4 seconds','Poison nearby enemies and damage their walls','Convert ordinary enemy soldiers']
 let readyAt=0,casting=false,pointer=null,wave=null
 function spellUI(){
  const left=Math.max(0,Math.ceil(readyAt-time))
- const spell=renderAbility(magic,'spell'+faction,spells[faction],spellTips[faction],18,left,end||paused||(!casting&&(left>0||stock[1]<18)),casting,state.branch==2&&state.mastery?16:22)
+ const spell=renderAbility(magic,'spell'+faction,spells[faction],nationalDescription(faction,nationalRank(faction)),NATIONAL_MANA,left,end||paused||(!casting&&(left>0||stock[1]<NATIONAL_MANA)),casting,nationalCooldown(),nationalRank(faction))
  if(magic.getAttribute('aria-pressed')!==String(casting))magic.setAttribute('aria-pressed',String(casting))
  updateSquadAbility()
  if(casting)hint.textContent=spell.label+' · '+spell.description+' · '+(abilityLanguage()?'Atinge zona țintă':'Tap a target area')
 }
 magic.onclick=()=>{if(magic.disabled)return;transfer=false;casting=!casting;ui()}
 function cast(p){
- if(time<readyAt||stock[1]<18||paused||end)return
- const targets=[...team,...nodes].filter(a=>dist(a,p)<=48&&([0,5,6].includes(faction)?a.o===1:a.o>1))
- if(!targets.some(a=>faction==4?a.castle!=null:[1,6,7].includes(faction)?a.hp!=null:true)){hint.textContent='No valid targets here. '+spellTips[faction];return}
- run=true;cue(1);stock[1]-=18;readyAt=time+(state.branch==2&&state.mastery?16:22);wave={...p,start:time,key:"spell"+faction,radius:48};casting=false
- for(let a of targets){
- if(faction==4&&a.castle!=null)a.n=Math.max(.5,a.n-15)
- if(faction==5&&a.hp!=null){a.hp=Math.min(a.max,a.hp+10);a.slow=a.frozen=a.poison=0}
- if(faction==5&&a.castle!=null)a.n=Math.min(a.cap,a.n+7)
- if(faction==6&&a.hp!=null)a.haste=time+10
- if(faction==7&&a.hp!=null){a.hp-=7;a.frozen=time+2}
- if(faction==0){if(a.hp!=null)a.hp=Math.min(a.max,a.hp+14);else a.n=Math.min(a.cap,a.n+14)}
- if(faction==1&&a.hp!=null)a.frozen=time+6
- if(faction==2){if(a.hp!=null)a.poison=7;else a.n=Math.max(.5,a.n-8)}
- if(faction==3){if(a.hp!=null)a.hp-=10;else a.n=Math.max(.5,a.n-5)}
- }
+ if(time<readyAt||stock[1]<NATIONAL_MANA||paused||end)return
+ const rank=nationalRank(faction)
+ if(!applyNationalPower(faction,1,rank,p)){hint.textContent=(faction===3&&nationalConversionCapacity(faction,1)<=0?(abilityLanguage()?'Limita de trupe a fost atinsă. ':'Army capacity reached. '):(abilityLanguage()?'Nicio țintă validă. ':'No valid targets here. '))+nationalDescription(faction,rank);return}
+ run=true;cue(1);stock[1]-=NATIONAL_MANA;readyAt=time+nationalCooldown();wave={...p,start:time,key:"spell"+faction,radius:NATIONAL_RADIUS};casting=false
  ui()
 }
 function cursor(e){const q=local(e);return {x:view.x+q.x/view.z,y:view.y+q.y/view.z}}
@@ -1077,11 +1078,12 @@ function tactics(){
  }
  }
  if(selected&&!grouping){c.strokeStyle='#fff9';c.beginPath();c.arc(selected.x,selected.y,selected.range,0,7);c.stroke()}
- if(!casting&&wave&&time-wave.start<1)drawAbilityField(c,wave,wave.key||'spell'+faction,false,time-wave.start,view.z,quieterMotion.matches,quality.value==='Low',wave.radius||48)
+ if(!casting&&wave&&time-wave.start<1)drawAbilityField(c,wave,wave.key||'spell'+faction,false,time-wave.start,view.z,!pilotMotion(),quality.value==='Low',wave.radius||48)
+ drawNationalWaves(c,view.z,!pilotMotion(),quality.value==='Low')
  c.restore()
 }
 // The targeting guide is UI, not hidden-unit information; draw it over the fog.
-function abilityTargetPreview(){if(casting&&pointer)drawAbilityField(c,pointer,'spell'+faction,true,0,view.z,quieterMotion.matches,quality.value==='Low',48)}
+function abilityTargetPreview(){if(casting&&pointer)drawAbilityField(c,pointer,'spell'+faction,true,0,view.z,!pilotMotion(),quality.value==='Low',48)}
 function draw(){
  refreshLands()
  const ratio=screenRatio()
@@ -1093,7 +1095,8 @@ function draw(){
  c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);if(pilot())drawPilotGround(scale)
  else drawZoomGround(scale)
  revealLand()
- if(typeof paintProceduralLava==='function')paintProceduralLava(c,time)
+ if(typeof paintProceduralLava==='function')paintProceduralLava(c,terrainAmbientTime())
+ rainPuddles(terrainAmbientTime())
  if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
  c.imageSmoothingQuality=quality.value.toLowerCase()
  grassBreeze();farmBreeze()
@@ -1102,8 +1105,8 @@ function draw(){
  c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
  const prior=previousVisualBiomeAt(x,y+w*.33)
  if(prior!=null&&prior!==p.biome){const t=conquestVisualProgress();c.globalAlpha=1-t;treeArt(c,{...p,biome:prior},true);c.globalAlpha=t;treeArt(c,p,true)}else treeArt(c,p,true);c.restore()}
- cloudPass();groundMistPass();sunAndRiver();skyPass();tactics();destinationArt();drawPlots();guardianArt()
- drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();abilityTargetPreview();selectionBox();if(trainingContext)guideLight()}
+ cloudPass();groundMistPass();sunAndRiver();skyPass();tactics();destinationArt();drawPlots();guardianArt();if(typeof state!=='undefined'&&state?.wolves)guardianArt(state.wolves)
+ drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();abilityTargetPreview();selectionBox();if(trainingContext||typeof campaignGuide!=='undefined'&&campaignGuide)guideLight()}
 function portrait(g,i,x,y,w,realmArt=false){
  if(realmArt&&typeof drawWildsArt==='function'&&drawWildsArt(g,wildsArtColumn(i),3,x,y,w))return
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
@@ -1153,6 +1156,13 @@ function waterBandPath(g,half,expansion=1){
  }
  for(let x=640;x>=0;x--)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39+lakeWidth(x)*expansion+half)
  g.closePath()
+}
+// Conservative whole-silhouette dry clearance, including the upper extent
+// of the projected stone and the sloped channel under its horizontal width.
+function dryBankStoneY(x,y,r,side){
+ let edge=side>0?-Infinity:Infinity
+ for(const dx of [-r,-r*.5,0,r*.5,r]){const xx=x+dx,bank=waterY(xx)+Math.sin(xx*.31)*.39+side*(lakeWidth(xx)+6.2);edge=side>0?Math.max(edge,bank):Math.min(edge,bank)}
+ return side>0?Math.max(y,edge+r*1.5):Math.min(y,edge-r*.38)
 }
 function river(g){
  g.save()
@@ -1208,9 +1218,9 @@ function river(g){
  let x=rand()*640,y=waterY(x),r=rand()
  if(r<.76){
  let side=rand()<.5?1:-1,d=side*(lakeWidth(x)+5+rand()*3.2)
- const stone=geology[subduedBiomeAt(x,y+d)]
+ const dry=dryBankStoneY(x,y+d,1.4,side),stone=geology[subduedBiomeAt(x,dry)]
  g.fillStyle=stone[i%5===0?2:i%3===0?1:0]+'92'
- g.beginPath();g.ellipse(x,y+d,.28+rand()*1.1,.2+rand()*.65,Math.sin(i*3.9),0,7);g.fill()
+ g.beginPath();g.ellipse(x,dry,.28+rand()*1.1,.2+rand()*.65,Math.sin(i*3.9),0,7);g.fill()
  }else{
  let d=(rand()-.5)*(8+2*lakeWidth(x)),len=rand()*6+.6
  g.beginPath();g.moveTo(x,y+d);g.lineTo(x+len,waterY(x+len)+d)
@@ -1229,9 +1239,11 @@ function river(g){
   g.strokeStyle='#cff9df9c';g.lineWidth=.36
   g.beginPath();g.ellipse(x,bank-side*1.4,size*1.6,size*.56,0,side>0?3.4:.3,side>0?6:2.9);g.stroke()
  }
- rock(g,x,bank,size,p)
- rock(g,x+size*1.3,bank+.35,size*.52,p)
- if(!onRoadAt(x,bank+side*3))rushes(g,x-1,bank+side*1.3,size*1.45,p)
+ const dry=dryBankStoneY(x,bank,size,side),realm=subduedBiomeAt(x,dry)
+ if(size>=1.8&&crags.naturalWidth){rand();rand();basalt(g,x,dry,size*2.25,realm)}else rock(g,x,dry,size,geology[realm])
+ const sub=size*.52,sx=x+size*1.3,sy=dryBankStoneY(sx,dry+.35,sub,side)
+ rock(g,sx,sy,sub,geology[subduedBiomeAt(sx,sy)])
+ if(!onRoadAt(x,dry+side*3))rushes(g,x-1,dry+side*1.3,size*1.45,geology[realm])
  g.strokeStyle='#d5fff3bb';g.lineWidth=.42
  g.beginPath();g.moveTo(x-3,y+side*(4+lakeWidth(x-3)))
  g.quadraticCurveTo(x,y+side*(2.7+lakeWidth(x)),x+4,waterY(x+4)+side*(4.2+lakeWidth(x+4)));g.stroke()
@@ -1244,7 +1256,12 @@ realmPlots.src='assets/models/buildings/realm-plots.webp'
 
 // Visual pilot: Down, chapter I, fifth mission only. All motion uses simulation time.
 const pilot=()=>session==='Story'&&level===4&&faction===0
-const pilotMotion=()=>!quieterMotion.matches&&!document.documentElement.classList.contains('stillMenus')
+// One effective preference for Canvas and CSS: explicit On overrides the OS,
+// System follows it, Off suppresses presentation motion only.
+const pilotMotion=()=>{
+ const preference=document.getElementById('menuMotion')?.value||'system'
+ return preference==='on'||preference==='system'&&!quieterMotion.matches
+}
 // Resolution, particles and cache policy are visual only. Keep the simulation
 // step and the user's independent frame cap identical on every preset.
 function screenRatio(){
@@ -1286,6 +1303,8 @@ function paintZoomScenery(g){
   g.imageSmoothingQuality=quality.value.toLowerCase()
   g.drawImage(groundBase,0,0,640,332)
   g.imageSmoothingQuality='high'
+  if(typeof paintNativeSoilDetail==='function')paintNativeSoilDetail(g)
+  if(typeof paintNativeRoadDetail==='function')paintNativeRoadDetail(g)
   decorate(g,true)
  }finally{seed=saved}
 }
@@ -1389,9 +1408,10 @@ function propFrame(id,size,paint){
 function drawSpan(p){
  if(!stoneBridge.naturalWidth)return
  const size=quality.value==='Low'?128:view.z<1.6?192:touchPlots.matches?384:512
- const span=propFrame('span',size,g=>{
+ const biomes=bridgeBiomePair(p.x,p.y)
+ const span=propFrame('span:'+biomes.join(':'),size,g=>{
   g.scale(size/80,size/80)
-  bridge(g,0,0,p.angle,false)
+  bridge(g,0,0,p.angle,false,biomes)
  })
  bridgeBankContact(c,p.x,p.y,p)
  c.drawImage(span,p.x-40,p.y-40,80,80)
@@ -1412,44 +1432,44 @@ function paintProp(p,list,moving,c=ctx){
  }
  else{
   c.translate(x,foot)
-  if(moving)c.transform(1,0,treeSway(x,p.y,moving),1,0,0)
+  if(moving||c===ctx&&terrainMotion())c.transform(1,0,treeSway(x,p.y,true),1,0,0)
   blend(biome=>{const row=flora[biome],id=row[Math.floor(x*19+p.y*23+10000)%row.length];const tree=propFrame('t'+id+':'+biome,size,g=>{g.translate(0,size*.48);treeArt(g,{...p,biome,w:size},true)});c.drawImage(tree,-w/2,-w*.98,w,w)})
  }
  c.restore()
 }
-function currentArt(){
- if(typeof paintProceduralWater==='function')paintProceduralWater(c,time)
+function currentArt(now=terrainAmbientTime()){
+ if(typeof paintProceduralWater==='function')paintProceduralWater(c,now)
  const small=touchPlots.matches||quality.value==='Medium',n=quality.value==='Medium'?22:small?40:65
  c.lineCap='round'
  const flow=region.flow
  if(flow)for(let i=0;i<n;i++){
-  const x=(640+i*93+flow*time*(6+i%4)%640)%640
+  const x=(640+i*93+flow*now*(6+i%4)%640)%640
   const len=2.4+i%6,dir=Math.sign(flow)
   if(x<8||x>632||x+12<view.x||x-12>view.x+640/view.z||crossings.some(v=>Math.abs(v.x-x)<19))continue
   const fraction=.79*Math.sin(i*37)
-  c.globalAlpha=.16+.20*(1+Math.sin(i+time*1.8))
+  c.globalAlpha=.16+.20*(1+Math.sin(i+now*1.8))
   c.strokeStyle=i%4?'#b9f1e8':'#e7fffc';c.lineWidth=i%4?.44:.68
   c.beginPath();c.moveTo(x,waterY(x)+fraction*(3.9+lakeWidth(x)))
   for(let j=1;j<=3;j++){
    const u=x+dir*len*j/3
-   c.lineTo(u,waterY(u)+fraction*(3.9+lakeWidth(u))+.25*Math.sin(j+time*2))
+   c.lineTo(u,waterY(u)+fraction*(3.9+lakeWidth(u))+.25*Math.sin(j+now*2))
   }
   c.stroke()
   if(!small&&i%4===0){
    c.globalAlpha*=.5;c.lineWidth=.35
-   c.beginPath();c.ellipse(x,waterY(x),1.7+Math.sin(i+time*2)*.6,.59,0,.2,2.95);c.stroke()
+   c.beginPath();c.ellipse(x,waterY(x),1.7+Math.sin(i+now*2)*.6,.59,0,.2,2.95);c.stroke()
   }
  }
  c.fillStyle='#edffff';c.strokeStyle='#d5fff9';c.lineWidth=.52
  for(const p of crossings)for(let i=0;i<(small?9:18);i++){
-  const t=(time*.76+i*.618)%1,x=p.x+region.flow*(13+10*t)
+  const t=(now*.76+i*.618)%1,x=p.x+region.flow*(13+10*t)
   c.globalAlpha=.75*Math.sin(t*Math.PI)
   c.beginPath();c.ellipse(x,waterY(x)+(i%2?1:-1)*(2+i%4*.8+Math.sin(i+t*5)),.55+t,.46,0,0,7);c.fill()
  }
  // Narrow wakes pull away from the piers on the downstream side.
  for(const p of crossings)for(const side of [-1,1]){
   for(let i=0;i<(small?2:4);i++){
-   const t=(time*.65+i*.25)%1
+   const t=(now*.65+i*.25)%1
    const x=p.x+region.flow*(14+13*t),d=side*(2.3+1.6*t)
    c.globalAlpha=.6*Math.sin(t*Math.PI)
    c.beginPath();c.moveTo(x,waterY(x)+d)
@@ -1460,11 +1480,12 @@ function currentArt(){
    c.stroke()
   }
  }
- if(flow&&quality.value!=='Low'&&pilotMotion())tributaryCurrents(c,tributaryPlan,time,small,quality.value==='Medium',lightVisible)
+ if(flow&&quality.value!=='Low'&&terrainMotion())tributaryCurrents(c,tributaryPlan,now,small,quality.value==='Medium',lightVisible)
+ lakeGlints(now);floatingLogArt(now)
  if(!pilot())return
  // Wind follows existing road samples, never the simulation random stream.
  for(let i=0;i<lanes.length;i+=small?3:2){
-  const t=(time*.26+i*.37)%1,p=lanes[i][31]
+  const t=(now*.26+i*.37)%1,p=lanes[i][31]
   if(Math.abs(p.y-waterY(p.x))<20||subduedBiomeAt(p.x,p.y)!==0)continue
   c.globalAlpha=.8*Math.sin(t*Math.PI);c.fillStyle=i%4?'#aab545':'#d99b37'
   c.beginPath();c.ellipse(p.x-14+28*t,p.y-8+16*t+2*Math.sin(t*12),1.35,.58,t*7,0,7);c.fill()
@@ -1475,6 +1496,7 @@ function currentArt(){
 // A single cached, feathered silhouette per layer. Its drift follows the game clock.
 const cloudLevels=new Set([1,4,8,12,16,19,22])
 function cloudPass(){
+ const now=typeof ambientClock==='function'?ambientClock():time
  if(session!=='Story'||quality.value==='Low'||!pilotMotion())return
  const windy=cloudLevels.has(level),medium=quality.value==='Medium',count=windy?(medium?2:3):(medium?1:2)
  const shape=(key,color)=>propFrame(key,192,g=>{
@@ -1487,8 +1509,8 @@ function cloudPass(){
  const shade=shape('cloud-shadow','#18203a'),mist=shape('cloud-light','#fffbec')
  c.save()
  for(let i=0;i<count;i++){
-  const x=(level*47+i*343+time*((windy?4:2.9)+i*.86))%1020-190
-  const y=55+i*103+Math.sin(time*.057+i+level)*28
+  const x=(level*47+i*343+now*((windy?4:2.9)+i*.86))%1020-190
+  const y=55+i*103+Math.sin(now*.057+i+level)*28
   const w=265+39*i
   if(x+w*.6<view.x||x-w*.6>view.x+640/view.z)continue
   c.globalAlpha=windy?.23:.18;c.drawImage(shade,x-w*.5+16,y-w*.29+9,w,w*.58)

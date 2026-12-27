@@ -46,7 +46,7 @@ with sync_playwright() as pw:
      for(let k=0;k<4&&squadCount()<squadLimit();k++){
       if(retry&&a.tier>=2&&stock[0]>=180)levy(2)
       else if(retry&&a.castle&&stock[0]>=120)levy(1)
-      else if(a.tower)recruit(0)
+      else if(a.tower)recruit(5)
       else levy(a.castle&&k%2?1:0)
      }
      const army=team.filter(u=>u.o===1&&u.hp>0&&!nodes[u.inside]?.rebuilding&&u.dest!==target)

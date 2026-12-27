@@ -12,7 +12,7 @@ test('menu motion tier follows quality, system reduced motion and explicit off w
  quality.value='Medium';sync();assert.deepEqual([...classes],['menuMotionMedium']);
  quality.value='Low';sync();assert.equal(classes.size,0);
  quality.value='High';motion.matches=true;sync();assert.equal(classes.size,0);
- setting.value='on';sync();assert.equal(classes.size,0);
+ setting.value='on';sync();assert.deepEqual([...classes],['menuMotionHigh']);
  motion.matches=false;setting.value='off';sync();assert.equal(classes.size,0);
 });
 test('cinematic overlays are finite, high-only, composited and cannot intercept controls',()=>{
@@ -21,5 +21,5 @@ test('cinematic overlays are finite, high-only, composited and cannot intercept 
  assert.match(css,/@keyframes menuRadiance\{[^\n]*transform:[^\n]*opacity:/);
  const block=css.slice(css.indexOf('/* Menu motion pass'));
  assert.doesNotMatch(block,/animation:[^;}]*infinite|backdrop-filter:|filter:blur|transition:all/);
- assert.match(block,/prefers-reduced-motion:reduce/);
+ assert.match(block,/\.stillMenus[\s\S]*animation:none!important/);
 });

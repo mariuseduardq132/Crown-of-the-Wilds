@@ -6,8 +6,8 @@ function harness(values=[0,0,0,0],realm=0,owned=true){
  const continents={children:[{classList:classes()},{classList:classes()}]},opened=[]
  const document={createElement(){let html='';const attrs={};return {classList:classes(),style:{},attrs,setAttribute(k,v){attrs[k]=v},get innerHTML(){return html},set innerHTML(value){html=value.replace(/class=portrait/g,'class="portrait"')}}}}
  const code=source.slice(source.indexOf('function wildsCampaignLocked('),source.indexOf('function missionLabel(j)'))
- const draw=new Function('progress','factions','tones','shades','flags','continents','document','expansion','wildChronicle','warmRealm','screenOf','campaigns','pageRealm','tr','let faction=0;const showWorld=()=>{};'+code+';return selectRealm;')
- const select=draw(progress,factions,tones,shades,flags,continents,document,{owned:()=>owned},{open:()=>opened.push(1)},()=>{},()=>{},null,realm,s=>s)
+ const draw=new Function('progress','factions','tones','shades','flags','continents','document','expansion','wildChronicle','warmRealm','screenOf','campaigns','pageRealm','tr','showWorld','let faction=0;'+code+';return selectRealm;')
+ const select=draw(progress,factions,tones,shades,flags,continents,document,{owned:()=>owned},{open:()=>opened.push(1)},()=>{},()=>{},null,realm,s=>s,()=>opened.push(1))
  select()
  return{buttons,opened,progress,select}
 }

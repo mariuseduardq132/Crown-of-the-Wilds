@@ -1,12 +1,19 @@
 // A completely optional neutral encounter, independent from victory sites and factions.
 const guardianLevels=new Set([4,8,16])
-const guardianMax=150
+const guardianMax=190
+const wolfLevels=new Set([6,10,18]),wolfHP=27,wolfMana=42
+function wolfLevel(f,l){return wolfLevels.has(l)||(l===16&&(f===0||f===4))}
+function guardians(){return [state?.guardian,state?.wolves].filter(Boolean)}
+function guardianForDestination(p){return p&&guardians().find(g=>dist(p,g.approach)<.05)}
+function guardianForSpur(p){return guardians().find(g=>guardianSegmentDistance(p,g.anchor,g.approach)<8.6||dist(p,g.approach)<23)}
 const guardianGold=220
 function guardianPoint(p){
  return !!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=8&&p.x<=632&&p.y>=12&&p.y<=324
 }
 function validGuardian(g){
- return !!g&&[g,g.anchor,g.approach,g.chest].every(guardianPoint)&&g.max===guardianMax&&
+ return !!g&&[g,g.anchor,g.approach,g.chest].every(guardianPoint)&&[150,guardianMax].includes(g.max)&&
+ (g.slamAt===undefined||Number.isFinite(g.slamAt)&&g.slamAt>=0)&&
+ (g.impactAt===undefined||Number.isFinite(g.impactAt)&&g.impactAt>=0)&&
  Number.isFinite(g.hp)&&g.hp>=0&&g.hp<=g.max&&typeof g.claimed==='boolean'&&g.claimed===(g.hp===0)&&
  Number.isFinite(g.nextStrike)&&g.nextStrike>=0&&dist(g.anchor,g.approach)>20&&dist(g.anchor,g)<90&&
  dist(g.approach,g)>=10&&dist(g.approach,g)<=22&&dist(g,g.chest)>=8&&dist(g,g.chest)<=25
@@ -17,8 +24,7 @@ function guardianSegmentDistance(p,a,b){
  return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)
 }
 function guardianClearance(p,r=0){
- const g=state?.guardian
- return !!g&&(guardianSegmentDistance(p,g.anchor,g.chest)<r+8||dist(p,{x:g.x,y:g.y-10})<r+25||dist(p,g.chest)<r+12)
+ return guardians().some(g=>guardianSegmentDistance(p,g.anchor,g.chest)<r+8||dist(p,{x:g.x,y:g.y-10})<r+25||dist(p,g.chest)<r+12)
 }
 function guardianDry(p){
  return guardianPoint(p)&&!blocked[indexAt(p)]&&Math.abs(p.y-waterY(p.x))>13+lakeWidth(p.x)
@@ -42,7 +48,11 @@ function guardianPlacementSafe(g,roadClear=parcelRoads()){
  nodes.every(a=>dist(a,g)>52&&dist(a,g.chest)>42)&&[g.approach,g].every(guardianDry)
 }
 function spawnGuardian(){
- if(session!=='Story'||sideMission>=0||!guardianLevels.has(level))return
+ if(session!=='Story'||sideMission>=0)return
+ if(guardianLevels.has(level))spawnEncounter(false)
+ if(wolfLevel(faction,level))spawnEncounter(true)
+}
+function spawnEncounter(wolf){
  const roadClear=parcelRoads()
  // Prefer the player's side, but do not place a reward directly at the gate.
  const origin=nodes[state.origin]||nodes[campaignBases()[0]]
@@ -55,49 +65,81 @@ function spawnGuardian(){
   const dx=sign*(b.y-a.y)/d,dy=-sign*(b.x-a.x)/d
   const p=r=>({x:a.x+dx*r,y:a.y+dy*r})
   const g={...p(length),anchor:{x:a.x,y:a.y},approach:p(length-16),chest:p(length+17),hp:guardianMax,max:guardianMax,claimed:false,nextStrike:0}
-  if(guardianPlacementSafe(g,roadClear)){state.guardian=g;return}
+  if(!guardianPlacementSafe(g,roadClear))continue
+  if(!wolf){state.guardian=g;return}
+  if(state.guardian&&[g,g.chest,g.anchor].some(p=>guardianSegmentDistance(p,state.guardian.anchor,state.guardian.chest)<55))continue
+  const pack=Array.from({length:8},(_,i)=>{
+   const along=-19+Math.floor(i/2)*7.8,side=(i%2?1:-1)*4
+   const x=g.x+dx*along-dy*side,y=g.y+dy*along+dx*side
+   return {x,y,hx:x,hy:y,hp:wolfHP,nextStrike:0}
+  })
+  if(pack.some(p=>!guardianDry(p)||dist(p,g.chest)<13))continue
+  state.wolves={...g,pack,nation:typeof landAt==='function'?landAt(g.x,g.y):faction};return
  }
 }
 // Only the bonus approach uses the same crowd compression as a painted road.
 function guardianSpurAt(x,y){
- const g=state?.guardian
- return !!g&&guardianSegmentDistance({x,y},g.anchor,g.approach)<8.6
+ return guardians().some(g=>guardianSegmentDistance({x,y},g.anchor,g.approach)<8.6)
 }
-function guardianDestination(p){
- const g=state?.guardian
- return !!g&&!!p&&dist(p,g.approach)<.05
+function guardianDestination(p){return !!guardianForDestination(p)}
+function guardianHitAt(p){
+ return guardians().find(g=>!g.claimed&&seen(g)&&(dist(p,{x:g.x,y:g.y-11})<22||dist(p,g.chest)<11||g.pack?.some(w=>w.hp>0&&dist(p,w)<9)))
 }
-function guardianHit(p){
- const g=state?.guardian
- return !!g&&!g.claimed&&seen(g)&&(dist(p,{x:g.x,y:g.y-11})<22||dist(p,g.chest)<11)
+function guardianHit(p){return !!guardianHitAt(p)}
+function validWolves(g){
+ return validGuardian(g)&&Number.isInteger(g.nation)&&g.nation>=0&&g.nation<8&&Array.isArray(g.pack)&&g.pack.length===8&&
+ g.pack.every(w=>guardianPoint(w)&&guardianPoint({x:w.hx,y:w.hy})&&Number.isFinite(w.hp)&&w.hp>=0&&w.hp<=wolfHP&&Number.isFinite(w.nextStrike)&&w.nextStrike>=0&&dist(w,{x:w.hx,y:w.hy})<=16&&dist({x:w.hx,y:w.hy},g)<23)&&
+ new Set(g.pack.map(w=>w.hx+','+w.hy)).size===8&&g.claimed===g.pack.every(w=>w.hp===0)&&g.hp===(g.claimed?0:g.max)
 }
-function guardianTick(){
- const g=state?.guardian
- if(!g||g.claimed||g.hp<=0||state.peace>time)return
- const attackers=field.filter(u=>u.o===1&&u.hp>0&&!sheltered(u)&&guardianDestination(u.dest)&&!(u.frozen>time)&&dist(u,g)<=u.range+11&&straight(u,g))
+function guardianTick(dt=.05){
+ if(state.peace>time)return
+ for(const g of guardians()){
+ if(g.claimed)continue
+ const attackers=field.filter(u=>u.o===1&&u.hp>0&&!sheltered(u)&&guardianForDestination(u.dest)===g&&!(u.frozen>time)&&dist(u,g)<=u.range+11&&straight(u,g))
+ if(g.pack){
+  for(const u of attackers){
+   const w=g.pack.filter(w=>w.hp>0).sort((a,b)=>dist(a,u)-dist(b,u))[0]
+   if(!w||u.cd>0)continue
+   u.cd=u.engine?2.45:.95;u.lastAttack=time;faceAlong(u,w.x-u.x,w.y-u.y)
+   w.hp=Math.max(0,w.hp-u.atk);pulse(w,'−'+Math.round(u.atk),'#ffda89')
+  }
+  for(const w of g.pack){
+   if(w.hp<=0)continue
+   const target=attackers.filter(u=>u.hp>0).sort((a,b)=>dist(w,a)-dist(w,b))[0]
+   const home={x:w.hx,y:w.hy},p=target||home,d=dist(w,p)
+   if(d>2){
+    const step=Math.min(d,13*clamp(dt,0,.1)),n={x:w.x+(p.x-w.x)*step/d,y:w.y+(p.y-w.y)*step/d}
+    if(dist(n,home)<=16&&guardianDry(n)&&straight(w,n)&&g.pack.every(v=>v===w||v.hp<=0||dist(n,v)>4))Object.assign(w,n)
+   }
+   if(target&&dist(w,target)<14&&time>=w.nextStrike){w.nextStrike=time+2.6;target.hp-=3;target.hit=.15}
+  }
+  if(g.pack.every(w=>w.hp<=0)){
+   g.hp=0;g.claimed=true;const amount=Math.max(0,Math.min(wolfMana,capacity()-stock[1]));stock[1]+=amount
+   alertGame('Wolf pack defeated! +'+Math.floor(amount)+' mana');dirty=true
+  }
+  continue
+ }
  for(const u of attackers){
   if(u.cd>0||g.hp<=0)continue
   u.cd=u.engine?2.45:.95;u.lastAttack=time
   faceAlong(u,g.x-u.x,g.y-u.y)
-  g.hp=Math.max(0,g.hp-u.atk)
-  pulse(g,'−'+Math.round(u.atk),'#ffda89')
+  g.hp=Math.max(0,g.hp-u.atk);pulse(g,'−'+Math.round(u.atk),'#ffda89')
  }
  if(g.hp<=0){
-  g.claimed=true
+  g.claimed=true;delete g.slamAt
   const amount=Math.max(0,Math.min(guardianGold,capacity()-stock[0]))
-  stock[0]+=amount
-  alertGame('Stone Guardian defeated! +'+Math.floor(amount)+' gold');dirty=true;return
+  stock[0]+=amount;alertGame('Stone Guardian defeated! +'+Math.floor(amount)+' gold');dirty=true;continue
  }
- if(attackers.length&&time>=g.nextStrike){
-  const target=attackers.reduce((a,b)=>dist(a,g)<dist(b,g)?a:b)
-  g.nextStrike=time+2.1;target.hp-=10;target.hit=.15
+ if(g.slamAt!==undefined&&time>=g.slamAt){
+  delete g.slamAt;g.impactAt=time
+  for(const u of attackers){const d=dist(u,g);if(d<=29){u.hp-=Math.max(5,Math.round(13-d*.26));u.hit=.15;pulse(u,'Stone slam','#ff8762')}}
   if(typeof cue==='function')cue(typeof effectSpecs!=='undefined'&&effectSpecs.guardian?'guardian':0)
-  pulse(target,'Stone strike','#ff8762')
+ }
+ if(attackers.length&&g.slamAt===undefined&&time>=g.nextStrike){g.slamAt=time+.58;g.nextStrike=g.slamAt+3.2}
  }
 }
 // Draw the narrow spur separately: it never changes the ordinary road/nav graph.
-function guardianTrailArt(g){
- const v=state?.guardian
+function guardianTrailArt(g,v=state?.guardian){
  if(!v)return
  const dx=v.chest.x-v.anchor.x,dy=v.chest.y-v.anchor.y,d=Math.hypot(dx,dy)||1
  const ux=dx/d,uy=dy/d,angle=Math.atan2(dy,dx)
@@ -311,20 +353,26 @@ function guardianVisualPose(g,seconds,quiet){
  if(g.hp<track.hp)track.hurtAt=seconds
  if(quiet)track.pace=0
  Object.assign(track,{x:g.x,y:g.y,t:seconds,hp:g.hp})
- const age=seconds-(g.nextStrike-2.1)
+ const age=seconds-(g.impactAt??(g.slamAt===undefined?g.nextStrike-2.1:Infinity))
  const impact=g.nextStrike>0&&age>=0&&age<.52?(1-age/.52)**2:0
  const hurt=clamp(1-(seconds-track.hurtAt)/.18,0,1)
- return guardianPose(seconds,track.pace,track.gait,impact,hurt,quiet)
+ const pose=guardianPose(typeof ambientClock==='function'?ambientClock():seconds,track.pace,track.gait,impact,hurt,quiet)
+ if(!quiet&&g.slamAt!==undefined){
+  const wind=clamp(1-(g.slamAt-seconds)/.58,0,1)
+  pose.leftArm=-1.35*wind;pose.rightArm=1.35*wind;pose.torsoY=-2*wind
+ }else if(!quiet&&g.impactAt!==undefined&&impact>0){
+  pose.leftArm=.9*impact;pose.rightArm=-.9*impact;pose.torsoY=2*impact
+ }
+ return pose
 }
 function guardianLayer(g,image,slot,x,y,angle,pivotX,pivotY,lift=0){
  const cell=320,w=50,h=45,px=pivotX*w/207,py=pivotY*h/198
  g.save();g.translate(x+px,y+py-lift);g.rotate(angle)
  g.drawImage(image,slot*cell,0,cell,cell,-px,-py,w,h);g.restore()
 }
-function guardianArt(){
- const g=state?.guardian
+function guardianArt(g=state?.guardian){
  if(!g||!seen(g))return
- const quiet=quality.value==='Low'||quieterMotion.matches||paused||end
+ const quiet=quality.value==='Low'||(typeof pilotMotion==='function'?!pilotMotion():quieterMotion.matches)||paused||end
  const bodyBiome=landAt(g.x,g.y),chestBiome=landAt(g.chest.x,g.chest.y)
  // Local contact and scattered stones share the ground palette. Cached
  // decals sit below the objects and never alter navigation or hit tests.
@@ -332,6 +380,17 @@ function guardianArt(){
  contactShadow(c,g.chest.x,g.chest.y+4,12,4.6)
  c.drawImage(guardianChestArt(g.claimed),g.chest.x-16,g.chest.y-18,32,28)
  if(g.claimed)return
+ if(g.pack){
+  const quiet=quality.value==='Low'||(typeof pilotMotion==='function'?!pilotMotion():quieterMotion.matches)||paused||end
+  for(const w of g.pack.filter(w=>w.hp>0).sort((a,b)=>a.y-b.y)){
+   contactShadow(c,w.x,w.y+1,5,2)
+   const face=g.approach.x<w.x?-1:1,heading=Math.abs(g.approach.y-w.y)>Math.abs(g.approach.x-w.x)?(g.approach.y<w.y?'north':'south'):'east'
+   const u={i:2,skin:76+g.nation*7,nation:g.nation,o:0,face,heading}
+   const im=miniature(u,76,2,false),bob=quiet?0:Math.sin((typeof ambientClock==='function'?ambientClock():time)*5+w.hx)*.35
+   c.drawImage(im,w.x-6.5,w.y-10+bob,13,13)
+  }
+  return
+ }
  const pose=guardianVisualPose(g,time,quiet)
  c.drawImage(guardianGroundMark('body',bodyBiome),g.x-20,g.y-6,40,20)
  contactShadow(c,g.x,g.y+3,19,6)
@@ -349,6 +408,11 @@ function guardianArt(){
    c.beginPath();c.ellipse(g.x+Math.cos(a)*r,g.y+3+Math.sin(a)*r*.3,.6+spread*1.1,.35+spread*.45,0,0,Math.PI*2);c.fill()
   }
   c.restore()
+ }
+ if(!quiet&&(g.slamAt!==undefined||g.impactAt!==undefined&&time-g.impactAt<.5)){
+  const impact=g.slamAt===undefined?clamp((time-g.impactAt)/.5,0,1):0
+  c.save();c.globalAlpha=.38*(1-impact);c.strokeStyle='#e7c6a0';c.lineWidth=1.2
+  c.beginPath();c.ellipse(g.x,g.y,9+impact*20,3+impact*8,0,0,Math.PI*2);c.stroke();c.restore()
  }
  const atlas=guardianPartsImage(),x=g.x-25,y=g.y-38
  if(atlas?.naturalWidth===1920&&atlas.naturalHeight===320){

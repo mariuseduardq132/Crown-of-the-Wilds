@@ -33,6 +33,8 @@ with sync_playwright() as pw:
   t.goto(url);t.wait_for_function('expansion.owned()');t.click('#start');t.locator('.flag').first.click()
   if t.is_visible('#awakening'):t.click('#awakening .omit')
   t.locator('.pin.active').click()
+  if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
+  if t.is_visible('#lesson'):t.locator('#lesson .lessonTop button[aria-label="Exit tutorial"]').click()
   t.wait_for_function('()=>ground&&keeps.naturalWidth&&woodland.naturalWidth&&nationals.naturalWidth&&hosts.naturalWidth&&marchArt.every(i=>i.naturalWidth)&&detailSheets.every(i=>i.naturalWidth)&&wildsSpecialists.naturalWidth&&recruitTurns.every(i=>i.naturalWidth===1120)')
   stats=t.evaluate('''(touch)=>{
    run=false;paused=true;const units=[];const headings=[['south',1],['north',-1],['east',1],['west',-1]];
@@ -78,7 +80,7 @@ with sync_playwright() as pw:
   print('PASS',engine,width,'84 units / 336 directions; 120-unit render sample',json.dumps(stats),flush=True)
   visited=[]
   for n in range(8):
-   t.evaluate('''n=>{session='Story';faction=n;route=[n,...Array.from({length:24},(_,j)=>campaignEnemy(j,n))];battle(0);run=false;paused=true;sel=null;inspectedSite=null;loop.still=false}''',n)
+   t.evaluate('''n=>{session='Story';faction=n;route=[n,...Array.from({length:24},(_,j)=>campaignEnemy(j,n))];battle(0,-1,false,true);run=false;paused=true;sel=null;inspectedSite=null;loop.still=false}''',n)
    t.wait_for_function('()=>!pendingArt.some(i=>!i.complete)&&keeps.naturalWidth');t.evaluate('()=>{loop.still=false;draw()}')
    result=t.evaluate('''n=>{
     const castle=nodes.find(a=>a.castle&&architecture(a)===n)||nodes.find(a=>a.castle);if(!castle)throw Error('castle missing');

@@ -32,6 +32,15 @@ const sigils=[
  'M-5 -4Q0 -1 5 -4L4 -1L1 1L1 5H-1V1L-4 -1Z', // crossbow
  'M-5.2 4.2L-4.8 1.7Q-5.7 -.2 -4.3 -2.1L-4.5 -3.4L-3.2 -3.4L-2.4 -4.4L-1.4 -3.5L-.4 -3.9L.6 -2.6L5.8 -1.4L5.8 .6L4.7 1.7L1.2 1.7L-.6 4.3Z', // River Warden lizard head
  'M-5.1 -5.5L-2.1 -3.4L0 -4.1L2.1 -3.4L5.1 -5.5L4.4 -1.3L5 .3L3.7 .6L4 2.1L2.2 2.6L1.45 5.1L0 5.6L-1.45 5.1L-2.2 2.6L-4 2.1L-3.7 .6L-5 .3L-4.4 -1.3Z' // frontal wolf head
+,
+ 'M-4.9 5L-5.3 2.9L-3.1 .7L-4.3 -.5L-2.8 -2L-1.6 -.8L3.8 -5.7L5 -5L3.6 -1.6L.2 1.8L1.3 3L-.1 4.2L-1.3 3L-3.5 5.3Z', // short sharp knife
+ 'M-5 4L-1.5 .5L-3 -1.8L-5 -3.2L-3.6 -5.1L.3 -3.8L2.7 -5.7L5 -3L3 -1.2L-.4 .3L-3.8 5.2Z', // broad axe
+ 'M-5 1L-3 -2L-2 -4L0 -5.5L2 -4L3 -2L5 1L4 4L1 5L-1 5L-4 4Z M-2.4 1.5L-1 0L1 0L2.4 1.5Z', // ooze / elemental crest
+ 'M-5 4L-1 0L-3.7 -1.5L-4 -5L-.3 -3.7L.5 -.9L4.9 -5L5.5 -4L1.4 .3L4.1 1L5 4.2L2 4.8L-.5 2L-4 5.1Z', // claws
+ 'M-4.8 4.9L-4.8 2L-2.2 -.5L-2.4 -3.7L0 -5.7L2.5 -3.7L2.3 -.5L4.8 2L4.8 4.9L2.6 3.8L0 5.4L-2.6 3.8Z', // guardian helm
+ 'M0 -5.5L1.5 -2L5 -2L2.5 .5L3.5 4L0 2.1L-3.5 4L-2.5 .5L-5 -2L-1.5 -2Z M0 4.5V5.8', // magic spark
+ 'M-5 4L-3.6 2.2L1.8 -3.5L.5 -4.7L5 -5.3L4.7 -.6L3.5 -1.7L-2.3 3.7L-4 5.4Z M-5 -1L-3.7 -2.2L1 2.5L-.3 3.7Z', // paired blade
+ 'M-5.2 4.7L-4.7 1.4L-2 -2.5L-1.4 -5.7L.8 -3L2.8 -5.4L3.5 -1.9L5.5 -.6L3.9 1.3L1.6 .8L2.8 4.2L.5 5.2L-1.1 2L-2.1 4.4Z' // armored beast
 ].map(d=>new Path2D(d))
 // The archer badge uses a clear curved bow, string and arrow. The old
 // generic faction pennant paths stay untouched; only the squad seal uses it.
@@ -43,8 +52,8 @@ const rimColors=[
  ['#ffffff','#718796','#e3f7ff','#384e66','#afc6e4'],
  ['#ffffd0','#cb8626','#fff590','#985119','#ffdd67']
 ]
-function seal(role,n,tier=1){
- const key=role+sigils.length*(n+8*(tier-1))
+function seal(role,n,tier=1,identity=null){
+ const key=identity?`${role}/${n}/${tier}/${identity.key}`:role+sigils.length*(n+8*(tier-1))
  if(seals.has(key))return seals.get(key)
  const pic=document.createElement('canvas');pic.width=pic.height=100
  const g=pic.getContext('2d');g.translate(50,50);g.scale(5,5)
@@ -60,24 +69,28 @@ function seal(role,n,tier=1){
  const a=j*Math.PI/12
  g.beginPath();g.arc(0,0,9.12,a,a+.075);g.strokeStyle=j%2?'#ffffff99':'#331a1066';g.lineWidth=.55;g.stroke()
  }
- const mark=badgeSigil(role)
+ const shape=identity?.shape??role,mark=badgeSigil(shape)
+ g.save()
+ if(identity){g.translate(0,-.55);g.scale(.88,.88)}
  g.lineCap=g.lineJoin='round';g.strokeStyle='#ffefbc';g.lineWidth=1.2
- if(role>=10&&role!==11&&role!==15){g.fillStyle='#fff0c3';g.fill(mark,'evenodd');g.lineWidth=.45;g.stroke(mark)}
+ if(shape>=10&&shape!==11&&shape!==15){g.fillStyle='#fff0c3';g.fill(mark,'evenodd');g.lineWidth=.45;g.stroke(mark)}
  else g.stroke(mark)
- if(role===9){
+ if(shape===9){
   g.fillStyle='#ffedb1';g.fill(mark)
   g.fillStyle='#39161b';g.beginPath();g.moveTo(.45,-2.4);g.lineTo(2.25,-1.65);g.lineTo(.85,-.8);g.closePath();g.fill()
- }else if(role===18||role===25){
+ }else if(shape===18||shape===25){
   // One dark eye keeps the compact animal profile recognisable. The lizard
   // has an elongated jaw and low crest, distinct from the horned drake.
-  g.fillStyle='#351e24';g.beginPath();g.arc(role===18?1.65:-1.25,role===18?-2:-1.8,.66,0,7);g.fill()
-  if(role===25){g.beginPath();g.arc(4.55,-.72,.3,0,7);g.fill();g.strokeStyle='#351e24';g.lineWidth=.52;g.beginPath();g.moveTo(.4,.62);g.lineTo(5.3,.35);g.stroke()}
- }else if(role===26){
+  g.fillStyle='#351e24';g.beginPath();g.arc(shape===18?1.65:-1.25,shape===18?-2:-1.8,.66,0,7);g.fill()
+  if(shape===25){g.beginPath();g.arc(4.55,-.72,.3,0,7);g.fill();g.strokeStyle='#351e24';g.lineWidth=.52;g.beginPath();g.moveTo(.4,.62);g.lineTo(5.3,.35);g.stroke()}
+ }else if(shape===26){
   g.fillStyle='#351e24'
   for(const side of [-1,1]){g.beginPath();g.moveTo(side*3,-1.4);g.lineTo(side*.75,-.55);g.lineTo(side*1.4,.35);g.closePath();g.fill()}
   g.beginPath();g.moveTo(-1.25,1.65);g.lineTo(1.25,1.65);g.lineTo(0,2.9);g.closePath();g.fill()
  }
- if(role===7||role===8){g.fillStyle='#ffefbc';g.fill(mark)}
+ if(shape===7||shape===8){g.fillStyle='#ffefbc';g.fill(mark)}
+ g.restore()
+ if(identity)troopSealCrests(g,identity)
  g.fillStyle='#160f0c';g.strokeStyle=metal;g.lineWidth=.38
  g.beginPath();g.roundRect(-4.3,4.4,8.6,5.4,1.3);g.fill();g.stroke()
  g.textAlign='center';g.fillStyle=rimColors[tier-1][2];g.font='bold 5px Georgia'
@@ -110,13 +123,79 @@ function badgeRole(u){
  }
  return u.guard&&u.role===2&&(u.nation??u.banner)===0?8:classOf(u)
 }
+// These are display identities only, never combat classes or recruitment ids.
+// Realms share weapon families; each mark carries a distinct miniature nation
+// crest plus a second role/rank rune. No portraits or troop art are redrawn.
+const nativeSealShapes=[
+ [10,11,18,16,7], [12,23,13,16,22], [33,11,19,16,20], [27,11,18,16,21],
+ [28,23,13,16], [33,11,13,16], [9,15,31,16], [12,15,31,16]
+]
+const guildSealShapes=[29,27,26,28,25,15,9]
+const houseSealShapes=[[10,15,30],[29,15,28],[33,32,34],[28,11,31],[9,34,30],[29,32,34]]
+function troopBadgeIdentity(u,n){
+ // Actual source identity, not text labels (which are localized or renamed
+ // on tier upgrade). Houses retain the same family across nations.
+ const realm=Math.max(0,Math.min(7,Number.isInteger(n)?n:0)),role=badgeRole(u)
+ if(u.boss||u.neutral)return {key:`boss/${realm}/${u.skin??u.i}/${role}`,shape:role,crest:realm,rune:15}
+ if(u.guard&&u.skin>=13&&u.skin<=17&&!u.engine){
+  const house=u.skin-12,index=Math.max(0,Math.min(2,u.role??0))
+  return {key:`house/${house}/${index}`,shape:houseSealShapes[house][index],crest:house-1,rune:12+index,house:true}
+ }
+ if(u.guard||u.engine){
+  const index=u.engine?3:u.role??0
+  let shape=nativeSealShapes[realm]?.[index]??role
+  if(realm===0&&index===1&&u.trainingTier>=2)shape=24
+  if(realm===1&&index===4&&u.frostTroll!==true)shape=15
+  return {key:`native/${realm}/${index}/${shape}`,shape,crest:realm,rune:index}
+ }
+ if(Number.isInteger(u.i)&&u.i>=0&&u.i<7){
+  const shape=u.i===4&&realm!==0?34:guildSealShapes[u.i]
+  return {key:`guild/${realm}/${u.i}`,shape,crest:realm,rune:5+u.i}
+ }
+ return {key:`legacy/${realm}/${u.i}/${role}`,shape:role,crest:realm,rune:(u.i??0)%12}
+}
+// Heraldic geometric mini-runes occupy the left/right bottom shoulders,
+// leaving the dominant weapon silhouette large, clean and legible at 20px.
+const sealRunes=[
+ '010111010', // cross
+ '111101111', // ring
+ '010101010', // diamond
+ '101010101', // diagonal star
+ '100100111', // corner
+ '111010010', // hammer
+ '101111010', // crown
+ '111100110', // pennant
+ '001010100', // slash
+ '100010001', // reverse slash
+ '110011010', // branch
+ '010011110', // mirrored branch
+ '101010111', // wings
+ '010111101', // tower
+ '111010111', // hourglass
+ '110010011'  // wave
+]
+function troopSealCrests(g,id){
+ // The tiny motifs are designed on a 3 × 3 pixel grid at battlefield
+ // resolution, so a grayscale crest stays distinguishable on a 20px seal.
+ // The bigger central icon remains a recognizable weapon or creature.
+ const rune=(x,y,n)=>{
+  g.fillStyle='#241a20';g.beginPath();g.arc(x,y,1.8,0,Math.PI*2);g.fill()
+  g.fillStyle='#fff0c3'
+  const motif=sealRunes[n%sealRunes.length]
+  for(let i=0;i<9;i++)if(motif[i]==='1')g.fillRect(x+i%3-1.5,y+Math.floor(i/3)-1.5,1.04,1.04)
+ }
+ rune(-5,3.3,id.crest);rune(5,3.3,id.rune)
+}
+function troopSeal(u,n=u.nation??u.banner??(u.o===1?faction:enemy)){
+ return seal(badgeRole(u),n,u.trainingTier||1,troopBadgeIdentity(u,n))
+}
 function insignia(b,u){
  const n=u.nation??u.banner??(u.o===1?faction:enemy)
  if(b.active){
- const grow=quieterMotion.matches?1.06:1.07+.04*Math.sin(performance.now()*.006)
+ const grow=!pilotMotion()?1.06:1.07+.04*Math.sin((typeof ambientClock==='function'?ambientClock():time)*6)
  c.scale(grow,grow);c.strokeStyle='#fff9ae';c.lineWidth=.85;c.beginPath();c.arc(0,0,10.6,0,7);c.stroke()
  }
- c.drawImage(seal(badgeRole(u),n,u.trainingTier||1),-10,-10,20,20)
+ c.drawImage(troopSeal(u,n),-10,-10,20,20)
  c.strokeStyle=tones[n];c.lineWidth=1.32;c.beginPath();c.arc(0,0,7.77,2.18,2.18+5.06*b.fraction);c.stroke()
  if(u.o>1){c.fillStyle='#ff5949';c.beginPath();c.moveTo(-2,9);c.lineTo(2,9);c.lineTo(0,12);c.fill()}
  for(let j=0;j<(u.veterancy||0);j++){c.fillStyle='#ffdd67';c.fillRect(-3+j*2.35,-10,1.9,1.9)}
@@ -280,12 +359,41 @@ function attackFootAccent(type,wind,hit){
  const gain={blade:.19,hammer:.21,pike:.155,shield:.13}[type]||0
  return gain*(Math.max(0,Math.min(1,hit))-.65*Math.max(0,Math.min(1,wind)))
 }
-function axialStep(img,z,h,p,u,pace,run,attack=0,vertical=true){
+// Four connected texture bands give the painted torso, neck and head a
+// small counter-sway without redrawing faces or replacing equipment. A
+// shoulder offset shared with the existing weapon layer keeps the joint
+// connected. The hip is always the zero-offset seam above the planted boot.
+function upperRig(hip,p,amount,face,vertical,wind,hit){
+ const idle=(p.idle||0)*(1-p.blend),move=(p.stride||0)*amount
+ const chest=face*((vertical?2.3:3.3)*move+idle*1.35+(hit-wind*.55)*3.1)
+ const neck=chest*.72-face*(move+idle*.4)*1.45
+ const head=neck-face*(Math.cos(p.beat)*amount*.8+idle*.48)
+ return [[0,head],[48,neck],[Math.min(83,hip-7),chest],[hip,0]]
+}
+function upperOffset(rig,y){
+ if(!rig)return 0
+ for(let i=1;i<rig.length;i++)if(y<=rig[i][0]){
+  const [a,x]=rig[i-1],[b,z]=rig[i];return x+(z-x)*Math.max(0,Math.min(1,(y-a)/(b-a)))
+ }
+ return 0
+}
+function jointUpper(sheet,s,hip,rig){
+ if(!rig){c.drawImage(sheet,0,0,150*s,hip*s,0,0,150,hip);return}
+ for(let i=1;i<rig.length;i++){
+  const [a,x]=rig[i-1],[b,z]=rig[i],h=b-a
+  c.save();c.translate(x,a);c.transform(1,0,(z-x)/h,1,0,0)
+  // Adjacent bands meet at the same transformed edge, not independent
+  // floating rectangles. Image pixels and alpha remain the original art.
+  c.drawImage(sheet,0,a*s,150*s,h*s,0,0,150,h);c.restore()
+ }
+}
+function axialStep(img,z,h,p,u,pace,run,attack=0,vertical=true,wind=0,hit=0){
  const size=img.width,s=size/150,amount=p.blend*pace
  const depth=p.stride*amount*(u.heading==='north'?-1:1)
  const direction=vertical?(u.heading==='north'?-1:1):(u.face<0?-1:1)
  c.save();c.translate(-z*.5,-h);c.scale(z/150,h/150)
- c.drawImage(img,0,0,size,s*115,0,0,150,115)
+ const upper=p.head?upperRig(115,p,amount,direction,vertical,wind,hit):null
+ jointUpper(img,s,115,upper)
  const lift=(run?.42:.32)*amount*Math.cos(p.beat)
  const stance=attack*direction
  jointBoot(img,s,0,75,115,-depth*.13+stance,Math.max(0,Math.min(.42,lift+stance*.24))+Math.max(0,depth*.08))
@@ -298,21 +406,22 @@ function drawJoints(img,plan,u,z,h,p,pace,run,wind,hit){
  const sheet=parts.canvas,size=sheet.width/2,s=size/150,arm=plan.arm
  const speed=pace*p.blend,step=p.stride*speed,idle=p.idle*(1-p.blend)
  const rider=plan.type==='rider',wing=plan.type==='wing'
- const stance=footedActor(u)&&!(u.range>22)?attackFootAccent(plan.type,wind,hit):0
+ const grounded=footedActor(u),stance=grounded&&!(u.range>22)?attackFootAccent(plan.type,wind,hit):0
+ const upper=p.head&&grounded&&!plan.wheels?upperRig(plan.hip,p,speed,face,false,wind,hit):null
  c.save();c.translate(-z*.5,-h);c.scale(z/150,h/150)
  if(plan.wheels){
   c.drawImage(sheet,0,0,size,size,0,0,150,150)
   const w=plan.wheels
   for(let i=0;i<8;i+=4)jointWheel(sheet,s,face<0?150-w[i]:w[i],w[i+1],w[i+2],w[i+3],face*p.beat*2,i,face)
- }else if(speed>.001||Math.abs(stance)>.001){
+ }else if(speed>.001||Math.abs(stance)>.001||upper){
   const x=face<0?150-plan.split:plan.split,y=plan.hip
   const arc=step*(rider?.42:run?.48:.34)+face*stance,lift=Math.cos(p.beat)*speed*(run?.35:.25)+stance*.29
-  c.drawImage(sheet,0,0,img.width,y*s,0,0,150,y)
+  jointUpper(sheet,s,y,upper)
   jointBoot(sheet,s,0,x,y,arc,Math.max(0,Math.min(.42,face*lift)))
   jointBoot(sheet,s,x,150-x,y,-arc,Math.max(0,Math.min(.42,-face*lift)))
  }else c.drawImage(sheet,0,0,size,size,0,0,150,150)
  const ax=face<0?150-arm[0]:arm[0],ay=arm[1]
- c.translate(ax,ay)
+ c.translate(ax+upperOffset(upper,ay),ay)
  c.rotate(face*jointAngle(plan.type,step,wind,hit,idle))
  if(wing)c.scale(1,1+step*.24+idle*.08)
  c.drawImage(sheet,size,0,size,size,-ax,-ay,150,150)
@@ -328,7 +437,9 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
  const lean=pose.quiet?0:motion+(thrust-wind*.65)*[.25,-.14,.28,-.1,.19,-.22,.13,-.15][role]-clamp(u.hit/.15,0,1)*.16
  const breathe=u.engine||pose.quiet?0:(.009+.015*pose.blend)*swing
  const h=z*(1+breathe+(detailed?pose.stretch:0)-(defend&&!pose.quiet?.045:0)-wind*.05)
- c.save();c.translate(x,y)
+ // Transparent bottom padding is not a foot: align the cached original
+ // boot contact plane exactly to the world-space unit anchor.
+ c.save();c.translate(x,y+(footedActor(u)?h*(1-(img.footAnchor??1)):0))
  // Two offset support phases keep one boot planted under the hips.
  const vertical=u.heading==='north'||u.heading==='south'
  const rig=jointPlan(u),plan=detailed&&(!vertical||u.engine)&&pose.layers!==false?rig:null
@@ -336,7 +447,7 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
  const stance=!pose.quiet&&footed&&!(u.range>22)?attackFootAccent(rig?.type||'blade',wind,thrust):0
  // On Low or a crowded view this is only three existing-image draws during
  // the short active attack. No new frame allocations or texture readbacks.
- const axial=!plan&&footed&&!pose.quiet&&((vertical&&detailed&&pose.layers!==false&&walk)||Math.abs(stance)>.001)
+ const axial=!plan&&footed&&!pose.quiet&&((vertical&&detailed&&pose.layers!==false&&(walk||pose.head))||Math.abs(stance)>.001)
  const legs=!plan&&!axial&&!nativeArt&&!u.engine&&footed
  if(walk&&legs&&detailed){
  const support=Math.cos(beat)
@@ -358,19 +469,21 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
  c.lineTo(u.face*(foot+z*.075),rise-lift-.28);c.stroke()
  }
  }
- if(detailed){
+ if(detailed&&!(footed&&(plan||axial)&&pose.head)){
   // Shear from ground contact, so feet do not orbit the torso.
   const direction=vertical?0:u.face
   c.transform(1-pose.stretch*.32,0,-direction*pose.pitch,1+(vertical?pose.pitch*.32:0),0,0)
  }
  if(u.engine){
  c.translate(-(u.dirX??u.face)*thrust*.8,-(u.dirY||0)*thrust*.8)
+ }else if(footed&&pose.head&&(plan||axial)){
+  // The textured rig transfers weight above a fixed support foot.
  }else if(vertical){
  c.rotate(swing*pace*.047+(detailed?pose.lag*.55:0))
  c.translate(0,(u.heading==='north'?-1:1)*(thrust*.36-wind*.22))
  }else c.rotate(u.face*(lean+(detailed?pose.lag*.33:0)))
  const crop=walk&&legs&&detailed?pace*.105:0
- if(axial)axialStep(img,z,h,pose,u,pace,run,stance,vertical)
+ if(axial)axialStep(img,z,h,pose,u,pace,run,stance,vertical,wind,thrust)
  else if(!plan||!drawJoints(img,plan,u,z,h,pose,pace,run,wind,thrust)){
   c.drawImage(img,0,0,img.width,img.height*(1-crop),-z*.5,-h,z,h*(1-crop))
  }
@@ -410,7 +523,7 @@ let orderMark=null,cameraTarget=null
 function panCamera(dt){
  if(!cameraTarget)return
  const v=cameraTarget
- const blend=quieterMotion.matches?1:1-Math.exp(-dt*.019)
+ const blend=!pilotMotion()?1:1-Math.exp(-dt*.019)
  view.z+=(v.z-view.z)*blend
  aim(view.x+(v.x-view.x)*blend,view.y+(v.y-view.y)*blend)
  if(Math.abs(view.z-v.z)+Math.abs(view.x-v.x)+Math.abs(view.y-v.y)<.012){
@@ -432,7 +545,7 @@ function destinationArt(){
 }
 function pennant(a,w){
  if(!a.o||!operational(a)||!a.castle)return
- const n=architecture(a),t=quieterMotion.matches?0:time*4+a.x+(quality.value==='High'?.48*Math.sin(time*.65+a.x*.012):0)
+ const n=architecture(a),now=typeof ambientClock==='function'?ambientClock():time,t=!pilotMotion()?0:now*4+a.x+(quality.value==='High'?.48*Math.sin(now*.65+a.x*.012):0)
  c.save();c.translate(a.x-w*.24,a.y-w*.52)
  c.fillStyle='#422512';c.fillRect(-.45,-13,.86,13)
  c.fillStyle='#ffdd83';c.fillRect(-.68,-13.6,1.36,1.36)
@@ -452,8 +565,8 @@ function sunAndRiver(){
  if(quality.value==='Low')return
  c.save()
  c.fillStyle=['#7098a008','#ffbb400b','#b6541a0a','#99ceff12'][seasonIndex()];c.fillRect(0,0,640,332)
- const dusk=sceneLighting(time,pilotMotion()).dusk
+ const dusk=sceneLighting(typeof ambientClock==='function'?ambientClock():time,pilotMotion()).dusk
  c.fillStyle='rgba(38,33,68,'+dusk*.10+')';c.fillRect(0,0,640,332)
- if(pilotMotion()&&(pilot()||region.flow))currentArt()
+ if(terrainMotion()&&(pilot()||region.flow))currentArt()
  c.restore()
 }
