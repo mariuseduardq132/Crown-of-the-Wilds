@@ -17,13 +17,15 @@ with sync_playwright() as p:
         t.locator('#start').click();t.locator('.flag').first.click()
         if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
         t.locator('.pin.active').click()
+        if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
+        if t.is_visible('#lesson'):t.locator('#lesson .lessonTop button[aria-label="Exit tutorial"]').click()
         t.wait_for_function('()=>ground&&woodland.naturalWidth&&keeps.naturalWidth')
         t.evaluate("""()=>{session='Story';const a=nodes.find(a=>a.castle&&a.o===1);a.tier=3;stock[0]=999;run=false;sel=nodes.indexOf(a);openMarket(a);dirty=true;ui()}""")
         assert t.locator('#tabs button').count()==2
         assert t.locator('#tabs [data-mode=Realm]').count()==0
         assert t.locator('#shop .recruitHeading').count()==2
         assert t.locator('#shop button[data-kind=native]').count()==4
-        assert t.locator('#shop button[data-kind=guild]').count()==7
+        assert t.locator('#shop button[data-kind=guild]').count()==5
         # National and guild squads are both actionable in the one tab.
         native=t.locator('#shop button[data-kind=native][data-role="0"]')
         guild=t.locator('#shop button[data-kind=guild][data-role="1"]')
@@ -37,7 +39,7 @@ with sync_playwright() as p:
         # The card is a pixel-identical copy of the field's canonical seal.
         field_seals=t.evaluate("""()=>{
            const n=team.find(u=>u.o===1&&u.guard&&u.role===0),g=team.find(u=>u.o===1&&!u.guard&&u.i===1);
-           return [n,g].map(u=>seal(badgeRole(u),u.nation??u.banner??faction,u.trainingTier).toDataURL())
+           return [n,g].map(u=>troopSeal(u,u.nation??u.banner??faction).toDataURL())
         }""")
         assert field_seals==[native_icon,guild_icon]
         assert t.evaluate('()=>team.filter(u=>u.o===1&&u.guard&&u.role===0).length')==9
@@ -49,7 +51,7 @@ with sync_playwright() as p:
         assert t.locator('#shop button>canvas').count()==3
         t.locator('#tabs [data-mode=Recruit]').click()
         assert t.locator('#shop button[data-kind=native]').count()==4
-        assert t.locator('#shop button[data-kind=guild]').count()==7
+        assert t.locator('#shop button[data-kind=guild]').count()==5
         # The proper tower shows native support locked at I, enabled at II.
         t.evaluate("""()=>{const a=nodes.find(a=>a.tower);a.o=1;a.tier=1;sel=nodes.indexOf(a);openMarket(a);dirty=true;ui()}""")
         support=t.locator('#shop button[data-kind=native][data-role="4"]')

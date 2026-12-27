@@ -31,16 +31,18 @@ function validateSaveBounds(d){
   throw Error('Invalid positions or resources')
  if(!record(d.state)||!money(d.state.foe)||!bounded(d.state.morale,0,1000)||
   !d.state.gear.every(v=>typeof v==='boolean'||bounded(v,0,100))||!optional(d.state.origin,v=>index(v,d.nodes.length))||
-  !optional(d.state.foeMana,money)||!optional(d.state.tech,v=>bounded(v,0,100))||
+  !optional(d.state.foeMana,money)||!optional(d.state.nationalReadyAt,v=>bounded(v,0,1e9+60))||!optional(d.state.tech,v=>bounded(v,0,100))||
   !optional(d.state.deadline,v=>bounded(v,0,1e9)))throw Error('Invalid battle state')
+ if(!optional(d.state.crownSupply,v=>typeof v==='boolean'))throw Error('Invalid crown supply')
+ if(d.state.royal!=null){const r=d.state.royal;if(!record(r)||r.nation!==royalOpponent(d.level,d.faction)||d.session!=='Story'||(d.sideMission??-1)>=0||!index(r.status,3)||!index(r.anchor,d.nodes.length)||r.status===1&&(!integer(r.id,1,1e9)||!d.team.some(u=>u.id===r.id&&u.royalBoss===true&&u.boss===true&&u.nation===r.nation&&u.o===2)))throw Error('Invalid royal encounter')}
  if(!record(d.custom)||!optional(d.custom.rich,v=>bounded(v,.1,100))||
   !optional(d.custom.count,v=>integer(v,1,16))||!bounded(d.state.rep,-1000,1000))throw Error('Invalid mission setup')
  if(d.state.realms!=null&&(!record(d.state.realms)||Object.entries(d.state.realms).some(([key,b])=>
   ![2,4,8,16,32,64,128].includes(+key)||String(+key)!==key||!record(b)||!index(b.nation,8)||
-  !optional(b.foe,money)||!optional(b.foeMana,money)||!optional(b.enemyMorale,v=>bounded(v,0,1000)))))throw Error('Invalid realm state')
+  !optional(b.foe,money)||!optional(b.foeMana,money)||!optional(b.nationalReadyAt,v=>bounded(v,0,1e9+60))||!optional(b.enemyMorale,v=>bounded(v,0,1000)))))throw Error('Invalid realm state')
  if(!d.nodes.every(a=>point(a)&&bounded(a.n,0,1e6)&&bounded(a.cap,.01,1e6)&&integer(a.tier,0,10)&&
   a.extra.length<=32&&a.extra.every(v=>index(v,32))&&optional(a.wallet,money)&&optional(a.foeMana,money)&&
-  optional(a.claim,actualSide)&&optional(a.realm,v=>index(v,8))&&optional(a.culture,v=>index(v,8))&&
+  optional(a.conqueredBiome,v=>index(v,8))&&optional(a.nationalReadyAt,v=>bounded(v,0,1e9+60))&&optional(a.claim,actualSide)&&optional(a.realm,v=>index(v,8))&&optional(a.culture,v=>index(v,8))&&
   optional(a.castle,v=>typeof v==='boolean')&&optional(a.tower,v=>typeof v==='boolean')))
   throw Error('Invalid settlement bounds')
  // Captured route references are index-tagged objects or bounded free
@@ -54,7 +56,7 @@ function validateSaveBounds(d){
   bounded(u.atk,0,1e6)&&bounded(u.speed,0,1e5)&&bounded(u.range,0,1e5)&&
   u.path.every(ref)&&optional(u.dest,ref)&&optional(u.home,ref)&&
   optional(u.slot,p=>point(p,8))&&optional(u.post,v=>index(v,d.nodes.length))&&
-  optional(u.nation,v=>index(v,8))&&optional(u.banner,v=>index(v,8))))throw Error('Invalid unit reference')
+  optional(u.nation,v=>index(v,8))&&optional(u.banner,v=>index(v,8))&&optional(u.converted,v=>typeof v==='boolean')))throw Error('Invalid unit reference')
  if(d.version>=6){
   if(!integer(d.serial,0,1e9)||!integer(d.company,0,1e9)||d.formations.length>1250||d.picked.length>1250||
    !d.picked.every(id=>integer(id,1,d.serial))||new Set(d.picked).size!==d.picked.length||
@@ -95,6 +97,7 @@ function validateSave(d){
  validateSaveBounds(d)
  if(d.medals!==undefined&&!validMedals(d.medals))throw Error('Invalid medals')
  if(d.state.guardian!==undefined&&(side>=0||d.version!==7||d.worldWidth!==640||d.session!=='Story'||!guardianLevels.has(d.level)||!validGuardian(d.state.guardian)))throw Error('Invalid guardian')
+ if(d.state.wolves!==undefined&&(side>=0||d.version!==7||d.worldWidth!==640||d.session!=='Story'||!wolfLevel(d.faction,d.level)||!validWolves(d.state.wolves)))throw Error('Invalid wolves')
  return d
 }
 function migrateSaveWorld(d){
@@ -134,6 +137,9 @@ function restore(raw){
  a.plots=slots.map(id=>id===1||id===2?0:id)
  }
  layoutPlots()
+ // Restore the final conquered visual state directly, without replaying a
+ // conquest or cross-fading from the freshly opened initial map.
+ ground=groundBase=fadingGround=null;landKey=''
  const resolve=r=>r==null?null:r.node!=null?nodes[r.node]:r.unit!=null?team[r.unit]:r
  team=d.team
  if(typeof silenceRestoredTroopDeaths==='function')silenceRestoredTroopDeaths(team)
@@ -156,7 +162,7 @@ function restore(raw){
  }
  }
  const originalDeadline=state.deadline
- state=d.state;if(state.guardian&&!guardianPlacementSafe(state.guardian))delete state.guardian;state.deadline??=originalDeadline;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;lastSight=-1;difficulty.selectedIndex=d.ratings
+ state=d.state;if(state.guardian&&!guardianPlacementSafe(state.guardian))delete state.guardian;if(state.wolves&&(!guardianPlacementSafe(state.wolves)||!validWolves(state.wolves)))delete state.wolves;state.deadline??=originalDeadline;state.nextRaid??=d.time+45;state.origin??=nodes.findIndex(a=>a.o==1);stock=d.version===7?d.stock.slice():[d.stock[0],d.stock[3]];time=d.time;held=d.held;readyAt=d.readyAt;ai=d.ai;sel=d.sel;visited=d.visited;view=d.view;run=d.run;lastSight=-1;difficulty.selectedIndex=d.ratings
  progress=progress.map((p,i)=>Math.max(p,d.progress[i]));journal=d.journal
  const localHistory=readRecord('wilds.notes'+faction,{})
  medals[faction].scores.forEach((stars,j)=>{

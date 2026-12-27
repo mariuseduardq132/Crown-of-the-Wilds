@@ -16,7 +16,7 @@ test('field-only house and sanctum footprints are bounded, cached and do not alt
 test('bridge abutment contacts are on dry matching bank shoulders, not the road, plots or water',()=>{
  const s=read('settlements'),start=s.indexOf('const bridgeContactCache='),end=s.indexOf('function bridge(',start)
  assert(start>=0&&end>start)
- const stamps=[],g={drawImage(...v){stamps.push(v)}},c=vm.createContext({g,landAt:()=>0,waterY:()=>100,lakeWidth:()=>0,onRoadAt:()=>false,lots:[],dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),sceneryContactFrame:()=>({}),sceneryNoise:()=>.5,seed:123})
+ const stamps=[],g={drawImage(...v){stamps.push(v)}},c=vm.createContext({g,subduedBiomeAt:()=>0,waterY:()=>100,lakeWidth:()=>0,onRoadAt:()=>false,lots:[],dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),sceneryContactFrame:()=>({}),sceneryNoise:()=>.5,seed:123})
  vm.runInContext(s.slice(start,end),c)
  const run=()=>vm.runInContext('bridgeBankContact(g,150,100)',c);run()
  assert(stamps.length>=2&&stamps.length<=4);assert.equal(c.seed,123)

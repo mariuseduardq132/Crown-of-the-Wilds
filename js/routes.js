@@ -101,9 +101,19 @@ function shoreRoutePaths(f){
   return [order.indexOf(edge[0]),order.indexOf(edge[1]),edge[2]]
  })
 }
+// These are display orders only. The original wildOrders feed landmark(),
+// regionAt(), and the road survey, so old saves and 192 battle layouts stay put.
+const wildFinalAtlasOrders=[
+ [0,1,2,3,4,5,9,10,11,6,7,8],
+ [5,4,3,2,1,0,9,10,11,6,7,8],
+ [11,10,9,2,3,4,5,1,0,6,7,8],
+ [8,7,6,2,9,10,1,3,4,0,5,11]
+]
+const wildDisplayOrder=(f,ch=0)=>ch===0?wildFinalAtlasOrders[f%4]:wildOrders[f%4]
+function royalOpponent(j,f){return f>=0&&f<3&&j===11?3:f===3&&j>=9&&j<=11?j-9:null}
 const isWilds=f=>f<4
 function campaignPins(f,ch){
- if(isWilds(f,ch))return [...wildOrders[f%4],12,13,14,15].map(wildPoint)
+ if(isWilds(f,ch))return [...wildDisplayOrder(f,ch),12,13,14,15].map(wildPoint)
  return shoreOrders[f-4].map(shorePoint)
 }
 function localRivals(n,f){
@@ -331,7 +341,7 @@ function marchLine(start,points,hostile,alpha=1){
  c.lineTo(end.x,end.y)
  c.strokeStyle='#27180eda';c.lineWidth=3.1*size;c.stroke()
  c.strokeStyle=tone;c.lineWidth=1.28*size;c.stroke()
- let next=(quieterMotion.matches?10:performance.now()*.012%20)*size,prev=start
+ let next=(!pilotMotion()?10:(typeof ambientClock==='function'?ambientClock():time)*12%20)*size,prev=start
  for(const p of points){
  const len=dist(prev,p)
  while(len>0&&next<len){

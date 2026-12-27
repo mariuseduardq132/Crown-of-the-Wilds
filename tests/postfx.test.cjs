@@ -7,7 +7,7 @@ const source=fs.readFileSync(path.join(__dirname,'../js/landscape.js'),'utf8')
 function context(){
  let created=0,stops=[],draws=[],composites=[]
  const surface=()=>({getContext:()=>({createRadialGradient:()=>({addColorStop:(...v)=>stops.push(v)}),fillRect(){}})})
- const g={globalAlpha:.8,globalCompositeOperation:'source-over',save(){this.saved=[this.globalAlpha,this.globalCompositeOperation]},restore(){[this.globalAlpha,this.globalCompositeOperation]=this.saved},drawImage(...v){draws.push([...v.slice(1),this.globalAlpha]);composites.push(this.globalCompositeOperation)}}
+ const g={translate(){},transform(){},ellipse(){},beginPath(){},fill(){},stack:[],globalAlpha:.8,globalCompositeOperation:'source-over',save(){this.stack.push([this.globalAlpha,this.globalCompositeOperation])},restore(){[this.globalAlpha,this.globalCompositeOperation]=this.stack.pop()},drawImage(...v){draws.push([...v.slice(1),this.globalAlpha]);composites.push(this.globalCompositeOperation)}}
  const ctx=vm.createContext({seed:913,Math,Image:class {},document:{createElement:()=>{created++;return surface()}},g,c:g,time:23,level:4,faction:0,quality:{value:'High'},view:{x:0,y:0,z:1},touchPlots:{matches:false},pilotMotion:()=>true,region:{flow:1},waterY:()=>150,landAt:()=>0,clamp:(n,a,b)=>Math.max(a,Math.min(b,n))})
  vm.runInContext(source,ctx)
  return {ctx,g,draws,stops,composites,created:()=>created}

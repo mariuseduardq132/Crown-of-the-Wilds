@@ -1,4 +1,13 @@
 let last=0,due=0,frames=0,stamp=0,loopFrame=0
+// Presentation has a wall-clock-derived phase, independent of the simulation
+// start/rate. Neither a frozen frame nor a hidden tab contributes elapsed time.
+let ambientTime=0
+function ambientClock(){return ambientTime}
+function resetAmbientClock(){ambientTime=0}
+function advanceAmbientClock(elapsed,stopped,motion){
+ if(!stopped&&motion)ambientTime+=Math.min(.1,Math.max(0,elapsed)/1000)
+ return ambientTime
+}
 // No battlefield RAF needs to run behind a menu, a story folio or a
 // backgrounded tab. Reset the timing origin on resume, never simulate
 // elapsed hidden time, and retain the existing frame cap and tick substeps.
@@ -24,8 +33,12 @@ function loop(now){
   pendingArt=[];game.classList.remove("loadingLand");loop.still=false;last=now
  }
  const elapsed=Math.max(0,now-last)
+ if(typeof advanceTerrainAmbientClock==='function')advanceTerrainAmbientClock(elapsed)
+ if(typeof trackPlaytimeFrame==='function')trackPlaytimeFrame(now)
  panCamera(elapsed)
- if(run&&!paused&&!end&&!options.open&&!book.open){
+ const stopped=paused||end||options.open||book.open
+ advanceAmbientClock(elapsed,stopped,typeof pilotMotion==='function'?pilotMotion():true)
+ if(run&&!stopped){
  let left=Math.min(.1,elapsed/1000)*rate
  while(left>0.00001&&!end){let dt=Math.min(.05,left);tick(dt);left-=dt}
  }

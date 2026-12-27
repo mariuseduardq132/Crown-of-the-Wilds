@@ -24,6 +24,8 @@ with sync_playwright() as pw:
   t.click('#start');t.locator('.flag').first.click()
   if t.is_visible('#awakening'):t.click('#awakening .omit')
   t.locator('.pin.active').click()
+  if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
+  if t.is_visible('#lesson'):t.locator('#lesson .lessonTop button[aria-label="Exit tutorial"]').click()
   t.wait_for_function('()=>ground&&keeps.naturalWidth&&art[0].naturalWidth')
   assert 'Up to 3★' in t.locator('#clockBar').inner_text()
   if out:t.locator('#game').screenshot(path=str(Path(out)/f'{engine}-{width}-potential.png'))

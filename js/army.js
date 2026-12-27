@@ -59,7 +59,7 @@ function spawn(a,i,hp=0){
 }
 function purchase(i,realm=false){
  const a=nodes[sel],n=realm?realmCompanySize(faction,i):squadCaps[i],price=priceAt(i,realm)
- if(!a||a.o!=1||!allows(a,i,realm)||(!realm&&!unlockedAt(a,i))||price>stock[0]||n>availableSpace(1)||squadCount()>=squadLimit())return
+ if(!a||a.o!=1||!realm&&(i===0||i===2)||!allows(a,i,realm)||(!realm&&!unlockedAt(a,i))||price>stock[0]||n>availableSpace(1)||squadCount()>=squadLimit())return
  stock[0]-=price
  const recruits=[]
  for(let j=0;j<n;j++){
@@ -509,7 +509,7 @@ function recoverGarrisons(dt){
  }
  }
  for(const u of restingSquads.values()){
- if(u.ready<12||u.present>=u.initialSize||!availableSpace(u.o))continue
+ if(u.ready<12||u.present>=u.initialSize||!availableSpace(u.o)||!u.guard&&!u.engine&&(u.i===0||u.i===2))continue
  for(const member of team)if(member.squad===u.squad)member.rest=0
  const a=nodes[u.inside],v=spawn(a,u.i)
  // Start as a recruit without the veteran's XP, stat bonuses or status effects.

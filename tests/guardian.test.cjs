@@ -42,13 +42,39 @@ function combat(){
  const silent=sounds.length
  const hero={...unit,dest:{...g.approach},atk:60}
  field=[hero,enemy];guardianTick(.05)
- const active=[g.hp,hero.hp,enemy.hp,hero.cd]
+ const windup=[g.slamAt,hero.hp];time=.59;guardianTick(.05);const active=[g.hp,hero.hp,enemy.hp,hero.cd];guardianTick(.05);const afterImpact=hero.hp
  for(let i=0;i<5;i++){time+=1;hero.cd=0;guardianTick(.05)}
  const reward=[g.claimed,g.hp,stock[0],hero.hp]
  const old=stock[0];hero.cd=0;guardianTick(.05)
- return {passive,active,reward,after:stock[0],old,valid:validGuardian(JSON.parse(JSON.stringify(g))),silent,sounds:[...sounds]}
+ return {passive,active,windup,afterImpact,reward,after:stock[0],old,valid:validGuardian(JSON.parse(JSON.stringify(g))),silent,sounds:[...sounds]}
 }
-return {sweep,combat}
+
+function wolves(){
+ const packs=[],mixed=[]
+ for(let f=0;f<8;f++)for(let j of [6,10,16,18]){
+  setup(f,j);const geometry=JSON.stringify([nodes,links,lanes]);spawnGuardian()
+  const g=state.wolves
+  if(!wolfLevel(f,j)){if(g)throw Error('unexpected pack');continue}
+  if(!g||!validWolves(g)||!guardianPlacementSafe(g))throw Error('missing/invalid pack '+f+','+j)
+  if(geometry!==JSON.stringify([nodes,links,lanes]))throw Error('changed map')
+  if(g.pack.some(w=>guardianSegmentDistance(w,g.anchor,g.chest)>4.01||!guardianDry(w)))throw Error('invalid wolf formation')
+  const target=movementTarget(g.chest,null)
+  if(!target||guardianForDestination(target)!==g)throw Error('wrong hit')
+  const line=astar(nodes[campaignBases()[0]],g.approach)
+  if(!line.length||dist(line.at(-1),g.approach)>.001||!line.every(p=>!blocked[indexAt(p)]))throw Error('route')
+  if(state.guardian)mixed.push([f,j])
+  if(validWolves({...g,pack:g.pack.slice(0,7)}))throw Error('accepted broken save')
+  if(!validWolves(JSON.parse(JSON.stringify(g))))throw Error('save round trip')
+  const u={x:g.approach.x,y:g.approach.y,o:1,inside:-1,hp:500,range:20,atk:40,cd:0,phase:0,dest:g.approach}
+  field=[u]
+  for(let i=0;i<8;i++){time+=1;u.cd=0;guardianTick(.05)}
+  if(!g.claimed||stock[1]!==42||stock[0]!==100||state.guardian?.claimed)throw Error('reward')
+  guardianTick();if(stock[1]!==42)throw Error('repeat reward')
+  packs.push([f,j])
+ }
+ return {packs,mixed}
+}
+return {sweep,combat,wolves}
 `
 test('optional neutral guardians are deterministic, route separately, preserve every real campaign map',()=>{
  assert.ok(exists,'Guardian feature absent')
@@ -61,9 +87,13 @@ test('optional neutral guardians are deterministic, route separately, preserve e
 test('only explicit player orders trigger a tough guardian, then reward is granted exactly once',()=>{
  assert.ok(exists,'Guardian feature absent')
  const {combat}=new Function(source)();const r=combat()
- assert.deepEqual(r.passive,[150,100,25,25])
- assert.ok(r.active[0]<150&&r.active[1]<25&&r.active[2]===25&&r.active[3]>0)
- assert.deepEqual(r.reward.slice(0,3),[true,0,320])
+ assert.deepEqual(r.passive,[190,100,25,25])
+ assert.ok(r.active[0]<190&&r.active[1]<25&&r.active[2]===25&&r.active[3]>0)
+ assert.deepEqual(r.windup,[.58,25]);assert.equal(r.afterImpact,r.active[1]);assert.deepEqual(r.reward.slice(0,3),[true,0,320])
  assert.equal(r.after,r.old);assert.equal(r.valid,true)
  assert.equal(r.silent,0);assert.deepEqual(r.sounds,['guardian'],'one strike cue at the actual damage event')
+})
+
+test('26 compact wolf encounters preserve real layouts and claims, two mixed independent camps',()=>{
+ const r=new Function(source)().wolves();assert.equal(r.packs.length,26);assert.equal(r.mixed.length,2)
 })

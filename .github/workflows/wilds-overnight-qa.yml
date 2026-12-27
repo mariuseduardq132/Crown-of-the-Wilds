@@ -1,0 +1,95 @@
+name: Overnight integrated Crown QA
+on:
+  push:
+    branches: ['codita/overnight-integrated-test']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: node build/mobile.cjs && node tests/check-032.cjs && git diff --exit-code -- sw.js mobile/version.js
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/settings-scroll-browser.py
+      - run: python tests/feature-browser-qa.py ${{ matrix.engine }}
+      - run: python tests/resource-hud-browser.py ${{ matrix.engine }}
+      - run: python tests/recruit-browser.py ${{ matrix.engine }}
+      - run: python tests/audio-browser.py ${{ matrix.engine }}
+      - run: python tests/menu-motion-browser.py ${{ matrix.engine }}
+      - run: python tests/audit-ui-browser.py ${{ matrix.engine }}
+      - run: python tests/launcher-auto-browser.py ${{ matrix.engine }}
+      - run: python tests/story-page-turn-browser.py ${{ matrix.engine }}
+      - run: python tests/far-shores-atlas-browser.py ${{ matrix.engine }}
+      - run: python tests/procedural-browser.py ${{ matrix.engine }}
+      - run: python tests/visual-identity-browser.py ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/owner-preview-browser.py
+      - run: python tests/effective-motion-browser.py ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/profile-icons-browser.py
+      - run: python tests/national-abilities-browser.py ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/local-achievements-browser.py
+      - if: matrix.engine == 'chromium'
+        run: |
+          python tests/retired-guild-browser.py
+          python tests/neutral-guardians-browser.py
+          python tests/explicit-road-orders-browser.py
+          python tests/campaign-balance-browser.py
+          python tests/royal-finale-browser.py
+          python tests/final-hud-browser.py
+          python tests/campaign-guide-browser.py
+          python tests/night-terrain-browser.py
+          python tests/night-terrain-motion.py
+  real-windows-updater:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - run: node tests/check-032.cjs --installer
+      - name: Install only inside disposable runner
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'WildsLauncherQA'
+          $fixture = Join-Path $env:RUNNER_TEMP 'WildsLauncherFeed'
+          New-Item -ItemType Directory -Force $fixture | Out-Null
+          Copy-Item dist/Crown-Setup-0.33.34-x64.exe.blockmap $fixture
+          $setup = (Resolve-Path dist/Crown-Setup-0.33.34-x64.exe).Path
+          $process = Start-Process $setup -ArgumentList "/S /D=$target" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Fixture installation failed' }
+          $game = Join-Path $target 'Crown of the Wilds.exe'
+          if (!(Test-Path $game) -or (Get-Item $game).VersionInfo.ProductVersion -notlike '0.33.34*') { throw 'Wrong fixture installation' }
+          "PACKAGED_GAME=$game" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TEST_RELEASE_DIR=$fixture" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Verify installed 0.33.34 game
+        shell: pwsh
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          node tests/electron.cjs
+      - name: Build unpublished next version for loopback only
+        shell: pwsh
+        run: |
+          npm version 0.33.35 --no-git-tag-version --ignore-scripts
+          node build/mobile.cjs
+          npm run dist
+          node tests/check-032.cjs --installer
+          Copy-Item dist/Crown-Setup-0.33.35-x64.exe, dist/Crown-Setup-0.33.35-x64.exe.blockmap, dist/latest.yml $env:TEST_RELEASE_DIR
+      - name: Actual automatic launcher update and restart (no install click)
+        timeout-minutes: 9
+        run: node tests/launcher-real-update.cjs

@@ -85,7 +85,7 @@ function lightVisible(x,y,r){
 function groundMistPass(){
  if(quality.value==='Low')return
  const high=quality.value==='High',count=high?(touchPlots.matches?3:4):2
- const sky=sceneLighting(time,pilotMotion())
+ const sky=sceneLighting(typeof ambientClock==='function'?ambientClock():time,pilotMotion())
  c.save();c.globalCompositeOperation='screen'
  for(let i=0;i<count;i++){
   const x=(level*37+i*179+sky.clock*(1.15+i*.18))%780-50
@@ -97,14 +97,28 @@ function groundMistPass(){
   const tone=zone===3?'#c2afc5':zone===7?'#c2cbed':'#b9d8d8'
   const strength=(region.flow?.05:.07)+sky.dusk*.026+((zone===3||zone===7)?.018:0)
   c.globalAlpha=strength;bloomSpot(c,x,y,w,h,tone)
-  if(high){c.globalAlpha=strength*.53;bloomSpot(c,x+17,y+4,w*.63,h*.69,tone)}
+  if(high&&i<2&&pilotMotion()){
+  // A quiet shaft of sunlight catches the same moving mist.
+  c.save();c.translate(x,y);c.transform(1,0,-.38,1,0,0)
+  c.globalAlpha=.045*(1-sky.dusk);bloomSpot(c,0,-34,11,76,'#ffebb2')
+  c.restore()
+  if(zone===0||zone===3||zone===5){
+   c.fillStyle=zone===3?'#ffafce':'#e5c86f'
+   for(let j=0;j<3;j++){
+    const f=(sky.clock*.14+j*.33)%1
+    c.globalAlpha=.65*Math.sin(f*Math.PI)
+    c.beginPath();c.ellipse(x+22*j+6*Math.sin(f*10),y-32+32*f,1.15,.42,f*8,0,7);c.fill()
+   }
+  }
+ }
+ else if(high){c.globalAlpha=strength*.53;bloomSpot(c,x+17,y+4,w*.63,h*.69,tone)}
  }
  c.restore()
 }
 // Keep the atlas artwork and its exact transparency. A one-time directional
 // colour wash brings out the material, without filters on every tree or rock.
 const sceneryFrames=new WeakMap()
-function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.86){
+function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.86,trim=null){
  let frames=sceneryFrames.get(sheet)
  if(!frames){frames=new Map();sceneryFrames.set(sheet,frames)}
  if(frames.has(key))return frames.get(key)
@@ -112,6 +126,7 @@ function sceneryFrame(sheet,key,sx,sy,sw,sh,highlight,shade,baseTone=null,foot=.
  canvas.width=Math.ceil(sw);canvas.height=Math.ceil(sh)
  const g=canvas.getContext('2d');g.imageSmoothingQuality='high'
  g.drawImage(sheet,sx,sy,sw,sh,0,0,canvas.width,canvas.height)
+ if(trim)trim(g,canvas.width,canvas.height)
  g.globalCompositeOperation='source-atop'
  const light=g.createLinearGradient(0,0,canvas.width*.65,canvas.height)
  light.addColorStop(0,highlight);light.addColorStop(.52,'#ffffff00')
@@ -215,7 +230,7 @@ function sceneryFringe(g,x,y,r,realm,record=false){
  for(const side of [-1,1]){
   const u=x+side*r*(.58+.26*sceneryNoise(x,y,side+5)),v=y+r*(.11+.17*sceneryNoise(y,x,side+9))
   const size=Math.max(1.65,Math.min(2.9,r*.24)),spot={x:u,y:v}
-  if(u<6||u>634||v<8||v>324||landAt(u,v)!==realm||onRoadAt(u,v)||roadCost[indexAt(spot)]<1||
+  if(u<6||u>634||v<8||v>324||subduedBiomeAt(u,v)!==realm||onRoadAt(u,v)||roadCost[indexAt(spot)]<1||
     Math.abs(v-waterY(u))<12+lakeWidth(u)+size||
     typeof tributaryNear==='function'&&tributaryNear(spot,size+2)||
     typeof guardianClearance==='function'&&guardianClearance(spot,size+2))continue
@@ -250,7 +265,8 @@ function treeGroundShadow(g,p,record=false){
 // Shear around the rooted foot, never slide the tree or animate at Low or when
 // reduced motion is requested. Both sorted and cached scenery share this rule.
 function treeSway(x,y,moving){
- return moving&&quality.value!=='Low'&&pilotMotion()?.027*Math.sin(x*.085+time*1.35)+.011*Math.cos(time*.7+y):0
+ const now=typeof terrainAmbientTime==='function'?terrainAmbientTime():time, motion=typeof terrainMotion==='function'?terrainMotion():pilotMotion()
+ return moving&&quality.value!=='Low'&&motion?.027*Math.sin(x*.085+now*1.35+(quality.value==='High'?.48*Math.sin(now*.65+x*.012):0))+.011*Math.cos(now*.7+y):0
 }
 function rock(g,x,y,r,p){
  const h=r*(.53+rand()*.63)
@@ -294,17 +310,18 @@ function rushes(g,x,y,r,p,record=false){
  const dx=rand()*2-1,tip=-rand()*.92-.16
  if(tuft&&(j===1||j===4||j===6))tuft.blades.push([dx,tip,j%3===0])
  g.fillStyle=j%3?p[3]:p[4]
- g.beginPath();g.moveTo(-.22,0);g.lineTo(dx,tip);g.lineTo(.18,.1);g.fill()
+ g.beginPath();g.moveTo(-.22,0);g.quadraticCurveTo(dx*.4-.12,tip*.5,dx,tip);g.quadraticCurveTo(dx*.65+.12,tip*.52,.18,.1);g.closePath();g.fill()
+ if(j%3===0){g.fillStyle=p[2]+'70';g.beginPath();g.moveTo(-.06,.02);g.quadraticCurveTo(dx*.51,tip*.61,dx,tip);g.quadraticCurveTo(dx*.35,tip*.51,.04,.06);g.closePath();g.fill()}
  }
  g.restore()
 }
 function grassBreeze(){
- if(quality.value==='Low'||!pilotMotion()||fadingGround||!windTufts.length)return
- const limit=quality.value==='Medium'?18:touchPlots.matches?26:40,right=view.x+640/view.z,bottom=view.y+332/view.z
+ if(quality.value==='Low'||!(typeof terrainMotion==='function'?terrainMotion():pilotMotion())||fadingGround||!windTufts.length)return
+ const now=typeof terrainAmbientTime==='function'?terrainAmbientTime():time,limit=quality.value==='Medium'?18:touchPlots.matches?26:40,right=view.x+640/view.z,bottom=view.y+332/view.z
  const visible=[]
  for(const t of windTufts){
   if(t.x+4<view.x||t.x-4>right||t.y+2<view.y||t.y-5>bottom)continue
-  const wind=.32*Math.sin(time*1.65+t.x*.045+t.y*.018)+.12*Math.sin(time*2.9+t.y*.07)
+  const wind=.32*Math.sin(now*1.65+t.x*.045+t.y*.018)+.12*Math.sin(now*2.9+t.y*.07)
   visible.push([t,wind]);if(visible.length>=limit)break
  }
  if(!visible.length)return
@@ -333,16 +350,16 @@ function grassBreeze(){
 function scatterStone(g,trees,detail){
  const placed=[]
  for(let j=0;j<(region.ridge?390:225);j++){
- const x=rand()*640,y=rand()*332,v={x,y},p=geology[landAt(x,y)],r=1.5+rand()**3*6
+ const x=rand()*640,y=rand()*332,v={x,y},p=geology[subduedBiomeAt(x,y)],r=1.5+rand()**3*6
  if(typeof guardianClearance==="function"&&guardianClearance(v,r+4))continue
  if(trees.some(t=>Math.abs(t.x-x)<26&&dist(t,v)<t.w*.4+r*1.35))continue
  if(Math.abs(y-waterY(x))<12+r+lakeWidth(x)||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r*1.75+15))||placed.some(q=>dist(q,v)<18))continue
- if(r>4&&landAt(x+r,y)!==landAt(x-r,y))continue
+ if(r>4&&subduedBiomeAt(x+r,y)!==subduedBiomeAt(x-r,y))continue
  placed.push(v)
  softSpot(g,x,y,r*2,r,p[0]+'bd')
- sceneryRootContact(g,x,y+r*.32,r*3.1,r*1.45,landAt(x,y),!detail)
+ sceneryRootContact(g,x,y+r*.32,r*3.1,r*1.45,subduedBiomeAt(x,y),!detail)
  if(r>3.1&&crags.naturalWidth){
- const realm=landAt(x,y)
+ const realm=subduedBiomeAt(x,y)
  if(!detail&&typeof registerProceduralLava==='function')registerProceduralLava(x,y,r,realm)
  if(pilot()){
   if(!detail)foreground.push({x,y,w:r*3.25,realm,foot:y+r*.36})
@@ -368,12 +385,12 @@ function groundFleck(g,x,y,w,h,phase=0){
  g.quadraticCurveTo(x-w*.06,y+h*.55,x+w*.17,y+h*.24);g.closePath();g.fill()
 }
 function courtyard(g,a){
- const {x,y,castle,tower}=a,w=castle?26:tower?15:19,p=geology[architecture(a)]
+ const {x,y,castle,tower}=a,w=castle?26:tower?15:19,p=geology[visualBiomeOf(a)]
  g.save();g.translate(x,y);g.lineCap='round'
  // Carry the road surface through the gate, with a softer edge on the verge.
  const trails=[]
  const gateY=castle?5:tower?3:3.5
- const realm=architecture(a),snow=realm===1||realm===7
+ const realm=visualBiomeOf(a),snow=realm===1||realm===7
  const dust=roadMetals[realm]
  const onPath=(dx,dy)=>trails.some(q=>(q.x-dx)**2+(q.y-dy)**2<q.r*q.r)
  // Broken contours in the local soil, underneath roads and threshold stones.
@@ -401,7 +418,12 @@ function courtyard(g,a){
    if(!j){g.beginPath();g.moveTo(xx,yy)}
    else g.lineTo(xx,yy)
    if(j===26){
-    g.strokeStyle=dust+(side?'61':'74');g.lineWidth=r*1.76;g.stroke()
+    // The existing curved driveway/footpath gets a soft worn shoulder,
+    // then a smaller mineral-rich walking surface. Never change its survey.
+    g.strokeStyle=p[0]+'32';g.lineWidth=r*2.28;g.stroke()
+    g.strokeStyle=dust+(side?'38':'53');g.lineWidth=r*1.94;g.stroke()
+    g.strokeStyle=dust+(side?'45':'63');g.lineWidth=r*1.31;g.stroke()
+    g.strokeStyle=p[2]+'12';g.lineWidth=r*.55;g.stroke()
    }
   }
  }
@@ -464,13 +486,13 @@ function courtyard(g,a){
  aprons.set(a,front)
  // The gate stays open. Small banks and local foliage overlap the outer courses.
  const oldSeed=seed
- const local=landAt(x,y)
+ const local=subduedBiomeAt(x,y)
  // Match the outer foot to the actual soil rather than the controlling
  // faction, and leave the gate and existing road approaches unobstructed.
  for(const side of [-1,1]){
   const dx=side*w*.82,dy=gateY-1
   const localX=x+dx,localY=y+dy
-  if([-5,0,5].every(u=>!onPath(dx+u,dy)&&!onRoadAt(localX+u,localY)&&landAt(localX+u,localY)===local)&&!lots.some(q=>dist(q,{x:localX,y:localY})<13))
+  if([-5,0,5].every(u=>!onPath(dx+u,dy)&&!onRoadAt(localX+u,localY)&&subduedBiomeAt(localX+u,localY)===local)&&!lots.some(q=>dist(q,{x:localX,y:localY})<13))
    h.drawImage(sceneryContactFrame(local,Math.floor(sceneryNoise(x,y,side+3)*4)),dx-6,dy-2.5,12,5)
  }
  seed=41+Math.floor(113*x+53*y)
@@ -524,7 +546,7 @@ function courtyard(g,a){
 }
 function settlementLights(a,w){
  if(a.ruin||a.rebuilding||quality.value==='Low'||!lightVisible(a.x,a.y,w*1.15))return
- const moving=pilotMotion(),t=(moving?time:0)+a.x
+ const moving=pilotMotion(),t=(moving?(typeof ambientClock==='function'?ambientClock():time):0)+a.x
  if(a.tower){
  const y=a.y-w*.78,tone=tones[architecture(a)]
  c.save();c.globalAlpha=.72+.12*Math.sin(t*2);c.globalCompositeOperation='screen'
@@ -639,6 +661,12 @@ function keepFrame(sheet,nation,castle,tower,tier=1,design=tier===2?level%2:-1,m
  stamp.shadow=shadow
  // Match local ambient light and settle the last courses of masonry into the soil.
  g.globalCompositeOperation='source-atop'
+ if(castle&&typeof proceduralHigh==='function'&&proceduralHigh()){
+  const glaze=g.createLinearGradient(90,34,162,438)
+  glaze.addColorStop(0,'#ffe4aa37');glaze.addColorStop(.43,'#ffdc9d00')
+  glaze.addColorStop(.78,'#29193312');glaze.addColorStop(1,'#180d22a8')
+  g.fillStyle=glaze;g.fillRect(0,0,480,480)
+ }
  g.fillStyle=geology[nation][1]+'1c';g.fillRect(0,0,480,480)
  settlementContour(g,stamp)
  cache.set(key,stamp)
@@ -661,6 +689,7 @@ function castleMaterialDetail(g,nation,style){
  try{
   const image=g.getImageData(28,28,424,424),data=image.data
   const stone=typeof proceduralRelief==='function'?proceduralRelief('stone_wall'):()=>0,brick=typeof proceduralRelief==='function'&&[2,6].includes(nation)?proceduralRelief('brick'):stone
+  const relief=typeof proceduralHigh==='function'&&proceduralHigh()
   const hash=(xx,yy)=>{let v=Math.imul(xx+29,374761393)^Math.imul(yy+37+style*19+nation*11,668265263);v=Math.imul(v^(v>>>13),1274126177);return ((v^(v>>>16))>>>0)/4294967295-.5}
   for(let y=1;y<423;y++)for(let x=1;x<423;x++){
    const k=(y*424+x)*4
@@ -670,7 +699,9 @@ function castleMaterialDetail(g,nation,style){
    const mask=(1-sat/.48)*Math.min(1,(lum-42)/35,(222-lum)/35)
    const grit=hash(x,y)*8+hash(Math.floor(x/4),Math.floor(y/3))*5
    const course=(Math.floor(y/11)%2?5:0)-2
-   const wear=(grit+course*hash(Math.floor(x/9),Math.floor(y/11))*2+brick(x*.66,y*.66)*10)*mask
+   // Stagger joints only on neutral masonry. Cap highlights below the roof.
+   const joint=relief&&y>178?((x+course*2)%19===0||y%11===0?-18:y%11===1?12:0):0
+   const wear=(joint+grit+course*hash(Math.floor(x/9),Math.floor(y/11))*2+brick(x*.66,y*.66)*10)*mask
    const patina=(style-1)*mask*3
    data[k]=r+wear+patina;data[k+1]=h+wear;data[k+2]=b+wear-patina
   }
@@ -722,11 +753,12 @@ function battlefieldEffects(){
  }
  }
  c.lineCap='round';c.lineWidth=.48
+ const now=typeof ambientClock==='function'?ambientClock():time
  if(!pilot()&&region.flow&&pilotMotion())for(let j=0;j<24;j++){
- const x=(640+j*73+region.flow*time*5%640)%640
+ const x=(640+j*73+region.flow*now*5%640)%640
  if(crossings.some(v=>Math.abs(v.x-x)<14))continue
- const y=waterY(x)+Math.sin(j*72+time*.6)*3
- const t=Math.max(0,Math.sin(time*2.4+j*72))
+ const y=waterY(x)+Math.sin(j*72+now*.6)*3
+ const t=Math.max(0,Math.sin(now*2.4+j*72))
  c.globalAlpha=t*.9;c.strokeStyle='#e2ffff';c.beginPath()
  c.moveTo(x-2*t,y);c.lineTo(x+2*t,y);c.moveTo(x,y-t);c.lineTo(x,y+t);c.stroke()
  }
@@ -750,15 +782,87 @@ function fishSite(cycle){
  }
  return null
 }
+// Cached articulation from the original painted 256px cells. All sampled
+// pixels come from sky-drake.webp; no recolouring or replacement artwork.
+const skyDrake=new Image()
+let skyShade,skyFlight
+const drakeFrameCount=16
+function drakePose(beat){
+ const cycle=((beat%1)+1)%1,flap=Math.cos(cycle*2*Math.PI),lag=Math.sin(cycle*2*Math.PI)
+ return {flap,lag,wingScale:.17+.83*Math.abs(flap),pitch:.035*lag,head:-.04*lag,tail:.045*Math.sin(cycle*2*Math.PI-.65),leg:.065*Math.sin(cycle*2*Math.PI+.4)}
+}
+function drakeSilhouette(g,cell,polygon,px,py,tx,ty,angle=0,sx=1,sy=1){
+ g.save();g.translate(tx,ty);g.rotate(angle);g.scale(sx,sy);g.translate(-px,-py)
+ g.beginPath();g.moveTo(polygon[0],polygon[1]);for(let k=2;k<polygon.length;k+=2)g.lineTo(polygon[k],polygon[k+1]);g.closePath();g.clip()
+ g.drawImage(skyDrake,(cell%2)*256,(cell>>1)*256,256,256,0,0,256,256);g.restore()
+}
+function paintDrakePose(g,p){
+ // The two wings use their original upstroke/underside textures, with
+ // continuously folded membrane span around a shared shoulder. The body
+ // parts overlap at joints so the tail and neck never detach at frame changes.
+ const down=p.flap<0,cell=down?2:0,wing=p.wingScale
+ g.save();g.translate(145,164);g.rotate(p.pitch);g.translate(-145,-164)
+ if(down){
+  drakeSilhouette(g,cell,[151,143,191,151,226,174,228,228,205,251,146,253,137,190],161,155,161,150,-.035*p.lag,1,wing)
+  drakeSilhouette(g,cell,[47,165,113,160,143,133,164,147,178,180,158,242,99,255,42,247],153,165,151,153,.035*p.lag,1,wing)
+ }else{
+  drakeSilhouette(g,cell,[139,0,204,0,207,96,189,115,169,153,148,166,135,105],161,149,161,150,-.035*p.lag,1,wing)
+  drakeSilhouette(g,cell,[31,0,145,0,171,56,169,102,157,150,141,169,125,155,104,144,36,116],149,154,151,153,.035*p.lag,1,wing)
+ }
+ // Tail, tucked feet, torso, and head use the same gliding source. Their
+ // overlapping roots remain inside the central painted body at all poses.
+ drakeSilhouette(g,2,[0,144,103,145,133,135,144,160,140,183,0,188],126,164,126,164,p.tail)
+ drakeSilhouette(g,1,[108,163,168,162,183,180,170,201,109,203],144,174,144,174,p.leg)
+ drakeSilhouette(g,1,[101,153,128,142,146,135,165,146,182,139,203,149,197,173,170,186,126,183,103,176],146,164,146,164)
+ drakeSilhouette(g,2,[166,150,180,125,194,105,217,106,253,124,256,150,225,151,209,148,202,166,180,182,170,174],181,160,181,160,p.head)
+ g.restore()
+}
+function bakeDrakeFlight(){
+ const art=document.createElement('canvas'),shade=document.createElement('canvas')
+ art.width=art.height=shade.width=shade.height=1024
+ const g=art.getContext('2d')
+ for(let f=0;f<drakeFrameCount;f++){
+  g.save();g.translate((f%4)*256,(f>>2)*256);g.beginPath();g.rect(0,0,256,256);g.clip();paintDrakePose(g,drakePose(f/drakeFrameCount));g.restore()
+ }
+ const shadow=shade.getContext('2d');shadow.drawImage(art,0,0);shadow.globalCompositeOperation='source-in';shadow.fillStyle='#14202a';shadow.fillRect(0,0,1024,1024)
+ skyFlight=art;skyShade=shade
+ if(typeof loop==='function')loop.still=false
+}
+skyDrake.onload=bakeDrakeFlight
+// Alternate species rather than scheduling a second wildlife loop.
+function skyPass(){
+ const clear=()=>{if(typeof clearDragonPaint==='function')clearDragonPaint()}
+ const now=typeof ambientClock==='function'?ambientClock():time
+ if(quality.value==='Low'||!pilotMotion()){clear();return}
+ const start=23+level%7*3,period=67+faction%3*5
+ const phase=wildlifePhase(now,start,period*2,13)
+ if(phase<0){clear();return}
+ if(!skyDrake.src){skyDrake.src='assets/models/scenery/sky-drake.webp';clear();return}
+ if(!skyShade||!skyFlight){clear();return}
+ const dir=(level+faction)%2?1:-1,x=320+dir*(704*phase-352)
+ const y=72+16*Math.sin(phase*Math.PI)+2*Math.sin(now*2.4)
+ if(x+26<view.x||x-26>view.x+640/view.z||y+56<view.y||y-24>view.y+332/view.z){clear();return}
+ const beat=(phase*13*.94)%1,frame=Math.floor(beat*drakeFrameCount)%drakeFrameCount
+ const sx=(frame%4)*256,sy=(frame>>2)*256
+ c.save();c.translate(x,y);c.scale(dir,1)
+ c.globalAlpha=.22
+ c.drawImage(skyShade,sx,sy,256,256,dir*8-20,19,40,25)
+ c.globalAlpha=.97
+ c.drawImage(skyFlight,sx,sy,256,256,-23,-29,46,46)
+ // Optional achievements hook receives the exact actually painted crop.
+ if(typeof rememberDragonPaint==='function')rememberDragonPaint(skyFlight,sx,sy,256,256,x,y,-23,-29,46,46,dir)
+ c.restore()
+}
 function wildlifeArt(){
+ const now=typeof ambientClock==='function'?ambientClock():time
  if(quality.value==='Low'||!pilotMotion())return
  const visible=(x,y,r)=>x+r>=view.x&&x-r<=view.x+640/view.z&&y+r>=view.y&&y-r<=view.y+332/view.z
  c.save()
  // A fish appears at most once in forty-odd seconds, in the water only.
  // Ripple and droplets stay on the water even while the fish arcs over it.
- const wait=14+level%4*4,period=41+faction%3*3,fish=wildlifePhase(time,wait,period,1.4)
+ const wait=14+level%4*4,period=41+faction%3*3,fish=wildlifePhase(now,wait,period,1.4)
  if(fish>=0&&region.flow){
-  const p=fishSite(Math.floor((time-wait)/period)),dir=Math.sign(region.flow)
+  const p=fishSite(Math.floor((now-wait)/period)),dir=Math.sign(region.flow)
   if(p&&visible(p.x,p.y,25)){
    const start=p.x-dir*6,end=p.x+dir*9,x=start+(end-start)*fish,y=waterY(x)-8.8*Math.sin(fish*Math.PI)
    const splash=(at,phase)=>{
@@ -775,11 +879,12 @@ function wildlifeArt(){
   }
  }
  // An occasional distant bird crosses the upper part of the battlefield.
- const bird=wildlifePhase(time,23+level%7*3,67+faction%3*5,7.2)
+ const periodBird=67+faction%3*5
+ const bird=wildlifePhase(now,23+level%7*3+periodBird,periodBird*2,7.2)
  if(bird>=0){
   const dir=(level+faction)%2?1:-1,x=320+dir*(-352+704*bird),y=29+8*Math.sin(bird*Math.PI)+2.5*Math.sin(bird*11+level)
   if(visible(x,y,9)){
-   const flap=1.35+2.25*Math.sin(time*8.2)
+   const flap=1.35+2.25*Math.sin(now*8.2)
    c.save();c.translate(x,y);c.scale(dir,1);c.globalAlpha=.84
    c.fillStyle='#273341';c.beginPath();c.moveTo(3.6,.2);c.quadraticCurveTo(1,-1.05,-1.9,-.45)
    c.lineTo(-6,-flap);c.quadraticCurveTo(-3.4,1.65,-.55,.7)
@@ -790,7 +895,7 @@ function wildlifeArt(){
  c.restore()
 }
 function eveningLights(){
- const sky=sceneLighting(time,pilotMotion()),dusk=sky.dusk,t=sky.clock
+ const sky=sceneLighting(typeof ambientClock==='function'?ambientClock():time,pilotMotion()),dusk=sky.dusk,t=sky.clock
  if(dusk<.06||quality.value==='Low')return
  c.save();c.globalCompositeOperation='screen'
  for(const a of nodes){
@@ -918,7 +1023,7 @@ function understory(g,trees,record=false){
  for(let j=0;j<24;j++){
  const angle=rand()*Math.PI*2,r=p.w*(.23+rand()*.36)
  const x=p.x+Math.cos(angle)*r,y=base+Math.sin(angle)*r*.38
- if(roadCost[indexAt({x,y})]<1||Math.abs(y-waterY(x))<12||landAt(x,y)!==p.biome)continue
+ if(roadCost[indexAt({x,y})]<1||Math.abs(y-waterY(x))<12||subduedBiomeAt(x,y)!==p.biome)continue
  if(j%8===0)rushes(g,x,y,1+rand()*1.8,soil,record&&Math.abs(x-p.x)>p.w*.4)
  else if(j%7===0)rock(g,x,y,.55+rand()*.85,soil)
  else{
@@ -948,7 +1053,8 @@ function abandonedHomes(g,trees){
     lots.some(q=>dist(p,q)<25)||trees.some(q=>dist(p,q)<q.w*.45+9)||
     lanes.some(l=>l.some(q=>dist(p,q)<ROAD*.5+14)))continue
    occupied.push(p);left--
-   const nation=landAt(x,y),palette=geology[nation]
+   const nation=subduedBiomeAt(x,y),palette=geology[nation]
+   sceneryRootContact(g,x,y,19,7,nation,false)
    softSpot(g,x,y,10,4,'#291f18b0')
    g.save();g.translate(x,y)
    const size=.49+rand()*.16
@@ -972,7 +1078,9 @@ function abandonedHomes(g,trees){
    for(let j=0;j<3;j++){
     const u=notch+j*2-3
     g.strokeStyle=j===1?'#866342':'#39291d';g.lineWidth=1.1
-    g.beginPath();g.moveTo(u,-5);g.lineTo(u+rand()*6-3,-10-rand()*5);g.stroke()
+    const endX=u+rand()*6-3,endY=-10-rand()*5
+    g.beginPath();g.moveTo(u,-5);g.lineTo(endX,endY);g.stroke()
+    g.strokeStyle='#c2a17b60';g.lineWidth=.25;g.beginPath();g.moveTo(u-.37,-5);g.lineTo(endX-.32,endY);g.stroke()
    }
    for(let j=0;j<14;j++)rock(g,rand()*25-12,rand()*4-1,.55+rand()*1.5,palette)
    g.restore()
@@ -1088,11 +1196,12 @@ function farmField(g,n,x,y,flip,record){
  }
 }
 function farmBreeze(){
- if(quality.value==='Low'||!pilotMotion()||fadingGround)return
+ if(quality.value==='Low'||!(typeof terrainMotion==='function'?terrainMotion():pilotMotion())||fadingGround)return
+ const now=typeof terrainAmbientTime==='function'?terrainAmbientTime():time
  c.save();c.globalAlpha=.56
  for(const p of farmBreezeTufts){
   if(!lightVisible(p.x,p.y,4))continue
-  const t=farmCropTip(p.x,p.y,p.h,time)
+  const t=farmCropTip(p.x,p.y,p.h,now)
   c.fillStyle=cropTones[p.realm][2];c.beginPath();c.ellipse(t.x,t.y,.14,.26,-.18,0,7);c.fill()
  }
  c.restore()
@@ -1116,7 +1225,7 @@ function roadsideFarm(g,trees,record=false){
   }
  }
  if(!candidates.length)return
- const {x,y}=candidates[(level*17+faction*7)%candidates.length],n=landAt(x,y)
+ const {x,y}=candidates[(level*17+faction*7)%candidates.length],n=subduedBiomeAt(x,y)
  g.save();g.translate(x,y)
  if(level%2)g.scale(-1,1)
  const soil=geology[n],flip=level%2?-1:1
@@ -1158,7 +1267,7 @@ function drawRivalLandmarks(g,sites){
  if(!rivalArt.naturalWidth)return
  const x=faction%2*384,y=faction>=2?384:0
  for(const p of sites){
-  const w=p.w,realm=landAt(p.x,p.y+w*.29),soil=geology[realm],foot=p.y+w*.32
+  const w=p.w,realm=subduedBiomeAt(p.x,p.y+w*.29),soil=geology[realm],foot=p.y+w*.32
   // Preserve the landmark's canopy, palisade, crystal or glowing rock.
   // Its atlas dirt base alone is softened; no gameplay objects are added.
   const frame=sceneryFrame(rivalArt,faction+':'+realm,x+2,y+2,380,376,'#ffffff06','#231c2415',soil[0],.82)

@@ -73,7 +73,68 @@ function optionalAndLegacy(){
  }
  return {optional,legacy,bad}
 }
-return {audit,example,journey,optionalAndLegacy}
+function explicitExample(){
+ setup(2,4)
+ const snap=p=>movementTarget(p,null)
+ const a=snap({x:361.4381,y:206.5476}),b=snap({x:385.43,y:214.01})
+ if(!a||!b)throw Error('Missing road click fixture')
+ const forward=astar(a,b),reverse=astar(b,a)
+ return {a,b,forward:length(a,forward),reverse:length(b,reverse),safe:[...forward,...reverse].every(p=>!blocked[indexAt(p)]&&!inStream(p.x,p.y))}
+}
+function explicitAudit(){
+ let pairs=0,improved=0,layouts=0,bad=[]
+ for(let f=0;f<8;f++)for(let j=0;j<24;j++){
+  setup(f,j);const g=paintedRoadJunctions();if(!g.joins)continue;layouts++
+  const snapshot=JSON.stringify([nodes,links,lanes,crossings])
+  const points=lanes.flatMap(l=>l.filter((p,i)=>i>=l.start&&i<=l.end&&i%8===0&&onRoadAt(p.x,p.y)&&!blocked[indexAt(p)]&&!inStream(p.x,p.y))).filter((p,i,a)=>a.indexOf(p)===i)
+  const stops=points.filter((p,i)=>i%Math.max(1,Math.floor(points.length/18))===0).map(p=>({...p,roadStop:true}))
+  const destinations=[...stops,...nodes]
+  for(const a of stops)for(const b of destinations){
+   if(a===b||dist(a,b)<4)continue
+   const old=oldSitePath(a,b),next=astar(a,b);if(!old?.length||!next.length)continue
+   const before=length(a,old),after=length(a,next);pairs++
+   if(after>before+.001)bad.push([f,j,'longer',before,after])
+   if(before-after>.01){improved++
+    if(next.some((q,i)=>!exactPavedLine(i?next[i-1]:a,q)||!straight(i?next[i-1]:a,q)||blocked[indexAt(q)]||inStream(q.x,q.y)))bad.push([f,j,'unsafe'])
+   }
+  }
+  if(g.fieldRoutes.size>8)bad.push([f,j,'cache'])
+  if(snapshot!==JSON.stringify([nodes,links,lanes,crossings]))bad.push([f,j,'geometry'])
+ }
+ return {pairs,improved,layouts,bad}
+}
+function thinGap(){
+ setup(2,4)
+ const a={x:383.6852,y:210.2746},b={x:361.4381,y:206.5476}
+ return {old:pavedLine(a,b),exact:exactPavedLine(a,b)}
+}
+function gateJourney(){
+ setup(4,4);let choice=null
+ for(const a of nodes.filter(n=>n.castle))for(const p of lanes.flatMap(l=>l.filter((q,i)=>i>=l.start&&i<=l.end&&i%5===0))){
+  if(!onRoadAt(p.x,p.y)||blocked[indexAt(p)]||inStream(p.x,p.y))continue
+  const b={x:p.x,y:p.y,roadStop:true},before=length(a,oldSitePath(a,b)),after=length(a,astar(a,b))
+  if(before-after>(choice?.before-choice?.after||0))choice={a,b,before,after}
+ }
+ if(!choice)throw Error('Missing actual castle gate fixture')
+ const {a,b,before,after}=choice;a.o=1;team=[];resetArmy();time=0
+ const list=Array.from({length:9},()=>spawn(a,1));organise(list);for(const u of list)enter(u,a)
+ function advance(toGate){
+  let stray=0,n=0
+  for(;n<3000;n++){
+   field=team.filter(u=>!sheltered(u));if(!field.length||!formations.size)break
+   for(const u of field){u.safeX=u.x;u.safeY=u.y}
+   time+=.05;regroup();updateRanks(.05)
+   for(const u of field)if(toGate&&dist(u,a)<21)enter(u,a);else soldierStep(u,.05)
+   separate(.05)
+   if(field.some(u=>blocked[indexAt(u)]||inStream(u.x,u.y)))stray++
+  }
+  return {n,stray,arrived:toGate?team.filter(u=>nodes[u.inside]===a).length:team.filter(u=>dist(u,b)<25).length}
+ }
+ marchUnits(list,b);const forward=advance(false)
+ marchUnits(list,a);const reverse=advance(true)
+ return {before,after,forward,reverse,gate:nodes.indexOf(a),point:b}
+}
+return {audit,example,journey,optionalAndLegacy,explicitExample,explicitAudit,thinGap,gateJourney}
 `
 const h=new Function(src)()
 test('genuine painted crossings shorten many existing journeys across the 192 campaign layouts, without altering geometry or direct roads',()=>{
@@ -90,4 +151,22 @@ test('real squads traverse the shorter junctions safely and arrive',()=>{
 
 test('all 16 optional layouts preserve safe arrivals and 192 legacy layouts keep their original road orders',()=>{
  const report=h.optionalAndLegacy();assert.equal(report.optional,16);assert.equal(report.legacy,192);assert.deepEqual(report.bad,[])
+})
+
+test('explicit Scorpion road orders use the painted crossing in both directions',()=>{
+ const r=h.explicitExample();console.log('Scorpion explicit road journey',r)
+ assert(r.forward<80&&r.reverse<80);assert(r.safe)
+})
+
+test('explicit field-order sweep preserves actual roads and bounds the junction cache',()=>{
+ const r=h.explicitAudit();console.log('Explicit field-order audit',r);assert(r.pairs>10000&&r.improved>300);assert.deepEqual(r.bad,[])
+})
+
+test('one-pixel pavement break cannot strand a rank on the direct reverse chord',()=>{
+ assert.deepEqual(h.thinGap(),{old:true,exact:false})
+})
+
+test('actual castle departure and return reach gate without an unnecessary detour or river crossing',()=>{
+ const r=h.gateJourney();console.log('Real castle gate journey',r)
+ assert(r.before-r.after>100);assert.equal(r.forward.arrived,9);assert.equal(r.reverse.arrived,9);assert.equal(r.forward.stray+r.reverse.stray,0)
 })

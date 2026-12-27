@@ -49,6 +49,18 @@ const wildChronicle=(()=>{
  ['The Broken Crown','Coroana frântă','Varkhul fell. At the open gate, Morga rang the bell three times. From deep in the mountain, a thousand little bells answered.','Varkhul a căzut. La poarta deschisă, Morga a tras de trei ori clopotul. Din inima muntelui i-au răspuns mii de clopoței.'],
  ['The Second Seal','A doua pecete','Seneth unfolded his oldest chart. A second prison lay beneath the sea. That night, its seal opened like an eye.','Seneth și-a desfăcut cea mai veche hartă. Sub mare se afla o a doua temniță. În noaptea aceea, pecetea ei s-a deschis ca un ochi.'],
  ]
+ const intros=[
+ [0,'Banners of the Dawn','Stindardele zorilor','The ancient watchfires have gone dark. The Forsaken march from Nightfall. You command the Dawn: reclaim your villages, restore the roads, and carry the Crown to the Hollow King.','Vechile focuri de veghe s-au stins. Cei Uitați pornesc din Nightfall. Comanzi Regatul Zorilor: recucerește satele, refă drumurile și poartă Coroana până la Regele Vidului.'],
+ [1,'The Frostward Seal','Pecetea gheții','The ice wardens hear a voice beneath the mountains. The Forsaken have broken the southern seal. Protect the frozen keeps and lead your people from the snowfields to Nightfall.','Străjerii gheții aud o voce sub munți. Cei Uitați au frânt pecetea sudică. Apără cetățile înghețate și condu poporul din câmpiile înzăpezite până la Nightfall.'],
+ [5,'Guardians of the Wells','Paznicii fântânilor','The shadow of Nightfall reaches the desert roads. Sunspire’s caravans can no longer reach their wells. Rally the Scorpions, reclaim the oases and end the Hollow King’s advance.','Umbra din Nightfall ajunge pe drumurile deșertului. Caravanele din Sunspire nu mai pot ajunge la fântâni. Adună scorpionii, recucerește oazele și oprește înaintarea Regelui Vidului.'],
+ [3,'Return from the Deep','Întoarcerea din adâncuri','The old seal breaks and the Forsaken step into daylight again. Their kingdom was taken long ago. Claim Nightfall, then journey to the three rival crowns and forge a new age.','Vechea pecete se rupe, iar Cei Uitați pășesc din nou în lumină. Regatul le fusese luat cu mult timp în urmă. Revendică Nightfall, apoi pornește spre cele trei coroane rivale și întemeiază o epocă nouă.']
+ ]
+ const epilogues=[
+ [0,'The Crown at Dawn','Coroana zorilor','The bells of Down Keep rang in a clear morning. With the Hollow King defeated, the human banners returned to the hilltops. The Crown decreed that the roads would belong to every traveler; beneath the open gates, rebuilding began.','Clopotele din Down Keep au răsunat într-o dimineață senină. După înfrângerea Regelui Vidului, steagurile oamenilor au revenit pe coline. Coroana a declarat drumurile deschise tuturor călătorilor; sub porțile larg deschise, reconstrucția a început.'],
+ [1,'The Thawing Oath','Jurământul dezghețului','The last shadow left the ice. Frostveil’s wardens sealed the ruined passages, not to imprison a people, but to keep the sleeping magic safe. In the first blue dawn, their crystal lanterns shone across the rebuilt kingdom.','Ultima umbră a părăsit gheața. Străjerii din Frostveil au pecetluit trecerile ruinate, nu ca să închidă un popor, ci ca să păzească magia adormită. În primii zori albaștri, felinarele de cristal au luminat regatul reconstruit.'],
+ [5,'A Sun on the Horizon','Soare la orizont','From Sunspire’s terraces the Scorpions watched the first caravans return. The wells and golden roads were theirs again. They laid down their banners beside the gates, promising that the next generation would know the desert as home, not as a battlefield.','De pe terasele din Sunspire, scorpionii au privit primele caravane întorcându-se. Fântânile și drumurile aurii le aparțineau din nou. Și-au așezat steagurile lângă porți, promițând că următoarea generație va cunoaște deșertul drept casă, nu câmp de luptă.'],
+ [3,'The Returned Kingdom','Regatul întors','The three crowns had fallen, and the Forsaken stood beneath a sky their ancestors had never seen. Varkhul’s throne was reclaimed, but the children of the depths asked for light, not another prison. The new age began with an open gate.','Cele trei coroane căzuseră, iar Cei Uitați stăteau sub un cer pe care strămoșii lor nu-l văzuseră. Tronul lui Varkhul fusese recâștigat, dar copiii adâncurilor au cerut lumină, nu o altă temniță. Noua epocă a început cu o poartă deschisă.']
+ ]
  const marks=[0,3,7,11,12],starts=[0,6,8,10,12,14]
  const root=document.createElement('section')
  root.id='awakening';root.hidden=true
@@ -68,10 +80,10 @@ const wildChronicle=(()=>{
  const ro=()=>gameLocale.value==='ro'
  const word=(en,r)=>ro()?r:en
  const key=()=> 'wilds.tale.'+faction
- let index,end,complete,text,turn,short,chapter,textNode,img=firstImage,prepared=null
+ let index,end,complete,text,turn,short,chapter,textNode,img=firstImage,prepared=null,ending=false,opening=false
  const typing=createStoryTyping(s=>textNode.appendData(s),done)
  function done(){
-  if(index===end-1)next.textContent=chapter===0?word('BEGIN CAMPAIGN','ÎNCEPE CAMPANIA'):word('RETURN TO MAP','ÎNAPOI LA HARTĂ')
+  if(index===end-1)next.textContent=opening||!ending&&chapter===0?word('BEGIN CAMPAIGN','ÎNCEPE CAMPANIA'):word('RETURN TO MAP','ÎNAPOI LA HARTĂ')
  }
  function preparePage(target){
   const image=new Image()
@@ -99,12 +111,12 @@ const wildChronicle=(()=>{
  function renderImage(image=null){
   if(image){
    img.replaceWith(image);img=image
-  }else img.src='assets/awakening/'+index+'.webp'
+  }else img.src='assets/awakening/'+(opening?intros[faction][0]:ending?epilogues[faction][0]:index)+'.webp'
   scene.classList.toggle('fire',[2,4,10,11].includes(index))
  }
  function renderText(start=true){
-  const p=pages[index]
-  count.textContent=word('THE AWAKENING','TREZIREA')+'   ·   '+(index+1)+' / '+end
+  const p=opening?intros[faction].slice(1):ending?epilogues[faction].slice(1):pages[index]
+  count.textContent=opening?word('PROLOGUE','PROLOG'):ending?word('EPILOGUE','EPILOG'):word('THE AWAKENING','TREZIREA')+'   ·   '+(index+1)+' / '+end
   title.textContent=p[+ro()]
   text=p[2+Number(ro())]
   textNode=document.createTextNode('');body.replaceChildren(textNode)
@@ -129,7 +141,7 @@ const wildChronicle=(()=>{
   typing.stop();cancelTurn();prepared=null
   root.hidden=true;score.pause();score.currentTime=0
   for(const el of [world,game,campaigns,home])el.inert=false
-  try{campaignStore.setItem(key(),Math.max(chapter,Number(campaignStore.getItem(key())??-1)))}catch{}
+  try{if(opening)campaignStore.setItem('wilds.intro.'+faction,'1');else if(ending)campaignStore.setItem('wilds.epilogue.'+faction,'1');else campaignStore.setItem(key(),Math.max(chapter,Number(campaignStore.getItem(key())??-1)))}catch{};ending=opening=false
   complete();resumeMusic()
  }
  function landPage(active){
@@ -183,7 +195,7 @@ const wildChronicle=(()=>{
   try{seen=Number(campaignStore.getItem(key())??-1)}catch{}
   if(!replay&&seen>=n)return after()
   typing.stop();cancelTurn();prepared=null
-  chapter=n;complete=after
+  chapter=n;complete=after;ending=opening=false
   const i=marks.indexOf(n)
   index=replay?0:starts[i];end=starts[i+1]
   short=menuMotion.value==='off'||(menuMotion.value==='system'&&matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -200,6 +212,24 @@ const wildChronicle=(()=>{
   player.pause();syncFolioSound();score.play().catch(()=>{})
   render();next.focus()
  }
+ function intro(after){
+  if(faction>=4||session!=='Story'||progress[faction]>0)return after()
+  try{if(campaignStore.getItem('wilds.intro.'+faction)==='1')return after()}catch{}
+  typing.stop();cancelTurn();prepared=null;opening=true;ending=false;chapter=0;index=0;end=1;complete=after
+  short=menuMotion.value==='off'||(menuMotion.value==='system'&&matchMedia('(prefers-reduced-motion: reduce)').matches)
+  root.classList.toggle('still',short);root.hidden=false
+  for(const el of [world,game,campaigns,home])el.inert=true
+  mist.replaceChildren();skip.textContent=word('Skip','Sari peste');player.pause();score.pause();render();next.focus()
+ }
+ function epilogue(after){
+  if(faction>=4||session!=='Story'||progress[faction]<12)return after()
+  try{if(campaignStore.getItem('wilds.epilogue.'+faction)==='1')return after()}catch{}
+  typing.stop();cancelTurn();prepared=null;ending=true;opening=false;chapter=12;index=0;end=1;complete=after
+  short=menuMotion.value==='off'||(menuMotion.value==='system'&&matchMedia('(prefers-reduced-motion: reduce)').matches)
+  root.classList.toggle('still',short);root.hidden=false
+  for(const el of [world,game,campaigns,home])el.inert=true
+  mist.replaceChildren();skip.textContent=word('Skip','Sari peste');player.pause();score.pause();render();next.focus()
+ }
  root.onclick=e=>e.target===skip?close():advance()
  document.addEventListener('keydown',e=>{
   if(root.hidden)return
@@ -210,7 +240,7 @@ const wildChronicle=(()=>{
  document.addEventListener('visibilitychange',()=>{
   if(root.hidden)return
   if(document.hidden){typing.pause();turn?.animation?.pause();score.pause()}
-  else{typing.resume();turn?.animation?.play();score.play().catch(()=>{})}
+  else{typing.resume();turn?.animation?.play();if(!ending&&!opening)score.play().catch(()=>{})}
  })
- return {open,replay:()=>open(marks.filter(n=>n<=progress[faction]).at(-1),()=>{},true)}
+ return {open,intro,epilogue,replay:()=>open(marks.filter(n=>n<=progress[faction]).at(-1),()=>{},true)}
 })()

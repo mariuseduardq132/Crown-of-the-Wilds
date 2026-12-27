@@ -1,3 +1,4 @@
+// Stable legacy IDs remain for restoring older battles and original art; guild recruitment excludes 0 and 2.
 const roster=['Slime','Goblin','Magic Wolf','Orc','Lizardfolk','Mage','Dragon']
 // The ranged guild skirmisher was unusually efficient in HP and attack per coin.
 const prices=[100,100,180,180,140,200,300]
@@ -5,14 +6,14 @@ const gates=[0,0,1,2,3,4,5]
 const powers=['Regenerate','Plunder','Frost bite','Siege rage','Venom','Chain lightning','Flame nova']
 let stock,selected,team,fx,view,chosen,learn,mode,dirty,stampUI,flash
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-const available=i=>session!='Story'||licensed(faction,i)
+const available=i=>i!==0&&i!==2&&(session!='Story'||licensed(faction,i))
 const pay=cost=>cost.every((v,i)=>stock[i]>=v)
 function charge(cost){cost.forEach((v,i)=>stock[i]-=v)}
 function begin(resumeSaved=false){
  fingers.clear();clearTimeout(holdTimer);drag=null
  cameraTarget=orderMark=null
  closeMarket();radar.hidden=true;radarToggle.setAttribute("aria-expanded","false")
- resetArmy();grouping=false;signals=[];transfer=false;readyAt=0;casting=false;wave=pointer=null
+ resetArmy();grouping=false;signals=[];transfer=false;readyAt=0;casting=false;wave=pointer=null;if(typeof resetNationalVisuals==='function')resetNationalVisuals()
  run=false
  stock=[100,25];team=[];fx=[];for(let f of pool)f.ttl=0;selected=null;chosen=0;mode='Recruit';view={x:0,y:0,z:1};dirty=true;stampUI=-1;flash=''
  learn=roster.map(()=>({rank:0,xp:0,branch:0}))
@@ -41,11 +42,20 @@ function readyStrike(u,t){
  if(u.cd<=.2)faceAlong(u,u.aimX,u.aimY)
  if(u.cd<=0)strike(u,t)
 }
+function siegeSplash(u,t,damage){
+ if(!u.engine||u.nation>=4||session!=='Story'||level>=12)return
+ // This is the impact of a game projectile; secondary damage does not
+ // cause a second impact or grant repeated experience/national effects.
+ const victims=field.filter(v=>v!==t&&v.o!==u.o&&v.hp>0&&!sheltered(v)&&dist(v,t)<14).sort((a,b)=>dist(a,t)-dist(b,t)).slice(0,4)
+ for(const v of victims){v.hp-=damage*.34*(1-dist(v,t)/24);v.hit=.15}
+ if(victims.length)pulse(t,'Splash',colors[u.o])
+}
 function strike(u,t){
  if(u.o===t.o)return
  u.lastAttack=time;combatUntil=time+7;cue(u.engine?'siege':u.range>22?classOf(u)===1?'arrow':'spell-hit':'melee');u.cd=(u.engine?2.45:u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));faceAlong(u,t.x-u.x,t.y-u.y)
  let damage=damageOf(u,t)
  nationalStrike(u,t,damage)
+ if(u.engine)siegeSplash(u,t,damage)
  if(!t.ruin)experience(u,t.hp==null?1:damage>=t.hp?5:2)
  const angle=Math.atan2(u.y-t.y,u.x-t.x)
  const radius=t.castle==null?0:t.castle?19:t.tower?9:13
@@ -90,13 +100,13 @@ function tick(dt){
 
  if(a.o==1){stock[0]+=dt*yieldAt(a,0);stock[1]+=dt*yieldAt(a,1);}
  }
- upkeep(dt);if(time>=ai)strategy()
+ upkeep(dt);if(time>=ai)strategy();if(typeof driveNationalAI==='function')driveNationalAI()
  field=team.filter(v=>!sheltered(v)&&v.hp>0)
  respondToSieges()
  recoverGarrisons(dt)
  field=team.filter(v=>!sheltered(v)&&v.hp>0)
  for(let u of field){u.safeX=u.x;u.safeY=u.y}
- regroup();rebuild(dt);updateRanks(dt);siegeTick(dt)
+ regroup();rebuild(dt);if(typeof royalFinaleTick==='function')royalFinaleTick();updateRanks(dt);siegeTick(dt)
  for(let u of field){
  if(u.reinforce&&u.dest&&u.dest.o!==u.o){u.retreat=false;u.reinforce=false}
  if(u.dest?.castle!=null&&u.dest.o===u.o&&!u.reinforce){
@@ -133,14 +143,15 @@ function tick(dt){
  soldierStep(u,dt)
  }
  separate(dt)
- guardianTick()
+ guardianTick(dt)
  admitSquads()
  for(let u of team)if(u.o==1&&u.hp<=0){if(typeof troopCue==='function')troopCue('death',u);state.loss++;state.morale=Math.max(15,state.morale-.6)}
  for(const u of team)if(u.o>1&&u.hp<=0){if(typeof troopCue==='function')troopCue('death',u);const b=state.realms?.[u.o]||state;b.enemyMorale=Math.max(15,(b.enemyMorale??80)-.6)}
  team=team.filter(u=>u.hp>0)
+ if(state.royal?.status===1&&typeof royalFinaleTick==='function')royalFinaleTick()
  if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)));dirty=true}
  if(waveMode()){if(!owned().length)finish(false);else if(session=='Survival'&&state.wave>=8&&!team.some(u=>u.o==2))finish(true);if(time-stampUI>.15||dirty)ui();return}
- if(nodes.length&&nodes.every(a=>a.o===1&&!a.ruin)){finish(true);return}
+ if(nodes.length&&nodes.every(a=>a.o===1&&!a.ruin)&&(typeof royalVictoryAllowed!=='function'||royalVictoryAllowed())){finish(true);return}
  if(!owned().length&&!team.some(u=>u.o===1))finish(false)
  if(time-stampUI>.15||dirty)ui()
 }

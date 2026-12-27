@@ -50,10 +50,8 @@ body:has(#game:not([hidden])) #battleMenu{display:block;border-block:1px solid #
 #game header #gold b>span{display:block;white-space:nowrap;min-width:3ch;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #100703}
 #game #gold em{font:600 clamp(9px,.86cqw,15px)/1.05 system-ui;letter-spacing:0;text-transform:none;color:var(--resource-rate);margin-top:1px}
 #game header #gold canvas{width:2.65cqw;height:2.65cqw;flex:none;display:block;box-sizing:border-box;padding:0;border:0;border-radius:50%;background:radial-gradient(ellipse at 45% 36%,var(--resource-well),var(--resource-base) 85%);box-shadow:0 0 0 1px var(--resource-rim),inset 0 0 3px #000b;filter:none}
-@media(prefers-reduced-motion:no-preference){
- #game header button{transition:background .16s ease,box-shadow .16s ease,border-color .16s ease,scale .1s ease}
- #game header button:enabled:active{scale:.95;box-shadow:inset 0 1px 5px #140b07,0 1px 1px #100703}
-}
+.motionEnabled #game header button{transition:background .16s ease,box-shadow .16s ease,border-color .16s ease,scale .1s ease}
+.motionEnabled #game header button:enabled:active{scale:.95;box-shadow:inset 0 1px 5px #140b07,0 1px 1px #100703}
 #game header button:focus-visible{outline:2px solid #ffdc79;outline-offset:1px}
 @media(pointer:coarse){
  #game header #gold b{gap:max(2px,.32cqw);padding:1px max(3px,.5cqw) 1px 2px}
@@ -129,15 +127,13 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 #battleMenu .row button{padding-inline:6px;min-width:0}
 @keyframes unseal{from{opacity:0;translate:0 7px;scale:.96}to{opacity:1;translate:0 0;scale:1}}
 @keyframes candlelight{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:no-preference){
- dialog[open],#market:not([hidden]),#veil:not([hidden]){animation:unseal .21s ease-out}
- dialog[open]::backdrop,#world:not([hidden]),#campaigns:not([hidden]),#home:not([hidden]){animation:candlelight .22s ease-out}
- #shop button{animation:unseal .16s ease-out backwards;transition:transform .13s,border-color .13s}
- #shop button:nth-child(2){animation-delay:25ms}
- #shop button:nth-child(3){animation-delay:50ms}
- #shop button:nth-child(n+4){animation-delay:75ms}
- #game button:enabled:active{scale:.95}
-}
+.motionEnabled :is(dialog[open],#market:not([hidden]),#veil:not([hidden])){animation:unseal .21s ease-out}
+.motionEnabled dialog[open]::backdrop,.motionEnabled :is(#world:not([hidden]),#campaigns:not([hidden]),#home:not([hidden])){animation:candlelight .22s ease-out}
+.motionEnabled #shop button{animation:unseal .16s ease-out backwards;transition:transform .13s,border-color .13s}
+.motionEnabled #shop button:nth-child(2){animation-delay:25ms}
+.motionEnabled #shop button:nth-child(3){animation-delay:50ms}
+.motionEnabled #shop button:nth-child(n+4){animation-delay:75ms}
+.motionEnabled #game button:enabled:active{scale:.95}
 
 #game{width:min(99vw,190dvh,1920px)}
 #game #fieldTools{position:absolute;bottom:1%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.32cqw;white-space:nowrap;z-index:2}
@@ -257,9 +253,7 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 #atlas .pin span{top:103%;left:30%;font-size:max(10px,1.14cqw);pointer-events:none}
 #atlas .pin:not(.active):not(.finale):not(:hover):not(:focus-visible) span{display:none}
 #atlas .pin .silk{transform-origin:17px 26px}
-@media(prefers-reduced-motion:no-preference){
- #atlas .pin.active .silk,#atlas .pin:enabled:hover .silk{animation:pennantWind 2.8s ease-in-out infinite alternate}
-}
+.motionEnabled #atlas :is(.pin.active,.pin:enabled:hover) .silk{animation:pennantWind 2.8s ease-in-out infinite alternate}
 @keyframes pennantWind{from{transform:skewY(-4deg) scaleX(.95)}to{transform:skewY(4deg)}}
 @media(pointer:coarse){
  #atlas .pin{width:7.2cqw;height:6.4cqw}
@@ -287,4 +281,42 @@ body:has(#game:not([hidden])) [data-id="updates"]{display:none!important}
 @media(max-width:750px) and (orientation:portrait) and (pointer:fine){
  #game #market #shop.recruiting{grid-template-columns:repeat(4,minmax(0,1fr));max-height:38vw;margin-left:0}
  #game #market #shop.recruiting>button{min-height:16vw}
+}
+
+/* A pause mark is optically centered regardless of header font metrics. */
+#game #pause{position:relative;display:grid;place-items:center;line-height:0;padding:0}
+#game #pause::before{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);box-sizing:content-box;display:block;margin:0}
+/* Compact dark backing separates filled/outlined stars from pale snow and sand. */
+#atlas .pin em{left:43%;top:-21%;font-size:clamp(10px,1.42cqw,20px);line-height:1.04;letter-spacing:.05em;padding:.1em .3em;border:1px solid #ae824a;border-radius:1em;background:#21170fea;color:#ffe079;text-shadow:0 1px 2px #351709;box-shadow:0 1px 3px #1a100b88;pointer-events:none}
+@media(pointer:coarse){#atlas .pin em{font-size:clamp(10px,1.65cqw,18px)}}
+
+#home #playerWelcome{position:absolute;inset:10px 12px auto auto;z-index:4;width:min(220px,32%);display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 10px;background:#1e1510eb;border:1px solid #ba8c4f;border-radius:8px;color:#ffe8b1;font:600 clamp(11px,1.8vh,15px)/1.2 system-ui;box-shadow:0 2px 6px #0008}
+#home #playerWelcome[hidden]{display:none}
+.profileWelcomeActions{display:flex;gap:4px}
+#home #playerWelcome button{flex:1;min-width:0;min-height:32px;padding:4px 5px;font:inherit}
+#options #localPlayerProfile{border:1px solid #b78a4869;border-radius:8px;background:#170f0970;padding:9px 10px;margin:6px 0 12px;min-width:0}
+#options #localPlayerProfile h3{margin:0 0 6px;color:#ffe1a4;font-size:16px}
+#options #playerName{grid-column:2/-1;min-width:0;max-width:none;width:100%;border:1px solid #b78a48;background:#2c2118;color:#ffe5b6;padding:8px;border-radius:5px;font:inherit;min-height:40px}
+#options #localPlayerProfile .row{display:flex;gap:8px;margin:4px 0}
+#options #localPlayerProfile .row button{flex:1;min-width:0;width:auto;font-size:14px;overflow-wrap:anywhere}
+#options .profileTimeLabel{display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:6px;font-size:14px}
+#options #playerTime{font-variant-numeric:tabular-nums;color:#ffdd85;font-weight:bold;white-space:nowrap}
+#options #playerPrivacy{font-size:11px;opacity:.8;margin:5px 0 0;line-height:1.3}
+@media (pointer:coarse){#home #playerWelcome{width:min(180px,29%);inset:5px max(5px,var(--edge,0px)) auto auto;font:600 10px/1.1 system-ui;padding:5px;gap:3px}#home #playerWelcome button{min-height:27px;font-size:10px}}
+#options #localAchievements{margin-top:8px;padding-top:7px;border-top:1px solid #aa7a4969}
+#options #localAchievements h4{margin:0 0 4px;font-size:13px;font-weight:bold}
+#options #localAchievements>div{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#d0ba9a;padding:3px 0}
+#options #localAchievements output{flex:none;color:#b9a286;text-transform:uppercase;font-size:10px}
+#options #localAchievements .earned{color:#ffe0a2}
+#options #localAchievements .earned output{color:#ffd86f}
+/* Mission-one coaching is optional and never captures battlefield input. */
+#home nav #training[hidden]{display:none!important}
+#game.campaignGuide #lesson{right:1.6%;top:10%;width:30%;pointer-events:none}
+#game.campaignGuide #lesson button{pointer-events:auto}
+#game.campaignGuide:has(#veil:not([hidden])) #lesson{display:none}
+@media (pointer:coarse){
+ #game.campaignGuide #lesson{top:auto;bottom:7%;left:30%;right:auto;width:40%;padding:.55cqw .8cqw}
+ #game.campaignGuide #lesson h3{margin:0;font-size:max(13px,1.46cqw)}
+ #game.campaignGuide #lesson p{font-size:max(11px,1.1cqw);line-height:1.23;margin:.3cqw 0}
+ #game.campaignGuide #lesson button{min-height:28px;font-size:max(11px,1.05cqw)}
 }

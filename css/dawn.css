@@ -132,7 +132,7 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
  box-shadow:inset 0 -2px #efc579;
 }
 #game #market .marketNote {color:#edd9af;font-variant-numeric:tabular-nums}
-@media (prefers-reduced-motion:no-preference) {
+@media all {
  html:is(.menuMotionHigh,.menuMotionMedium) #market:not([hidden]) .crest canvas {animation:sealArrive .24s ease-out}
  html:is(.menuMotionHigh,.menuMotionMedium) #shop button canvas {transition:transform .16s ease-out}
  html:is(.menuMotionHigh,.menuMotionMedium) #shop button:enabled:is(:hover,:focus-visible) canvas {transform:translateY(-2px) scale(1.05)}
@@ -162,8 +162,8 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
 #atlas .campaignTrails{inset:0;pointer-events:none}
 .campaignTrails .lit{fill:#ffe181;stroke:#613906}
 #atlas .pin.sidePin:not(:disabled) em{color:#fff3bc}
-#atlas .pin.sidePin:not(:disabled) .silk{animation:pennantWind 3s ease-in-out infinite alternate}
-@media(prefers-reduced-motion:reduce){#atlas .pin.sidePin .silk{animation:none}}
+.motionEnabled #atlas .pin.sidePin:not(:disabled) .silk{animation:pennantWind 3s ease-in-out infinite alternate}
+.stillMenus #atlas .pin.sidePin .silk{animation:none}
 #atlasFrame{touch-action:none}
 #atlasFrame.enlarged{overflow:clip}
 #atlas{transform-origin:0 0}
@@ -224,8 +224,32 @@ body #expansionDialog.activation>:is(p,small,button,label){display:none}
 @keyframes menuBackdrop{from{opacity:.8}to{opacity:1}}
 @keyframes menuRadiance{0%{transform:scale(.94,.86);opacity:0}24%{opacity:.7}100%{transform:scale(1);opacity:0}}
 .motionSuspended :is(#home,#world,#campaigns)::after{animation-play-state:paused!important}
-@media(prefers-reduced-motion:reduce){
- :is(#home,#world,#campaigns) :is(#brand,nav button,.bar,.flag,#continents,#chapters),
- :is(#market,#lesson,#shop button),dialog[open],dialog[open]::backdrop{animation:none!important;transition:none!important}
- .menuMotionHigh :is(#home,#campaigns,#world)::after{display:none}
+.stillMenus :is(#home,#world,#campaigns) :is(#brand,nav button,.bar,.flag,#continents,#chapters),
+.stillMenus :is(#market,#lesson,#shop button),.stillMenus dialog[open],.stillMenus dialog[open]::backdrop{animation:none!important;transition:none!important}
+.stillMenus :is(#home,#campaigns,#world)::after{display:none}
+
+/* Keep the brass frame and Done stationary, including in the rotated top layer. */
+body #options[open]{
+ --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+ --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+ --sx:calc(100dvw - var(--sl) - var(--sr) - 16px);
+ --sy:calc(100dvh - var(--st) - var(--sb) - 16px);
+ position:fixed;margin:0;translate:-50% -50%;
+ inset:calc(50dvh + (var(--st) - var(--sb))/2) auto auto calc(50dvw + (var(--sl) - var(--sr))/2);
+ display:flex;flex-direction:column;box-sizing:border-box;width:min(520px,var(--sx));
+ max-height:var(--sy)!important;overflow:hidden;padding:14px;gap:6px;touch-action:auto
+}
+@media(pointer:coarse) and (orientation:portrait){
+ body #options[open]{width:min(520px,var(--sy));max-height:var(--sx)!important}
+}
+#options .settingsBody{min-height:0;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;padding:4px;touch-action:auto}
+#options>button{flex:none;align-self:center}
+#options label{display:grid;grid-template-columns:minmax(0,1fr) 40% 46px;gap:6px;align-items:center;min-height:44px;overflow-wrap:anywhere}
+#options select,#options input[type=range]{width:100%;min-width:0;max-width:none;min-height:40px}
+#options select{grid-column:2/-1}
+#options input[type=checkbox]{grid-column:3}
+#options button{min-height:42px}
+@media(pointer:coarse){
+ #options .settingsBody{scrollbar-width:none}
+ #options .settingsBody::-webkit-scrollbar{display:none}
 }

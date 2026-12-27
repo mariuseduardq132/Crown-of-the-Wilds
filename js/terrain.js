@@ -1,5 +1,8 @@
 const sources=['assets/textures/terrain/forest.webp', 'assets/textures/terrain/ice.webp', 'assets/textures/terrain/dunes.webp', 'assets/textures/terrain/marsh.webp', 'assets/textures/terrain/details.webp'];const art=sources.map(()=>new Image())
+const meadowWash=new Image()
+meadowWash.onload=()=>{ground=null;landKey='';dirty=true}
 function loadLand(i){
+ if(quality.value==='High'&&!meadowWash.src)meadowWash.src='assets/textures/terrain/meadow-wash.webp'
  if(!art[4].src)art[4].src=sources[4]
  if(i<4&&!art[i].src)art[i].src=sources[i]
  if(i>=4&&!terrainTwo.src)terrainTwo.src='assets/textures/terrain/shores.webp'
@@ -76,6 +79,7 @@ function placeGates(){
 }
 
 function plan(resumeSaved=false){
+ if(typeof resetTerrainAmbient==='function')resetTerrainAmbient()
  region=session==='Story'?regionAt(level,faction):{flow:1}
  groundBase=detailTile=null;foreground=[];tracks.length=0;propCache.clear()
  channel=null;woodPlan=null;tributaryPlan=null;riverClimate=riverStops=null;grove=[];ground=null;districts=fadingGround=null;lastRadar=-1
@@ -456,7 +460,7 @@ function tributaryBankAccents(b){
 }
 function paintTributaryAccents(g,b){
  for(const a of tributaryBankAccents(b)){
-  const {x,y,r,grass,phase}=a,p=geology[landAt(x,y)]
+  const {x,y,r,grass,phase}=a,p=geology[subduedBiomeAt(x,y)]
   // Mud contact, mottled sediment and short, rooted blades. Reuse the
   // shore geology, not an artificial solid beige border or loose dots.
   softSpot(g,x,y,r*1.18,r*.9,p[1]+'8a')
@@ -476,7 +480,7 @@ function paintTributaries(g,plan){
  if(!plan?.length)return
  g.save();g.lineJoin=g.lineCap='round'
  for(const b of plan){
-  const spring=b.points[0],soil=geology[landAt(spring.x,spring.y)]
+  const spring=b.points[0],soil=geology[subduedBiomeAt(spring.x,spring.y)]
   // A small damp headwater patch and tiny mineral pebbles make the taper
   // read as a natural seep rather than an abrupt pointed blue stripe.
   const damp=g.createRadialGradient(spring.x,spring.y,0,spring.x,spring.y,3.8)
@@ -491,13 +495,13 @@ function paintTributaries(g,plan){
   for(let i=2;i<b.points.length-2;i+=3){
    const p=b.points[i];if(p.bank<11||p.w<1.05)continue
    for(const side of [-1,1]){
-    const offset=p.w+1.1+.5*Math.sin(i*3.4+side),x=p.x+p.nx*offset*side,y=p.y+p.ny*offset*side,soil=geology[landAt(x,y)]
+    const offset=p.w+1.1+.5*Math.sin(i*3.4+side),x=p.x+p.nx*offset*side,y=p.y+p.ny*offset*side,soil=geology[subduedBiomeAt(x,y)]
     softSpot(g,x,y,1.6+.5*Math.sin(i+side)**2,1.1,soil[0]+'63')
    }
   }
   // Sparse deterministic sediment fragments, never a call to rand().
   for(let i=2;i<b.points.length-3;i+=2){const p=b.points[i];if(p.bank<10||p.w<1.1)continue
-   for(const side of [-1,1]){const x=p.x+p.nx*side*(p.w+1.35),y=p.y+p.ny*side*(p.w+1.35),soil=geology[landAt(x,y)],r=.45+.54*Math.sin(i*19+x*.7)**2
+   for(const side of [-1,1]){const x=p.x+p.nx*side*(p.w+1.35),y=p.y+p.ny*side*(p.w+1.35),soil=geology[subduedBiomeAt(x,y)],r=.45+.54*Math.sin(i*19+x*.7)**2
     // Irregular spacing/size avoids a chain of identical dots along the edge.
     if(Math.sin(i*1.73+side*4.7)<-.43)continue
     g.fillStyle=soil[0]+'62';g.beginPath();g.ellipse(x,y,r*1.6,r*.78,Math.atan2(p.ny,p.nx)+i*.27,0,7);g.fill()
@@ -579,7 +583,7 @@ function landscape(){
  const g=ground.getContext('2d',{willReadFrequently:true});g.scale(ground.width/640,ground.height/332);paintLands(g);prepareSites(g);soilRelief(g);terrainFinish(g,true)
  if(pilot())propCache.clear()
  roadPaint(g)
- guardianTrailArt(g)
+ guardianTrailArt(g);if(typeof state!=='undefined'&&state?.wolves)guardianTrailArt(g,state.wolves)
  // Camera scale must not recreate the ground's color, road strokes or
  // grain. Preserve this canonical underlay before native scenery is added.
  // Low never needs the second surface or settled viewport tile.
@@ -599,7 +603,7 @@ function roadSurface(g){
  swatch.width=blend.width=160;swatch.height=blend.height=83
  const s=swatch.getContext('2d'),b=blend.getContext('2d')
  for(let y=0;y<83;y++)for(let x=0;x<160;x++){
-  s.fillStyle=roadMetals[landAt(4*x+2,4*y+2)]
+  s.fillStyle=roadMetals[subduedBiomeAt(4*x+2,4*y+2)]
   s.fillRect(x,y,1,1)
  }
  b.filter='blur(3px)';b.drawImage(swatch,0,0)
@@ -607,7 +611,17 @@ function roadSurface(g){
  pattern.setTransform(new DOMMatrix().scale(4))
  return pattern
 }
+// Paint only dry approaches: the existing continuous road/navigation lane
+// still passes across its bridge; dirt must not shine through the shallows.
+function clipRoadDryLand(g){
+ if(!region.flow)return
+ g.beginPath();g.rect(0,0,640,332)
+ for(let x=0;x<=640;x+=2){const y=waterY(x)+Math.sin(x*.31)*.39-lakeWidth(x)-5.8;x?g.lineTo(x,y):g.moveTo(x,y)}
+ for(let x=640;x>=0;x-=2)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39+lakeWidth(x)+5.8)
+ g.closePath();g.clip('evenodd')
+}
 function roadPaint(g){
+ g.save();clipRoadDryLand(g)
  seed=413+97*level+faction
  g.lineJoin=g.lineCap='round'
  const surface=roadSurface(g)
@@ -622,9 +636,9 @@ function roadPaint(g){
   for(const side of [-1,1]){
    const offset=side*(ROAD*.49+1.6*Math.sin(p.x*.39+p.y*.27+side))
    const x=p.x-dy*offset/d,y=p.y+dx*offset/d
-   g.fillStyle=geology[landAt(x,y)][1]+'37'
+   g.fillStyle=geology[subduedBiomeAt(x,y)][1]+'37'
    g.beginPath();g.ellipse(x,y,3.8+1.9*Math.sin(x*.31+y*.12),2.6,theta,0,Math.PI*2);g.fill()
-   g.fillStyle=roadMetals[landAt(x,y)]+'58'
+   g.fillStyle=roadMetals[subduedBiomeAt(x,y)]+'58'
    g.beginPath();g.ellipse(x-dy*side*.3/d,y+dx*side*.3/d,3.5,1.9,theta,0,Math.PI*2);g.fill()
   }
  }
@@ -725,7 +739,7 @@ function roadPaint(g){
  for(let j=1;j<lane.length;j++){
  const a=lane[j-1],b=lane[j],d=dist(a,b)
  if(!d)continue
- const join=nearJoin(a,lane),stone=geology[landAt(a.x,a.y)]
+ const join=nearJoin(a,lane),stone=geology[subduedBiomeAt(a.x,a.y)]
  g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x))
  for(let side of [-1,1]){
  for(let l=0;l<d*4;l++){
@@ -735,7 +749,7 @@ function roadPaint(g){
  }
  if(join)continue
  if(j%3===0){
-  const verge=geology[landAt(a.x,a.y)]
+  const verge=geology[subduedBiomeAt(a.x,a.y)]
   const edge=side*(ROAD*.45+rand()*1.8)
   const width=1+rand()*2.2
   g.fillStyle=verge[1]+'74'
@@ -755,7 +769,7 @@ function roadPaint(g){
  const x=rand()*d,y=side*(ROAD/2-2+rand()*4),w=.4+rand()*1.7
  g.fillStyle=stone[1]+'54';groundFleck(g,x,y,w,w*.69,m)
  if(m%4===0){
- g.fillStyle=geology[landAt(a.x,a.y)][3]+'88'
+ g.fillStyle=geology[subduedBiomeAt(a.x,a.y)][3]+'88'
  g.beginPath();g.ellipse(x,y+side*1.6,w,w*.6,.2,0,7);g.fill()
  }
  g.fillStyle=stone[m%2?2:0]+(m%2?'83':'77');groundFleck(g,x,y-.32,w,w*.53,m)
@@ -763,8 +777,9 @@ function roadPaint(g){
  }
  g.restore()
  }
- for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*lane.length)];const soil=geology[landAt(q.x,q.y)];g.fillStyle=soil[n%2?1:2]+(n%2?'34':'58');groundFleck(g,q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6,n)}
+ for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*lane.length)];const soil=geology[subduedBiomeAt(q.x,q.y)];g.fillStyle=soil[n%2?1:2]+(n%2?'34':'58');groundFleck(g,q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6,n)}
  }
+ g.restore()
 }
 const goods=new Image()
 goods.onload=()=>{dirty=true;if(!game.hidden)ui()}
@@ -896,6 +911,11 @@ function projectileImpact(g,f,x,y,r,scale,steps,motion,angle=0){
  if(rich&&kind==='magic'){
   g.save();g.globalCompositeOperation='screen';g.globalAlpha=fade*.46;bloomSpot(g,x,y,5.5+2*ease,5.5+2*ease,color);g.restore()
  }
+ // Reuse the strike lifetime and cap. No particle objects or extra timers.
+ if(rich&&kind==='siege'){
+  g.globalAlpha=.44*fade
+  bloomSpot(g,x,y+scale,(3+6*ease)*scale,(1.6+2*ease)*scale,'#bd916a')
+ }
  const radius=(kind==='siege'?2.2+5.7*ease:1.3+4.0*ease)*scale
  // A crisp, expanding double-ring remains visible on Low and quiet motion.
  g.globalAlpha=fade*.72;g.strokeStyle='#251b28';g.lineWidth=1.45*scale;g.beginPath();g.arc(x,y,radius,0,7);g.stroke()
@@ -903,11 +923,14 @@ function projectileImpact(g,f,x,y,r,scale,steps,motion,angle=0){
  g.globalAlpha=fade*.87;g.fillStyle='#fff8dd';g.beginPath();g.arc(x,y,(.52+1.28*(1-t))*scale,0,7);g.fill()
  if(motion&&quality.value!=='Low'&&steps){
   const count=steps>=3?5:3,length=(kind==='siege'?5.2:3.7)*scale
-  g.globalAlpha=fade*.8;g.strokeStyle=kind==='magic'?color:'#fff0b5';g.lineWidth=.64*scale
+  g.globalAlpha=fade*.8;g.strokeStyle=kind==='magic'?color:!rich?'#fff0b5':kind==='melee'?'#ffba62':kind==='arrow'?'#f9e2ae':'#ff964c';g.lineWidth=.64*scale
   g.beginPath()
   for(let i=0;i<count;i++){
    const a=kind==='arrow'?angle+(i-(count-1)*.5)*.72:angle+i*2.399963,dx=Math.cos(a),dy=Math.sin(a),start=(1.25+4.3*ease)*scale
-   g.moveTo(x+dx*start,y+dy*start);g.lineTo(x+dx*(start+length*(1-t*.55)),y+dy*(start+length*(1-t*.55)))
+   const end=start+length*(1-t*.55)
+   const fall=rich?(kind==='magic'?-1.6:3)*t*t*scale:0
+   g.moveTo(x+dx*start,y+dy*start+fall)
+   g.lineTo(x+dx*end,y+dy*end+fall*1.38)
   }
   g.stroke()
  }
@@ -958,14 +981,16 @@ function decorate(g,detail=false){
  if(!detail){forest.fill(0);aprons.clear();foreground=[];windTufts.length=0;farmBreezeTufts=[]}
  if(!detail&&typeof resetProceduralLava==='function')resetProceduralLava()
  const monuments=region.rivalry?rivalLandmarks():[]
- const props=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
+ const logicalProps=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
+ // Keep the original woodland plan and its navigation/cover raster exactly.
+ const props=logicalProps.map(p=>({...p,biome:subduedFoliageBiome(p.x,p.y+p.w*.33)}))
  // Geometry is planned once, after the existing forest, plots and guardian
  // have been fixed. Territory and close-zoom rebakes use the same branches.
- if(tributaryPlan===null)tributaryPlan=surveyTributaries({flow:region.flow,water:waterY,lake:lakeWidth,lanes,nodes,lots,crossings,trees:woodPlan||props,landmarks:monuments,guardian:typeof guardianClearance==='function'?guardianClearance:null,town:region.town,seed:level*67+faction})
+ if(tributaryPlan===null)tributaryPlan=surveyTributaries({flow:region.flow,water:waterY,lake:lakeWidth,lanes,nodes,lots,crossings,trees:woodPlan||logicalProps,landmarks:monuments,guardian:typeof guardianClearance==='function'?guardianClearance:null,town:region.town,seed:level*67+faction})
  for(const p of props){
  const y=p.y+p.w*.33
  if(!detail)forest[indexAt({x:p.x,y})]=1
- if(p.cluster)softSpot(g,p.x,y,p.w*.78,p.w*.37,geology[p.biome][3]+'88')
+ if(p.cluster)softSpot(g,p.x,y,p.w*.78,p.w*.37,geology[p.biome][0]+'34')
  }
  seed=227+level*41+faction
  scatterStone(g,props,detail)
@@ -985,7 +1010,7 @@ function decorate(g,detail=false){
  const x=p.x+(p.y-v.y)*offset/d,y=p.y+(v.x-p.x)*offset/d
  if(typeof guardianClearance==="function"&&guardianClearance({x,y},2))continue
  if(Math.abs(y-waterY(x))<12||nodes.some(a=>dist(a,{x,y})<33)||roadCost[indexAt({x,y})]<1)continue
- const soil=geology[landAt(x,y)]
+ const soil=geology[subduedBiomeAt(x,y)]
  rushes(g,x,y,1.3+rand()*2.2,soil,!detail)
  if(j%3===0)rock(g,x+1,y+1,.6+rand()*1.25,soil)
  }
@@ -1004,33 +1029,22 @@ function decorate(g,detail=false){
  if(!detail&&typeof prepareProceduralWater==='function'){prepareProceduralWater();prepareProceduralLava()}
  let shade=g.createRadialGradient(320,160,130,320,160,370);shade.addColorStop(0,'#251e3000');shade.addColorStop(1,'#251e3099');g.fillStyle=shade;g.fillRect(0,0,640,332)
 }
-const spells=['Royal Blessing','Frost Prison','Sandstorm','Void Rift']
-const spellTips=['Restore 14 HP to nearby allies and settlements','Freeze enemy soldiers for 6 seconds','Poison nearby enemies and damage their walls','Strike enemy soldiers and drain garrisons']
+const spells=['Royal Blessing','Frost Prison','Sandstorm','Soul Binding']
+const spellTips=['Restore 14 HP to nearby allies and settlements','Freeze enemy soldiers for 4 seconds','Poison nearby enemies and damage their walls','Convert ordinary enemy soldiers']
 let readyAt=0,casting=false,pointer=null,wave=null
 function spellUI(){
  const left=Math.max(0,Math.ceil(readyAt-time))
- const spell=renderAbility(magic,'spell'+faction,spells[faction],spellTips[faction],18,left,end||paused||(!casting&&(left>0||stock[1]<18)),casting,state.branch==2&&state.mastery?16:22)
+ const spell=renderAbility(magic,'spell'+faction,spells[faction],nationalDescription(faction,nationalRank(faction)),NATIONAL_MANA,left,end||paused||(!casting&&(left>0||stock[1]<NATIONAL_MANA)),casting,nationalCooldown(),nationalRank(faction))
  if(magic.getAttribute('aria-pressed')!==String(casting))magic.setAttribute('aria-pressed',String(casting))
  updateSquadAbility()
  if(casting)hint.textContent=spell.label+' · '+spell.description+' · '+(abilityLanguage()?'Atinge zona țintă':'Tap a target area')
 }
 magic.onclick=()=>{if(magic.disabled)return;transfer=false;casting=!casting;ui()}
 function cast(p){
- if(time<readyAt||stock[1]<18||paused||end)return
- const targets=[...team,...nodes].filter(a=>dist(a,p)<=48&&([0,5,6].includes(faction)?a.o===1:a.o>1))
- if(!targets.some(a=>faction==4?a.castle!=null:[1,6,7].includes(faction)?a.hp!=null:true)){hint.textContent='No valid targets here. '+spellTips[faction];return}
- run=true;cue(1);stock[1]-=18;readyAt=time+(state.branch==2&&state.mastery?16:22);wave={...p,start:time,key:"spell"+faction,radius:48};casting=false
- for(let a of targets){
- if(faction==4&&a.castle!=null)a.n=Math.max(.5,a.n-15)
- if(faction==5&&a.hp!=null){a.hp=Math.min(a.max,a.hp+10);a.slow=a.frozen=a.poison=0}
- if(faction==5&&a.castle!=null)a.n=Math.min(a.cap,a.n+7)
- if(faction==6&&a.hp!=null)a.haste=time+10
- if(faction==7&&a.hp!=null){a.hp-=7;a.frozen=time+2}
- if(faction==0){if(a.hp!=null)a.hp=Math.min(a.max,a.hp+14);else a.n=Math.min(a.cap,a.n+14)}
- if(faction==1&&a.hp!=null)a.frozen=time+6
- if(faction==2){if(a.hp!=null)a.poison=7;else a.n=Math.max(.5,a.n-8)}
- if(faction==3){if(a.hp!=null)a.hp-=10;else a.n=Math.max(.5,a.n-5)}
- }
+ if(time<readyAt||stock[1]<NATIONAL_MANA||paused||end)return
+ const rank=nationalRank(faction)
+ if(!applyNationalPower(faction,1,rank,p)){hint.textContent=(faction===3&&nationalConversionCapacity(faction,1)<=0?(abilityLanguage()?'Limita de trupe a fost atinsă. ':'Army capacity reached. '):(abilityLanguage()?'Nicio țintă validă. ':'No valid targets here. '))+nationalDescription(faction,rank);return}
+ run=true;cue(1);stock[1]-=NATIONAL_MANA;readyAt=time+nationalCooldown();wave={...p,start:time,key:"spell"+faction,radius:NATIONAL_RADIUS};casting=false
  ui()
 }
 function cursor(e){const q=local(e);return {x:view.x+q.x/view.z,y:view.y+q.y/view.z}}
@@ -1064,11 +1078,12 @@ function tactics(){
  }
  }
  if(selected&&!grouping){c.strokeStyle='#fff9';c.beginPath();c.arc(selected.x,selected.y,selected.range,0,7);c.stroke()}
- if(!casting&&wave&&time-wave.start<1)drawAbilityField(c,wave,wave.key||'spell'+faction,false,time-wave.start,view.z,quieterMotion.matches,quality.value==='Low',wave.radius||48)
+ if(!casting&&wave&&time-wave.start<1)drawAbilityField(c,wave,wave.key||'spell'+faction,false,time-wave.start,view.z,!pilotMotion(),quality.value==='Low',wave.radius||48)
+ drawNationalWaves(c,view.z,!pilotMotion(),quality.value==='Low')
  c.restore()
 }
 // The targeting guide is UI, not hidden-unit information; draw it over the fog.
-function abilityTargetPreview(){if(casting&&pointer)drawAbilityField(c,pointer,'spell'+faction,true,0,view.z,quieterMotion.matches,quality.value==='Low',48)}
+function abilityTargetPreview(){if(casting&&pointer)drawAbilityField(c,pointer,'spell'+faction,true,0,view.z,!pilotMotion(),quality.value==='Low',48)}
 function draw(){
  refreshLands()
  const ratio=screenRatio()
@@ -1080,16 +1095,18 @@ function draw(){
  c.setTransform(scale,0,0,scale,-scale*view.x,-scale*view.y);if(pilot())drawPilotGround(scale)
  else drawZoomGround(scale)
  revealLand()
- if(typeof paintProceduralLava==='function')paintProceduralLava(c,time)
- if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
+ if(typeof paintProceduralLava==='function')paintProceduralLava(c,terrainAmbientTime())
+ rainPuddles(terrainAmbientTime())
+ if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth){if(typeof clearDragonPaint==='function')clearDragonPaint();return}
  c.imageSmoothingQuality=quality.value.toLowerCase()
  grassBreeze();farmBreeze()
  for(const p of grove){
  const {x,y,w}=p
  c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
- treeArt(c,p,true);c.restore()}
- cloudPass();groundMistPass();sunAndRiver();tactics();destinationArt();drawPlots();guardianArt()
- drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();abilityTargetPreview();selectionBox();if(trainingContext)guideLight()}
+ const prior=previousVisualBiomeAt(x,y+w*.33)
+ if(prior!=null&&prior!==p.biome){const t=conquestVisualProgress();c.globalAlpha=1-t;treeArt(c,{...p,biome:prior},true);c.globalAlpha=t;treeArt(c,p,true)}else treeArt(c,p,true);c.restore()}
+ cloudPass();groundMistPass();sunAndRiver();skyPass();tactics();destinationArt();drawPlots();guardianArt();if(typeof state!=='undefined'&&state?.wolves)guardianArt(state.wolves)
+ drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();abilityTargetPreview();selectionBox();if(trainingContext||typeof campaignGuide!=='undefined'&&campaignGuide)guideLight()}
 function portrait(g,i,x,y,w,realmArt=false){
  if(realmArt&&typeof drawWildsArt==='function'&&drawWildsArt(g,wildsArtColumn(i),3,x,y,w))return
  if(i>=140&&i<148)return siegeSprite(g,i-140,x,y,w)
@@ -1140,12 +1157,19 @@ function waterBandPath(g,half,expansion=1){
  for(let x=640;x>=0;x--)g.lineTo(x,waterY(x)+Math.sin(x*.31)*.39+lakeWidth(x)*expansion+half)
  g.closePath()
 }
+// Conservative whole-silhouette dry clearance, including the upper extent
+// of the projected stone and the sloped channel under its horizontal width.
+function dryBankStoneY(x,y,r,side){
+ let edge=side>0?-Infinity:Infinity
+ for(const dx of [-r,-r*.5,0,r*.5,r]){const xx=x+dx,bank=waterY(xx)+Math.sin(xx*.31)*.39+side*(lakeWidth(xx)+6.2);edge=side>0?Math.max(edge,bank):Math.min(edge,bank)}
+ return side>0?Math.max(y,edge+r*1.5):Math.min(y,edge-r*.38)
+}
 function river(g){
  g.save()
  // Broken alluvial shelves, tinted by the land on each side.
  for(let side of [-1,1])for(let x=2;x<640;x+=3){
  const y=waterY(x)+side*(lakeWidth(x)+7+1.6*Math.sin(x*.13)+.6*Math.sin(x*.49))
- const p=geology[landAt(x,y)]
+ const p=geology[subduedBiomeAt(x,y)]
  g.fillStyle=p[0]+'69'
  g.beginPath();g.ellipse(x,y,5,2.1,Math.atan2(waterY(x+2)-waterY(x-2),4),0,7);g.fill()
  if(x%9===2)softSpot(g,x,y+side*.9,4.3,1.8,p[3]+'46')
@@ -1163,6 +1187,13 @@ function river(g){
   for(let j=0;j<=8;j++){
    const f=j/8,col=light.map((n,i)=>Math.round(n+(dark[i]-n)*f))
    waterBandPath(g,a+(u-a)*f,b+(v-b)*f);g.fillStyle=riverGradient(g,col,.8+.2*(k-1+f)/2);g.fill()
+  }
+ }
+ if(quality.value==='High'){
+  // Narrow shelf of reflected sky, fading toward the deep channel.
+  for(const [width,opacity] of [[4.85,.32],[4.53,.22],[4.2,.14]]){
+   g.save();waterBandPath(g,width,1);g.clip()
+   g.strokeStyle='rgba(185,249,218,'+opacity+')';g.lineWidth=.82;g.stroke();g.restore()
   }
  }
  waterBandPath(g,4.8,1);paintWaterMaterial(g)
@@ -1187,9 +1218,9 @@ function river(g){
  let x=rand()*640,y=waterY(x),r=rand()
  if(r<.76){
  let side=rand()<.5?1:-1,d=side*(lakeWidth(x)+5+rand()*3.2)
- const stone=geology[landAt(x,y+d)]
+ const dry=dryBankStoneY(x,y+d,1.4,side),stone=geology[subduedBiomeAt(x,dry)]
  g.fillStyle=stone[i%5===0?2:i%3===0?1:0]+'92'
- g.beginPath();g.ellipse(x,y+d,.28+rand()*1.1,.2+rand()*.65,Math.sin(i*3.9),0,7);g.fill()
+ g.beginPath();g.ellipse(x,dry,.28+rand()*1.1,.2+rand()*.65,Math.sin(i*3.9),0,7);g.fill()
  }else{
  let d=(rand()-.5)*(8+2*lakeWidth(x)),len=rand()*6+.6
  g.beginPath();g.moveTo(x,y+d);g.lineTo(x+len,waterY(x+len)+d)
@@ -1199,12 +1230,20 @@ function river(g){
  // Shallows, foam and clusters of reeds are baked once with the ground.
  for(let x=4;x<637;x+=5+rand()*12){
  if(crossings.some(v=>Math.abs(v.x-x)<18))continue
- const side=rand()<.5?1:-1,y=waterY(x),p=geology[landAt(x,y+side*9)]
+ const side=rand()<.5?1:-1,y=waterY(x),p=geology[subduedBiomeAt(x,y+side*9)]
  const bank=y+side*(lakeWidth(x)+6+rand()*2)
  const size=1.1+rand()*1.8
- rock(g,x,bank,size,p)
- rock(g,x+size*1.3,bank+.35,size*.52,p)
- if(!onRoadAt(x,bank+side*3))rushes(g,x-1,bank+side*1.3,size*1.45,p)
+ if(quality.value==='High'){
+  g.fillStyle='#15384055';g.beginPath()
+  g.ellipse(x+.7,bank-side*1.1,size*1.6,size*.6,0,0,7);g.fill()
+  g.strokeStyle='#cff9df9c';g.lineWidth=.36
+  g.beginPath();g.ellipse(x,bank-side*1.4,size*1.6,size*.56,0,side>0?3.4:.3,side>0?6:2.9);g.stroke()
+ }
+ const dry=dryBankStoneY(x,bank,size,side),realm=subduedBiomeAt(x,dry)
+ if(size>=1.8&&crags.naturalWidth){rand();rand();basalt(g,x,dry,size*2.25,realm)}else rock(g,x,dry,size,geology[realm])
+ const sub=size*.52,sx=x+size*1.3,sy=dryBankStoneY(sx,dry+.35,sub,side)
+ rock(g,sx,sy,sub,geology[subduedBiomeAt(sx,sy)])
+ if(!onRoadAt(x,dry+side*3))rushes(g,x-1,dry+side*1.3,size*1.45,geology[realm])
  g.strokeStyle='#d5fff3bb';g.lineWidth=.42
  g.beginPath();g.moveTo(x-3,y+side*(4+lakeWidth(x-3)))
  g.quadraticCurveTo(x,y+side*(2.7+lakeWidth(x)),x+4,waterY(x+4)+side*(4.2+lakeWidth(x+4)));g.stroke()
@@ -1217,7 +1256,12 @@ realmPlots.src='assets/models/buildings/realm-plots.webp'
 
 // Visual pilot: Down, chapter I, fifth mission only. All motion uses simulation time.
 const pilot=()=>session==='Story'&&level===4&&faction===0
-const pilotMotion=()=>!quieterMotion.matches&&!document.documentElement.classList.contains('stillMenus')
+// One effective preference for Canvas and CSS: explicit On overrides the OS,
+// System follows it, Off suppresses presentation motion only.
+const pilotMotion=()=>{
+ const preference=document.getElementById('menuMotion')?.value||'system'
+ return preference==='on'||preference==='system'&&!quieterMotion.matches
+}
 // Resolution, particles and cache policy are visual only. Keep the simulation
 // step and the user's independent frame cap identical on every preset.
 function screenRatio(){
@@ -1259,6 +1303,8 @@ function paintZoomScenery(g){
   g.imageSmoothingQuality=quality.value.toLowerCase()
   g.drawImage(groundBase,0,0,640,332)
   g.imageSmoothingQuality='high'
+  if(typeof paintNativeSoilDetail==='function')paintNativeSoilDetail(g)
+  if(typeof paintNativeRoadDetail==='function')paintNativeRoadDetail(g)
   decorate(g,true)
  }finally{seed=saved}
 }
@@ -1362,9 +1408,10 @@ function propFrame(id,size,paint){
 function drawSpan(p){
  if(!stoneBridge.naturalWidth)return
  const size=quality.value==='Low'?128:view.z<1.6?192:touchPlots.matches?384:512
- const span=propFrame('span',size,g=>{
+ const biomes=bridgeBiomePair(p.x,p.y)
+ const span=propFrame('span:'+biomes.join(':'),size,g=>{
   g.scale(size/80,size/80)
-  bridge(g,0,0,p.angle,false)
+  bridge(g,0,0,p.angle,false,biomes)
  })
  bridgeBankContact(c,p.x,p.y,p)
  c.drawImage(span,p.x-40,p.y-40,80,80)
@@ -1376,53 +1423,53 @@ function paintProp(p,list,moving,c=ctx){
  if(list.some(u=>u.y<=foot&&u.y>foot-w&&Math.abs(u.x-x)<w*.44))c.globalAlpha=.42
  c.imageSmoothingQuality=quality.value.toLowerCase()
  const size=quality.value==='Low'?64:view.z<1.6?96:touchPlots.matches?160:240
+ const prior=previousVisualBiomeAt(x,p.realm!=null?p.y:p.y+w*.33),current=p.realm??p.biome,fade=prior!=null&&prior!==current?conquestVisualProgress():1,alpha=c.globalAlpha
+ const blend=paint=>{if(fade<1){c.globalAlpha=alpha*(1-fade);paint(prior);c.globalAlpha=alpha*fade}paint(current)}
  if(p.realm!=null){
-  const stone=propFrame('r'+p.realm,size,g=>basalt(g,0,0,size*.68,p.realm))
   c.translate(x,p.y)
   if(Math.sin(x*11+p.y)<0)c.scale(-1,1)
-  c.drawImage(stone,-w*.735,-w*.735,w*1.47,w*1.47)
+  blend(realm=>{const stone=propFrame('r'+realm,size,g=>basalt(g,0,0,size*.68,realm));c.drawImage(stone,-w*.735,-w*.735,w*1.47,w*1.47)})
  }
  else{
   c.translate(x,foot)
-  if(moving)c.transform(1,0,treeSway(x,p.y,moving),1,0,0)
-  const row=flora[p.biome],id=row[Math.floor(x*19+p.y*23+10000)%row.length]
-  const tree=propFrame('t'+id+':'+p.biome,size,g=>{
-   g.translate(0,size*.48)
-   treeArt(g,{...p,w:size},true)
-  })
-  c.drawImage(tree,-w/2,-w*.98,w,w)
+  if(moving||c===ctx&&terrainMotion())c.transform(1,0,treeSway(x,p.y,true),1,0,0)
+  blend(biome=>{const row=flora[biome],id=row[Math.floor(x*19+p.y*23+10000)%row.length];const tree=propFrame('t'+id+':'+biome,size,g=>{g.translate(0,size*.48);treeArt(g,{...p,biome,w:size},true)});c.drawImage(tree,-w/2,-w*.98,w,w)})
  }
  c.restore()
 }
-function currentArt(){
- if(typeof paintProceduralWater==='function')paintProceduralWater(c,time)
+function currentArt(now=terrainAmbientTime()){
+ if(typeof paintProceduralWater==='function')paintProceduralWater(c,now)
  const small=touchPlots.matches||quality.value==='Medium',n=quality.value==='Medium'?22:small?40:65
  c.lineCap='round'
  const flow=region.flow
  if(flow)for(let i=0;i<n;i++){
-  const x=(640+i*93+flow*time*(6+i%4)%640)%640
+  const x=(640+i*93+flow*now*(6+i%4)%640)%640
   const len=2.4+i%6,dir=Math.sign(flow)
   if(x<8||x>632||x+12<view.x||x-12>view.x+640/view.z||crossings.some(v=>Math.abs(v.x-x)<19))continue
   const fraction=.79*Math.sin(i*37)
-  c.globalAlpha=.16+.20*(1+Math.sin(i+time*1.8))
+  c.globalAlpha=.16+.20*(1+Math.sin(i+now*1.8))
   c.strokeStyle=i%4?'#b9f1e8':'#e7fffc';c.lineWidth=i%4?.44:.68
   c.beginPath();c.moveTo(x,waterY(x)+fraction*(3.9+lakeWidth(x)))
   for(let j=1;j<=3;j++){
    const u=x+dir*len*j/3
-   c.lineTo(u,waterY(u)+fraction*(3.9+lakeWidth(u))+.25*Math.sin(j+time*2))
+   c.lineTo(u,waterY(u)+fraction*(3.9+lakeWidth(u))+.25*Math.sin(j+now*2))
   }
   c.stroke()
+  if(!small&&i%4===0){
+   c.globalAlpha*=.5;c.lineWidth=.35
+   c.beginPath();c.ellipse(x,waterY(x),1.7+Math.sin(i+now*2)*.6,.59,0,.2,2.95);c.stroke()
+  }
  }
  c.fillStyle='#edffff';c.strokeStyle='#d5fff9';c.lineWidth=.52
  for(const p of crossings)for(let i=0;i<(small?9:18);i++){
-  const t=(time*.76+i*.618)%1,x=p.x+region.flow*(13+10*t)
+  const t=(now*.76+i*.618)%1,x=p.x+region.flow*(13+10*t)
   c.globalAlpha=.75*Math.sin(t*Math.PI)
   c.beginPath();c.ellipse(x,waterY(x)+(i%2?1:-1)*(2+i%4*.8+Math.sin(i+t*5)),.55+t,.46,0,0,7);c.fill()
  }
  // Narrow wakes pull away from the piers on the downstream side.
  for(const p of crossings)for(const side of [-1,1]){
   for(let i=0;i<(small?2:4);i++){
-   const t=(time*.65+i*.25)%1
+   const t=(now*.65+i*.25)%1
    const x=p.x+region.flow*(14+13*t),d=side*(2.3+1.6*t)
    c.globalAlpha=.6*Math.sin(t*Math.PI)
    c.beginPath();c.moveTo(x,waterY(x)+d)
@@ -1433,12 +1480,13 @@ function currentArt(){
    c.stroke()
   }
  }
- if(flow&&quality.value!=='Low'&&pilotMotion())tributaryCurrents(c,tributaryPlan,time,small,quality.value==='Medium',lightVisible)
+ if(flow&&quality.value!=='Low'&&terrainMotion())tributaryCurrents(c,tributaryPlan,now,small,quality.value==='Medium',lightVisible)
+ lakeGlints(now);floatingLogArt(now)
  if(!pilot())return
  // Wind follows existing road samples, never the simulation random stream.
  for(let i=0;i<lanes.length;i+=small?3:2){
-  const t=(time*.26+i*.37)%1,p=lanes[i][31]
-  if(Math.abs(p.y-waterY(p.x))<20||landAt(p.x,p.y)!==0)continue
+  const t=(now*.26+i*.37)%1,p=lanes[i][31]
+  if(Math.abs(p.y-waterY(p.x))<20||subduedBiomeAt(p.x,p.y)!==0)continue
   c.globalAlpha=.8*Math.sin(t*Math.PI);c.fillStyle=i%4?'#aab545':'#d99b37'
   c.beginPath();c.ellipse(p.x-14+28*t,p.y-8+16*t+2*Math.sin(t*12),1.35,.58,t*7,0,7);c.fill()
  }
@@ -1448,6 +1496,7 @@ function currentArt(){
 // A single cached, feathered silhouette per layer. Its drift follows the game clock.
 const cloudLevels=new Set([1,4,8,12,16,19,22])
 function cloudPass(){
+ const now=typeof ambientClock==='function'?ambientClock():time
  if(session!=='Story'||quality.value==='Low'||!pilotMotion())return
  const windy=cloudLevels.has(level),medium=quality.value==='Medium',count=windy?(medium?2:3):(medium?1:2)
  const shape=(key,color)=>propFrame(key,192,g=>{
@@ -1460,12 +1509,12 @@ function cloudPass(){
  const shade=shape('cloud-shadow','#18203a'),mist=shape('cloud-light','#fffbec')
  c.save()
  for(let i=0;i<count;i++){
-  const x=(level*47+i*343+time*((windy?4:2.9)+i*.86))%1020-190
-  const y=55+i*103+Math.sin(time*.057+i+level)*28
+  const x=(level*47+i*343+now*((windy?4:2.9)+i*.86))%1020-190
+  const y=55+i*103+Math.sin(now*.057+i+level)*28
   const w=265+39*i
   if(x+w*.6<view.x||x-w*.6>view.x+640/view.z)continue
   c.globalAlpha=windy?.23:.18;c.drawImage(shade,x-w*.5+16,y-w*.29+9,w,w*.58)
-  c.globalAlpha=windy?.14:.10;c.drawImage(mist,x-w*.5-29,y-w*.29-27,w,w*.58)
+  c.globalAlpha=windy?.14:.10;c.drawImage(mist,x-w*.5-29+(medium?0:view.x*.038),y-w*.29-27+(medium?0:view.y*.028),w,w*.58)
  }
  c.restore()
 }

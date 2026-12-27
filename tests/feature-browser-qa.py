@@ -76,7 +76,10 @@ with sync_playwright() as pw:
  t.locator('.flag').first.click()
 
  if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
- t.locator('.pin.active').tap();t.wait_for_selector('#map')
+ t.locator('.pin.active').tap()
+ if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
+ if t.is_visible('#lesson'):t.locator('#lesson .lessonTop button[aria-label="Exit tutorial"]').click()
+ t.wait_for_selector('#map')
  t.wait_for_function('()=>ground&&woodland.naturalWidth&&keeps.naturalWidth')
  print('PASS',engine,'full release migration, saved marker and offline campaign launch',flush=True)
  assert t.locator('#magic .ability-meter').count()==1

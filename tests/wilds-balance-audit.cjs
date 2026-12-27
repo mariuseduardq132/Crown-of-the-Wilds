@@ -69,7 +69,7 @@ const a=bases.sort((a,b)=>distance(a,target)-distance(b,target))[0];sel=nodes.in
 if(stock[0]>=300&&emptySlot(a)&&!built(a,0)){charge(plotCosts[0]);placeBuilding(a,0,emptySlot(a))}
 if(stock[0]>=(policy==='economy'||policy==='mixed'?350:520)&&a.tier<3)buyTier(a,stock,0)
 if(stock[0]>=220&&emptySlot(a)&&squadCount()>=squadLimit()){charge(plotCosts[5]);placeBuilding(a,5,emptySlot(a))}
-for(let k=0;k<4&&squadCount()<squadLimit();k++){if(policy==='mixed'&&a.castle&&stock[0]>=120&&k%2===0)levy(1);else if(a.tier>=2&&stock[0]>=180)levy(2);else if(a.castle&&stock[0]>=120&&k%2)levy(1);else if(a.tower)recruit(0);else levy(0)}
+for(let k=0;k<4&&squadCount()<squadLimit();k++){if(policy==='mixed'&&a.castle&&stock[0]>=120&&k%2===0)levy(1);else if(a.tier>=2&&stock[0]>=180)levy(2);else if(a.castle&&stock[0]>=120&&k%2)levy(1);else if(a.tower)recruit(5);else levy(0)}
 const army=team.filter(u=>u.o===1&&u.hp>0&&!nodes[u.inside]?.rebuilding&&u.dest!==target);marchUnits(army,target)
 }
 for(let i=0;i<60&&!end;i++)tick(.05);peak=Math.max(peak,owned().length)

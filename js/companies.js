@@ -1,5 +1,6 @@
 // Purchases are atomic. Survivors stay with their squad after a sortie.
 function raiseCompany(a,nation,role,realm=true,budget=state,key='foe'){
+ if(!realm&&(role===0||role===2))return []
  const owner=session==='Custom Battle'?nation:null
  if(realm&&role>=2&&!allows(a,role,true,nation))return []
  if(a.o<2||squadCount(a.o,owner)>=squadLimit(a.o,owner))return []

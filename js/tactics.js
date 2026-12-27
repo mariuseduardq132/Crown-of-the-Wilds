@@ -37,6 +37,7 @@ function combatFactor(u,t){
  const other=classOf(t)
  if(opposing[role]===other)k*=1.23
  if(other===3&&u.range>25&&role!==5)k*=.84
+ if(role===1&&t.guard&&t.nation===0&&t.role===2&&session==='Story'&&level<12)k*=.8
  if(t.stance===1)k*=.8
  if(t.stance===2&&u.range>=26||t.stance===3&&u.range<26)k*=1.18
  if(t.o===1&&state.training?.[other]===2&&t.veterancy)k*=.88

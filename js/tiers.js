@@ -1,6 +1,6 @@
 // The same training and purchase rules apply to both sides.
 const siegeNames=['Oakheart','Frostglass','Sunclaw','Voidfang','Ironforge','Tidecall','Embermaw','Starfall']
-const siegeStats=[[42,12,76,19],[32,11,86,18],[35,12,73,23],[36,14,70,19],[49,12,71,16],[34,11,79,22],[38,14,74,16],[39,11,81,20]]
+const siegeStats=[[54,15,76,19],[42,14,86,18],[46,15,73,23],[48,17,70,19],[49,12,71,16],[34,11,79,22],[38,14,74,16],[39,11,81,20]]
 const siegeAtlas=new Image()
 siegeAtlas.onload=()=>{atlasCache.clear();stationed.dataset.key='';dirty=true;if(typeof loop==="function")loop.still=false}
 siegeAtlas.fetchPriority="low"
@@ -25,6 +25,12 @@ function equipRecruit(u,a){
  const boost=recruitBoost(a.tier)
  u.max=u.hp=Math.round(u.max*boost)
  u.atk*=boost
+ // The chapter difficulty bonus applies once to recruited opponents only.
+ // A loaded unit keeps the max/attack it had when its company was paid for.
+ if(typeof session!=='undefined'&&typeof faction!=='undefined'&&typeof level!=='undefined'&&session==='Story'&&faction<4&&level<12&&u.o>1){
+  const scale=1+([0,.03,.06,.10,.14][difficulty.selectedIndex]||0)
+  u.max=u.hp=Math.round(u.max*scale);u.atk*=scale
+ }
 }
 function improveSite(a){
  if(!operational(a)||a.tier>=3)return

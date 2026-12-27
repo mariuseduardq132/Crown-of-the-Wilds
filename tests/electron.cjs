@@ -79,8 +79,8 @@ const assert=require('node:assert')
  console.log('Fullscreen',await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isFullScreen()))
  await w.keyboard.press('F11')
  await w.click('#options button:has-text("Done")')
- await w.click('#training');await w.waitForSelector('#lesson');await w.click('.lessonTop button[aria-label="Exit tutorial"]');await w.waitForSelector('#start')
- await w.click('#start');await w.locator('.flag').first().click();if(await w.isVisible('#awakening'))await w.click('#awakening .omit');await w.click('.active')
+ assert(!(await w.isVisible('#training')),'Standalone tutorial should be hidden')
+ await w.click('#start');await w.locator('.flag').first().click();if(await w.isVisible('#awakening'))await w.click('#awakening .omit');await w.click('.active');if(await w.isVisible('#awakening'))await w.click('#awakening .omit');await w.waitForSelector('#lesson');await w.click('#lesson .lessonTop button[aria-label="Exit tutorial"]');assert(await w.isVisible('#game')&&!(await w.isVisible('#lesson')))
  await w.waitForFunction(()=>ground&&keeps.naturalWidth&&crags.naturalWidth)
  assert(await w.evaluate(()=>{
   const pixels=ground.getContext('2d').getImageData(0,0,1920,996).data
@@ -133,7 +133,7 @@ const assert=require('node:assert')
  await w.click('#journalBtn')
  assert.equal(await w.locator('.record').count(),24)
  await w.keyboard.press('Escape')
- await w.click('.pin.active')
+ await w.click('.pin.active');if(await w.isVisible('#awakening'))await w.click('#awakening .omit')
  assert(await w.evaluate(()=>time===0&&!team.length&&!localStorage.getItem(keyOf('auto'))))
  await w.screenshot({path:'desktop-test.png'})
  // Optional neutral encounter is a real interactive route, not a victory node.
@@ -201,7 +201,7 @@ const assert=require('node:assert')
    const saved=JSON.parse(JSON.stringify(capture()))
    restore(saved)
    const restored=team.filter(v=>v.o===1&&v.role===supportRole)
-   return {size:restored.length,expected:faction===1?1:5,title:troopTitle(restored[0]),art:wildsUnitArt(restored[0]),opaque,seal:seal(badgeRole(restored[0]),restored[0].nation,restored[0].trainingTier).toDataURL()}
+   return {size:restored.length,expected:faction===1?1:5,title:troopTitle(restored[0]),art:wildsUnitArt(restored[0]),opaque,seal:troopSeal(restored[0],restored[0].nation).toDataURL()}
   })
   assert.equal(check.size,check.expected);assert.equal(check.title,info.name);assert.equal(check.seal,recruitSealPixels,'Recruit seal differs from actual field seal')
   assert(check.art>=0&&check.opaque>500,'Sprite not rendered')

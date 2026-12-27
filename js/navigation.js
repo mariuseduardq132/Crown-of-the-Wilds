@@ -40,7 +40,7 @@ function center(i){return {x:i%80*8+4,y:Math.floor(i/80)*8+4}}
 // Only explicit road orders use a centreline anchor. Spells and combat keep their own targets.
 function movementTarget(p,site){
  if(site&&nodes.includes(site))return site
- if(typeof guardianHit==="function"&&guardianHit(p))return state.guardian.approach
+ if(typeof guardianHit==="function"&&guardianHit(p))return guardianHitAt(p).approach
  if(p.x<0||p.y<0||p.x>=640||p.y>=332||!onRoadAt(p.x,p.y)||inStream(p.x,p.y))return null
  let best=Infinity,point=null
  for(const l of lanes)for(let k=0;k<l.length;k++){
@@ -54,6 +54,22 @@ function pavedLine(a,b){
  const n=Math.ceil(dist(a,b)/2)
  for(let i=1;i<n;i++)if(!onRoadAt(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false
  return true
+}
+// Traverse every raster cell the route actually enters; two-unit sampling
+// can miss a single unpaved pixel and strand a rank on its return journey.
+function exactPavedLine(a,b){
+ let x=Math.floor(a.x),y=Math.floor(a.y),ex=Math.floor(b.x),ey=Math.floor(b.y)
+ const dx=b.x-a.x,dy=b.y-a.y,sx=Math.sign(dx),sy=Math.sign(dy)
+ let tx=dx?((x+(sx>0))-a.x)/dx:Infinity,ty=dy?((y+(sy>0))-a.y)/dy:Infinity
+ const stepX=dx?1/Math.abs(dx):Infinity,stepY=dy?1/Math.abs(dy):Infinity
+ const valid=()=>x>=0&&x<640&&y>=0&&y<332&&pavement[y*640+x]!==0
+ for(let n=0;n<1000;n++){
+  if(!valid())return false
+  if(x===ex&&y===ey)return true
+  if(tx<ty){x+=sx;tx+=stepX}else if(ty<tx){y+=sy;ty+=stepY}
+  else{x+=sx;y+=sy;tx+=stepX;ty+=stepY}
+ }
+ return false
 }
 // A changed order enters the graph at a nearby road, not at a distant gate.
 function roadRoute(a,b){
@@ -69,7 +85,7 @@ function roadRoute(a,b){
  const gap=(l[k].x-p.x)**2+(l[k].y-p.y)**2
  if(gap<d){at=k;d=gap}
  }
- if(!straight(p,l[at])||b.roadStop&&onRoadAt(p.x,p.y)&&!pavedLine(p,l[at]))continue
+ if(!straight(p,l[at])||b.roadStop&&onRoadAt(p.x,p.y)&&!exactPavedLine(p,l[at]))continue
  const gap=Math.sqrt(d)
  best=Math.min(best,gap)
  hits.push({l,at,gap})
@@ -77,7 +93,7 @@ function roadRoute(a,b){
  return hits.filter(h=>h.gap<=best+5)
  }
  // Use a short final walk from the nearest reachable road for open ground.
- if(from<0&&to<0&&dist(a,b)<35&&straight(a,b)&&(!b.roadStop||pavedLine(a,b)))return [b]
+ if(from<0&&to<0&&dist(a,b)<35&&straight(a,b)&&(!b.roadStop||exactPavedLine(a,b)))return [b]
  const ends=to<0?snaps(b):[null]
  if(!ends.length)return null
  const starts=from<0?snaps(a):[null]
@@ -157,47 +173,75 @@ function paintedRoadJunctions(){
   for(const [,v] of seg.cuts.sort((a,b)=>a[0]-b[0])){edge(at,v);at=v}
   edge(at,seg.v)
  }
- return roadJunctionGraph={lanes,blocked,points,adj,refs,joins,routes:new Map()}
+ return roadJunctionGraph={lanes,blocked,points,adj,refs,joins,routes:new Map(),fieldRoutes:new Map()}
+}
+function junctionDistances(g,start,cache,limit=Infinity){
+ let found=cache.get(start)
+ if(found){if(limit!==Infinity){cache.delete(start);cache.set(start,found)}return found}
+ const d=new Float64Array(g.points.length).fill(Infinity),prev=new Int32Array(d.length).fill(-1),used=new Uint8Array(d.length),queue=[start]
+ d[start]=0
+ while(queue.length){
+  let at=0;for(let i=1;i<queue.length;i++)if(d[queue[i]]<d[queue[at]])at=i
+  const u=queue.splice(at,1)[0];if(used[u])continue;used[u]=1
+  for(const [v,w] of g.adj[u])if(!used[v]&&d[u]+w<d[v]){d[v]=d[u]+w;prev[v]=u;queue.push(v)}
+ }
+ cache.set(start,found={d,prev});if(cache.size>limit)cache.delete(cache.keys().next().value)
+ return found
 }
 function shorterPaintedRoute(a,b,normal){
- const from=nodes.indexOf(a),to=nodes.indexOf(b)
- if(from<0||to<0||from===to||session!=='Story'||!lanes.every(l=>l.start!=null)||links.some(([i,j])=>i===from&&j===to||i===to&&j===from))return normal
+ const from=nodes.indexOf(a),to=nodes.indexOf(b),sitePair=from>=0&&to>=0
+ if(session!=='Story'||!lanes.every(l=>l.start!=null)||sitePair&&(from===to||links.some(([i,j])=>i===from&&j===to||i===to&&j===from)))return normal
+ const explicit=!sitePair&&(b.roadStop||to>=0&&onRoadAt(a.x,a.y))
+ if(!sitePair&&!explicit)return normal
  const g=paintedRoadJunctions()
  if(!g.joins)return normal
- const start=g.refs.get(a),goal=g.refs.get(b)
- if(start==null||goal==null)return normal
- // Cache by source within this battle only; node count and graph size are
- // bounded by the existing authored mission, with no work per frame.
- let found=g.routes.get(start)
- if(!found){
-  const d=new Float64Array(g.points.length).fill(Infinity),prev=new Int32Array(d.length).fill(-1),used=new Uint8Array(d.length),queue=[start]
-  d[start]=0
-  while(queue.length){
-   let at=0;for(let i=1;i<queue.length;i++)if(d[queue[i]]<d[queue[at]])at=i
-   const u=queue.splice(at,1)[0];if(used[u])continue;used[u]=1
-   for(const [v,w] of g.adj[u])if(!used[v]&&d[u]+w<d[v]){d[v]=d[u]+w;prev[v]=u;queue.push(v)}
+ const snap=p=>{
+  const id=g.refs.get(p);if(id!=null)return [{id,gap:0}]
+  let hits=[],best=Infinity
+  for(let i=0;i<g.points.length;i++){
+   const q=g.points[i],gap=dist(p,q)
+   if(gap>12||!straight(p,q)||!exactPavedLine(p,q))continue
+   if(gap<best)best=gap
+   hits.push({id:i,gap})
   }
-  g.routes.set(start,found={d,prev})
+  return hits.filter(h=>h.gap<=best+3).sort((a,b)=>a.gap-b.gap).slice(0,3)
  }
- let old=0,p=a
- for(const q of normal){old+=dist(p,q);p=q}
- if(found.d[goal]>old-Math.max(15,old*.1))return normal
- const result=[]
- for(let k=goal;k!==start;k=found.prev[k]){if(k<0)return normal;result.push(g.points[k])}
- result.reverse();p=a
- for(const q of result){if(blocked[indexAt(q)]||inStream(q.x,q.y)||!straight(p,q))return normal;p=q}
+ const starts=sitePair?[{id:g.refs.get(a),gap:0}]:snap(a),goals=sitePair?[{id:g.refs.get(b),gap:0}]:snap(b)
+ let old=0,p=a;for(const q of normal){old+=dist(p,q);p=q}
+ let best=old-Math.max(15,old*.1),result=normal
+ for(const start of starts){
+  if(start.id==null)continue
+  const found=junctionDistances(g,start.id,sitePair?g.routes:g.fieldRoutes,sitePair?Infinity:8)
+  for(const goal of goals){
+   if(goal.id==null||found.d[goal.id]+start.gap+goal.gap>best)continue
+   let line=[]
+   for(let k=goal.id;k!==start.id;k=found.prev[k]){if(k<0){line=null;break}line.push(g.points[k])}
+   if(!line)continue
+   line.reverse()
+   if(explicit){
+    if(start.gap>.001)line.unshift(g.points[start.id])
+    if(goal.gap>.001)line.push(b)
+   }
+   p=a;let safe=true
+   for(const q of line){
+    if(blocked[indexAt(q)]||inStream(q.x,q.y)||!straight(p,q)||explicit&&!exactPavedLine(p,q)||explicit&&nodes.some((n,i)=>i!==from&&i!==to&&dist(n,q)<(n.castle?14:10))){safe=false;break}
+    p=q
+   }
+   if(safe){best=found.d[goal.id]+start.gap+goal.gap;result=line}
+  }
+ }
  return result
 }
 function astar(a,b){
  if(typeof guardianDestination==="function"&&guardianDestination(b)){
-  const g=state.guardian
+  const g=guardianForDestination(b)
   if(dist(a,g.approach)<.05)return [{...g.approach}]
   return [...astar(a,g.anchor),{...g.approach}]
  }
  // A squad departing the optional clearing rejoins its real road at the
  // same entrance, rather than snapping across a nearby unrelated bend.
- if(typeof guardianSpurAt==="function"&&state?.guardian&&!onRoadAt(a.x,a.y)){
-  const g=state.guardian
+ if(typeof guardianSpurAt==="function"&&guardianForSpur(a)&&!onRoadAt(a.x,a.y)){
+  const g=guardianForSpur(a)
   if(dist(a,g.anchor)>.05&&(guardianSpurAt(a.x,a.y)||dist(a,g.approach)<23)&&straight(a,g.anchor))
    return [{...g.anchor},...astar(g.anchor,b)]
  }

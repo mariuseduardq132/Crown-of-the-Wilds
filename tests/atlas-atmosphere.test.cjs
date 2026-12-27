@@ -59,5 +59,5 @@ test('ambience is replaced behind trails, stays decorative and honours reduced m
  const css=fs.readFileSync(path.join(__dirname,'../css/campaign.css'),'utf8')
  assert.match(css,/#atlas \.atlasAtmosphere\{[^}]*pointer-events:none/)
  assert.match(css,/\.stillMenus #atlas \.atlasAtmosphere\{display:none\}/)
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{#atlas \.atlasAtmosphere\{display:none\}\}/)
+ assert.doesNotMatch(css,/@media\(prefers-reduced-motion:reduce\)\{#atlas \.atlasAtmosphere\{display:none\}\}/) // effective class honours explicit On
 })

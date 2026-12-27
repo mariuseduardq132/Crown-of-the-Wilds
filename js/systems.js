@@ -37,7 +37,13 @@ function worldStart(resumeSaved=false){
  if(session==="Story"){
  frontierCourts()
  state.deadline=missionDeadline();prepareStarGoals()
- if(!resumeSaved)adjustStartingTerritory()
+ if(!resumeSaved){prepareRoyalFinale();adjustStartingTerritory();
+ if(faction<4&&level>=2&&level<12&&(typeof sideMission==='undefined'||sideMission<0)&&owned().length<=3){
+  state.crownSupply=true;state.nextRaid+=owned().length===1?22:owned().length===2?14:7
+  stock[0]+=owned().length===1?55:owned().length===2?25:0
+  if(state.realms)for(const rival of Object.values(state.realms))rival.nextRaid+=14
+ }
+ }
  }
  for(let a of nodes){a.extra=[];a.heat=0}
  try{journal=JSON.parse(campaignStore.getItem('wilds.notes'+faction))||{}}catch{}
@@ -53,11 +59,14 @@ function worldStart(resumeSaved=false){
  }
  }
  if(waveMode()){for(let a of nodes)if(a.o==2){a.o=0;a.n=6}}
- if(session=='Story'&&level%2==1){
+ if(session=='Story'&&level%2==1&&!(!resumeSaved&&faction<4&&level<12&&(typeof sideMission==='undefined'||sideMission<0))){
  const fort=nodes.find(a=>a.castle&&a.o==2)
  const royal=faction<4&&level===11&&(typeof sideMission==='undefined'||sideMission<0)
  const boss=spawn(fort,royal?3:[0,2,8,3,9,10,11,12][enemy])
  if(royal){boss.banner=3;fort.realm=3;boss.nation=3}
+ // A named warden keeps its existing combat record/classes, but new
+ // encounters must not display the retired generic slime/wolf portraits.
+ if(!royal&&(boss.i===0||boss.i===2))boss.skin=nationalSkin(enemy,2)
  Object.assign(boss,{boss:true,title:royal?'Varkhul':enemy===3&&level<12?(level<6?'Morga':'Seneth'):wardens[enemy],max:32+level*4,hp:32+level*4,atk:3+level*.38,speed:14,ability:7})
  }
  nameSettlements();visited=nodes.map(a=>a.o===1);chapterQuest();sight()
@@ -65,24 +74,26 @@ function worldStart(resumeSaved=false){
 function alertGame(text){state.alert=text;state.until=time+4}
 // Per-second settlement income. Both treasuries use the same rates.
 const mageIncome=a=>operational(a)?2*Number(!!a.tower)+Number(a.extra.includes(5)):0
+function crownRelief(){return state.crownSupply&&nodes[state.origin]?.o===1&&owned().length<6?Math.max(0,6-owned().length):0}
 function yieldAt(a,i){
  if(!operational(a))return 0
  const base=i===0?(a.castle?3:a.tower?1:2):Number(a.castle)+mageIncome(a)
  const plots=2*built(a,i===0?0:3)
  const extra=i===0?Number(a.extra.includes(3)):(a.extra.includes(7)?.8:0)
  const multiplier=(i===0&&a.o===1&&decree(2)?1.15:1)*(1+(a.tier-1)*.65)
- return (base+plots+extra)*multiplier
+ return (base+plots+extra)*multiplier+(a===nodes[state.origin]&&a.o===1&&i===0?crownRelief():0)
 }
 function passiveBonus(i){return i===0?(state.trade?.8:0):((state.trade?.16:0)+(state.branch===2?.5:0))}
 function incomeRate(i){return owned().reduce((sum,a)=>sum+yieldAt(a,i),passiveBonus(i))}
 function upkeep(dt){
+ royalFinaleTick()
 
  for(let u of team){
  if(u.hp<=0)continue
 
  if(sheltered(u))continue
  if(u.regen>time)u.hp=Math.min(u.max,u.hp+dt*1.6)
- if(state.peace<=time&&u.boss&&time>=u.ability&&u.hp>0){
+ if(!u.royalBoss&&state.peace<=time&&u.boss&&time>=u.ability&&u.hp>0){
  u.ability=time+9
  for(let v of team)if(v.o!==u.o&&!sheltered(v)&&dist(u,v)<46){v.hp-=3;v.slow=3}
  if(u.hp<u.max*.5&&!u.rage){u.atk*=1.5;u.rage=true;u.protect=time+5}
@@ -105,7 +116,8 @@ function upkeep(dt){
  state.nextWave=time+22;state.wave++
  const origin=nodes[1]
  for(let j=0;j<Math.min(3,1+Math.floor(state.wave/5));j++){
- const column=raiseCompany({...origin,o:2},enemy,(state.wave+j)%7,false)
+ const active=[1,3,4,5,6]
+ const column=raiseCompany({...origin,o:2},enemy,active[(state.wave+j)%active.length],false)
  if(!column.length)break
  for(const u of column)u.atk*=1+state.wave*.08
  deploy(column,origin)
@@ -183,6 +195,7 @@ function battleStarDetails(finished=false,won=false){
 }
 function report(){
  const k=missionScore(),gain=addMedals(faction,level,k)
+ if(typeof recordSwiftVictory==='function')recordSwiftVictory()
  const sideOrder=state.orderWon||contract().done
  journal[level]={order:!!(sideOrder||journal[level]?.order),stars:medals[faction].scores[level],choice:state.choice,best:Math.min(time,journal[level]?.best??Infinity)}
  try{campaignStore.setItem('wilds.notes'+faction,JSON.stringify(journal))}catch{}
@@ -206,7 +219,94 @@ const openingTransfers=[
  {10:0,21:0,22:1},
  {12:1,21:1,22:0}
 ]
+// Royal missions are a presentation/combat overlay, never a layout input.
+// Legacy in-progress battles have no royal state and retain their old rules.
+function prepareRoyalFinale(){
+ if(session!=='Story'||(typeof sideMission!=='undefined'&&sideMission>=0))return
+ const nation=royalOpponent(level,faction)
+ if(nation==null)return
+ enemy=nation;route[level+1]=nation;colors[2]=tones[nation];delete state.realms
+ const [home,anchor]=campaignBases()
+ for(const [i,a] of nodes.entries()){a.o=i===home?1:2;a.realm=i===home?faction:nation}
+ const two=faction===0||faction===3&&level>=10
+ if(two){
+  const extra=nodes.map((a,i)=>({a,i})).filter(({a,i})=>!a.castle&&i!==home).sort((a,b)=>paths[home][a.i].d-paths[home][b.i].d||a.i-b.i)[0]
+  if(extra){extra.a.o=1;extra.a.realm=faction}
+ }
+ state.royal={nation,status:0,anchor}
+ state.deadline=missionDeadline()+45
+}
+const royalBossTitles=['Thornheart','Winter Maw','Glass Fang','Varkhul']
+const royalBossColors=['#edc86a','#9be9ff','#ffc46d','#d5a5ff']
+const royalBossAttacks=['Crownquake','Glacial pulse','Glass storm','Void shockwave']
+function royalVictoryAllowed(){return !state.royal||state.royal.status===2}
+function royalFinaleTick(){
+ const r=state.royal
+ if(!r||r.status===2)return
+ if(r.status===0){
+  const remaining=nodes.map((a,i)=>({a,i})).filter(({a})=>a.o>1&&!a.ruin)
+  if(remaining.length>1)return
+  // Rebuild can capture two contested sites in one tick. Remember the final
+  // anchor; even simultaneous loss cannot bypass or duplicate the encounter.
+  const last=remaining[0];if(last)r.anchor=last.i
+  const site=nodes[r.anchor];if(!site)return
+  const n=r.nation,u=spawn({...site,o:2},[7,7,8,3][n])
+  const hp=Math.round(([154,164,158,174][n])*([.88,1,1.08,1.16,1.24][typeof difficulty==='undefined'?1:difficulty.selectedIndex]||1))
+  Object.assign(u,{...siegePosition(u,site),home:null,boss:true,royalBoss:true,guard:true,nation:n,banner:n,role:2,skin:18+n*3+2,title:royalBossTitles[n],max:hp,hp,atk:[6,5.7,6.1,6.4][n],range:24,speed:19,ability:time+5,royalPhase:1})
+  r.status=1;r.id=u.id;dirty=true;alertGame(u.title+' · '+'Defeat the royal champion');pulse(u,u.title,royalBossColors[n]);return
+ }
+ const u=team.find(v=>v.id===r.id&&v.royalBoss)
+ if(!u||u.hp<=0){r.status=2;dirty=true;alertGame(royalBossTitles[r.nation]+' · '+'Defeated');return}
+ const phase=u.hp>u.max*.66?1:u.hp>u.max*.33?2:3
+ if(phase!==u.royalPhase){u.royalPhase=phase;u.protect=time+1.3;u.ability=Math.min(u.ability,time+2);pulse(u,phase===2?'II':'III',royalBossColors[r.nation]);dirty=true}
+ if(state.peace>time)return
+ if(time>=u.ability&&!u.royalCast){u.royalCast=time+1.05;pulse(u,royalBossAttacks[r.nation],royalBossColors[r.nation])}
+ if(u.royalCast&&time>=u.royalCast){
+  const radius=30+phase*4
+  for(const v of team)if(v.o!==u.o&&v.hp>0&&!sheltered(v)&&dist(u,v)<radius){
+   v.hp-=Math.max(1,(3+phase*2)*(1-dist(u,v)/radius*.48));v.hit=.15
+   if(r.nation===1)v.slow=Math.max(v.slow||0,2)
+   if(r.nation===2)v.poison=Math.max(v.poison||0,1.5)
+   if(r.nation===3)u.hp=Math.min(u.max,u.hp+1)
+  }
+  u.royalCast=0;u.royalImpact=time+0.7;u.ability=time+Math.max(5,9-phase);pulse(u,royalBossAttacks[r.nation],royalBossColors[r.nation])
+ }
+}
+function royalBossAura(u){
+ if(!u.royalBoss)return
+ const tone=royalBossColors[u.nation],r=30+u.royalPhase*4,charging=u.royalCast>time,impact=u.royalImpact>time
+ c.save();c.translate(u.x,u.y);c.lineCap='round';c.strokeStyle=tone;c.globalAlpha=.52;c.lineWidth=.85
+ c.beginPath();c.ellipse(0,0,9,4,0,0,Math.PI*2);c.stroke()
+ if(charging||impact){
+  const progress=charging?clamp(1-(u.royalCast-time)/1.05,0,1):clamp(1-(u.royalImpact-time)/.7,0,1)
+  const radius=charging?r:Math.max(4,r*progress)
+  c.globalAlpha=charging?.5:.8*(1-progress);c.lineWidth=charging?1:2
+  c.beginPath();c.ellipse(0,0,radius,radius*.65,0,0,Math.PI*2);c.stroke()
+  c.setLineDash([2.4,2.4]);c.beginPath();c.ellipse(0,0,radius*.83,radius*.52,0,0,Math.PI*2);c.stroke();c.setLineDash([])
+  c.globalAlpha=charging?.15+.1*progress:.08;c.fillStyle=tone;c.beginPath();c.ellipse(0,0,radius,radius*.65,0,0,Math.PI*2);c.fill()
+  c.globalAlpha=charging?.75:.3;for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(Math.cos(a)*radius*.76,Math.sin(a)*radius*.50);c.lineTo(Math.cos(a)*radius,Math.sin(a)*radius*.65);c.stroke()}
+ }
+ c.restore()
+}
 function adjustStartingTerritory(){
+ if(state.royal)return
+ if(session==='Story'&&faction<4&&level<12&&(typeof sideMission==='undefined'||sideMission<0)){
+  const home=state.origin,keep=new Set([home]),limit=nodes.length>=11&&(level===8||faction===1&&level===5)?3:2
+  // Only sites connected to our home along original links can remain owned.
+  while(keep.size<limit){
+   const adjacent=[...new Set(links.filter(e=>e.some(i=>keep.has(i))).flatMap(e=>e).filter(i=>!keep.has(i)&&nodes[i].o===1&&!nodes[i].castle))]
+   if(!adjacent.length)break
+   adjacent.sort((a,b)=>paths[home][a].d-paths[home][b].d||a-b);keep.add(adjacent[0])
+  }
+  const hostile=nodes.map((a,i)=>({a,i})).filter(({a})=>a.o>1)
+  if(!hostile.length)return
+  for(const [i,a] of nodes.entries())if(a.o===1&&!keep.has(i)){
+   const nearest=hostile.reduce((best,v)=>paths[i][v.i].d<paths[i][best.i].d?v:best)
+   a.o=nearest.a.o;a.realm=state.realms?.[a.o]?.nation??nearest.a.realm??enemy
+  }
+  return
+ }
+
  if(session!=="Story"||level<2||(typeof sideMission!=="undefined"&&sideMission>=0)||smallFront()||nodes.length<9)return
  const choice=openingTransfers[faction]?.[level]
  if(choice==null)return

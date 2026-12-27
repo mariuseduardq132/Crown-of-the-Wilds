@@ -6,7 +6,7 @@ function harness(){
  const g={globalAlpha:1,save(){},restore(){},translate(){},scale(){},beginPath(){},moveTo(...v){paths.push(['root',...v])},lineTo(...v){paths.push(['line',...v])},quadraticCurveTo(...v){paths.push(['bend',...v])},fill(){},closePath(){},fillRect(){},drawImage(...v){stamps.push(v)},createRadialGradient(){return{addColorStop(){}}}}
  return g
  }
- const c=ctx(),scope=vm.createContext({Math,seed:429,Image:class{},document:{createElement(){made++;return{getContext:ctx}}},c,g:c,roadCost:Float32Array.of(1),indexAt:()=>0,onRoadAt:()=>false,waterY:()=>310,lakeWidth:()=>0,landAt:()=>3,nodes:[],lots:[],dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),quality:{value:'High'},pilotMotion:()=>true,touchPlots:{matches:false},view:{x:0,y:0,z:1},fadingGround:null,time:2,tributaryNear:()=>false})
+ const c=ctx(),scope=vm.createContext({Math,seed:429,Image:class{},document:{createElement(){made++;return{getContext:ctx}}},c,g:c,roadCost:Float32Array.of(1),indexAt:()=>0,onRoadAt:()=>false,waterY:()=>310,lakeWidth:()=>0,subduedBiomeAt:()=>3,nodes:[],lots:[],dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),quality:{value:'High'},pilotMotion:()=>true,touchPlots:{matches:false},view:{x:0,y:0,z:1},fadingGround:null,time:2,tributaryNear:()=>false})
  vm.runInContext('const rand=()=>seed=seed*16807%2147483647;'+read('landscape'),scope)
  return {scope,paths,stamps,created:()=>made,run:s=>vm.runInContext(s,scope)}
 }
@@ -35,7 +35,7 @@ test('fringe skips pavement, water, tributaries, guardian and different biomes',
  const h=harness(),exercise='sceneryFringe(g,100,100,14,3,true)'
  for(const [name,blocked,clear] of [
  ['onRoadAt',()=>true,()=>false],['waterY',()=>100,()=>310],['tributaryNear',()=>true,()=>false],
- ['guardianClearance',()=>true,()=>false],['landAt',()=>0,()=>3],['roadCost',Float32Array.of(.5),Float32Array.of(1)]
+ ['guardianClearance',()=>true,()=>false],['subduedBiomeAt',()=>0,()=>3],['roadCost',Float32Array.of(.5),Float32Array.of(1)]
  ]){
   h.scope[name]=blocked;h.run(exercise);assert.equal(h.paths.length,0,name);assert.equal(h.run('windTufts.length'),0,name);h.scope[name]=clear
  }

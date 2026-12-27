@@ -51,7 +51,7 @@ function troopTextureFilter(preset,scale,count,zoom=1,mobile=false){
 // footprints, formation spacing and input hit tests keep their original units.
 function troopDisplaySize(u,nation,cssScale=1,mobile=false,packed=false){
  if(u.engine)return 14
- if(u.boss)return 19
+ if(u.boss)return u.royalBoss?27:19
  if(u.frostTroll===true)return u.trainingTier===3?16.4:14.7
  const veteran=u.veterancy===3?.8:0,dark=nation===3?.6:0
  // The square includes transparent margins on the source sprites. A modest
@@ -92,6 +92,13 @@ function troopReadabilityPixels(rgba,w,h,nation){
   const hmin=left<right?left:right,vmin=top<bottom?top:bottom,edge=a-(hmin<vmin?hmin:vmin)
   let rim=0
   if(edge>0){const lit=((a>left?a-left:0)+(a>top?a-top:0))/510;rim=table.edge[luma]*edge*(.55+.45*lit)}
+  // Only the largest High atlas. Pick up neutral metal bevels facing
+  // the key light from the original art, independent of sprite direction.
+  if(w===228&&a===255&&bottom===255&&luma>78&&luma<222&&
+     Math.max(rgba[k],rgba[k+1],rgba[k+2])-Math.min(rgba[k],rgba[k+1],rgba[k+2])<36){
+   const bevel=Math.min(22,Math.max(0,(luma-rgba[k+down+1]-18)*.22))
+   rgba[k]+=bevel;rgba[k+1]+=bevel;rgba[k+2]+=bevel*.85
+  }
   // A neutral silver rim separates dark violet armour from violet terrain;
   // the interior retains its original hue and the brightest metal remains.
   rgba[k]+=(base+rim*(monster?1.14:1))*(1-rgba[k]/255)
@@ -104,12 +111,23 @@ function troopMarkerSize(u){
  // position indicator or cover adjacent squad members' movement centers.
  return u.engine?12:u.boss?19:u.frostTroll===true?(u.trainingTier===3?14.5:12.5):u.veterancy===3?8.1:7.25
 }
+// Use the original visible boot/ground contact rather than the transparent
+// atlas margin. A sword tip at the exterior edge is not a support foot.
+// This is computed during the existing cold miniature pixel pass only.
+function spriteGroundAnchor(rgba,w,h){
+ const left=Math.floor(w*.27),right=Math.ceil(w*.73),minimum=Math.max(2,Math.round(w*.022))
+ for(let y=h-1;y>=Math.floor(h*.55);y--){let occupied=0
+  for(let x=left;x<right;x++)if(rgba[(y*w+x)*4+3]>88)occupied++
+  if(occupied>=minimum)return Math.min(1,(y+1)/h)
+ }
+ return 1
+}
 function readableMiniature(g,nation){
  const w=g.canvas.width,h=g.canvas.height
  g.save();g.resetTransform()
  try{
   if(typeof g.getImageData==='function'&&typeof g.putImageData==='function'){
-   try{const image=g.getImageData(0,0,w,h);troopReadabilityPixels(image.data,w,h,nation);g.putImageData(image,0,0);return}
+   try{const image=g.getImageData(0,0,w,h);g.canvas.footAnchor=spriteGroundAnchor(image.data,w,h);troopReadabilityPixels(image.data,w,h,nation);g.putImageData(image,0,0);return}
    catch(e){if(e.name!=='SecurityError'&&e.name!=='InvalidStateError')throw e}
   }
   // file:// or a restricted Canvas can disallow pixels readback. This one
@@ -244,7 +262,7 @@ function uniform(g,u,axis,nation){
  if(regular&&(u.role===0&&nation!==6||u.role===1&&classOf(u)===1)&&detailedUnit(g,nation,axis,u.role===1))return true
  // Recruit sheets are selected in portraitView after specialist overrides.
  if(!u.engine&&u.skin>=74)return false
- const native=u.guard&&u.skin>=18&&u.skin<42
+ const native=(u.guard||u.boss)&&u.skin>=18&&u.skin<42
  const id=native?u.skin-18:u.i
  const page=native?Math.floor(id/12):2
  const sheet=marchArt[page]
@@ -378,7 +396,7 @@ function drawRanks(){
  const list=team.filter(u=>u.x>=view.x-14&&u.x<=right&&u.y>=view.y-5&&u.y<=bottom&&!sheltered(u)&&u.hp>0&&seen(u)).sort((a,b)=>a.y-b.y)
  // Interleave sprites by ground contact. Keep original indices for selections.
  const sites=nodes.map((a,i)=>({a,i,foot:a.y+(a.ruin?0:a.castle?8:5)})).sort((a,b)=>a.foot-b.foot)
- const demo=pilot(),motion=pilotMotion(),animated=demo&&motion,light=sceneLighting(time,motion&&quality.value!=='Low')
+ const demo=pilot(),motion=pilotMotion(),animated=demo&&motion,light=sceneLighting(typeof ambientClock==='function'?ambientClock():time,motion&&quality.value!=='Low')
  const cssScale=(map.clientWidth||640)*view.z/640
  const pixelScale=map.width*view.z/640,spriteQuality=troopTextureFilter(quality.value,pixelScale,list.length,view.z,touchPlots.matches)
  if(demo){
@@ -398,7 +416,7 @@ function drawRanks(){
   c.imageSmoothingQuality=spriteQuality
  }
  // Reuse a single transient pose per draw, not one allocation per soldier.
- const shade=light.dx*1.5,poseScratch={layers:list.length<=(touchPlots.matches?56:96)||view.z>=2},layeredShadows=quality.value==='High'&&list.length<=(touchPlots.matches?72:120)
+ const shade=light.dx*1.5,poseScratch={layers:list.length<=(touchPlots.matches?56:96)||view.z>=2,head:list.length<=(touchPlots.matches?24:40)&&view.z>=1.4},layeredShadows=quality.value==='High'&&list.length<=(touchPlots.matches?72:120)
  c.imageSmoothingQuality=spriteQuality
  let rankIndex=0
  for(let u of list){
@@ -411,7 +429,7 @@ function drawRanks(){
  const walking=pace>.05,role=classOf(u),running=walking&&(u.haste>time||u.speed>=40||u.retreat)
  const cycle=u.engine?.05:role===4?.38:running?.31:.21
  const quiet=!motion||u.frozen>time
- const pose=troopMotionPose(u.phase,u.gait,time,role,quiet?0:pace,cycle,u.engine,quiet,quiet,poseScratch)
+ const pose=troopMotionPose(u.phase,u.gait,typeof ambientClock==='function'?ambientClock():time,role,quiet?0:pace,cycle,u.engine,quiet,quiet,poseScratch)
  const {beat,rise}=pose
  const age=time-(u.lastAttack??-1)
  const prep=time-u.aimTime<.08&&u.cd>0?clamp(1-u.cd/(role===1?.32:.2),0,1):0
@@ -419,14 +437,22 @@ function drawRanks(){
  const recovery=u.engine?.48:role===1?.21:.34
  const thrust=!pose.quiet&&age>=0&&age<recovery?Math.cos(age/recovery*Math.PI*.5)**2:0
  const reach=(u.range>=28?-.38:role===2?1.55:1.04)*thrust-wind*.45
+ // Brief settling after the existing thrust, before returning to stance.
+ const settle=!pose.quiet&&quality.value==='High'&&age>recovery*.56&&age<recovery?
+  Math.sin(Math.PI*(age/recovery-.56)/.44)*(u.engine?.29:role===2?.23:.14):0
  const impact=pose.quiet?0:clamp(u.hit/.15,0,1)
  const aimX=u.aimX??u.face,aimY=u.aimY||0
  const sway=walking&&!pose.quiet?pose.stride*pace*(animated?.32:.16)+(motion?(u.laneShift||0):0):0
- let x=u.x+aimX*(reach-impact*.58)-(u.dirY||0)*sway
- let y=u.y-rise+aimY*(reach*.86-impact*.46)+(u.dirX||0)*sway*.45
+ // Footed sprites no longer translate their entire silhouette (including
+ // both boots) upward or off the world anchor for each authored stride.
+ // The rig moves the body/weapon above its grounded support phase instead.
+ const grounded=typeof footedActor==='function'&&footedActor(u)
+ let x=grounded?u.x:u.x+aimX*(reach-settle-impact*.58)-(u.dirY||0)*sway
+ let y=grounded?u.y:u.y-rise+aimY*((reach-settle)*.86-impact*.46)+(u.dirX||0)*sway*.45
  let on=picked.has(u.id)||selected==u
  if(animated&&walking&&u.moving)stepMark(u,beat)
  if(!demo&&!quiet&&walking&&rankDustSample(index,list.length,quality.value,touchPlots.matches)&&Math.abs(u.y-waterY(u.x))>10)paintRankDust(u)
+ if(u.royalBoss)royalBossAura(u)
  if(quality.value!=='Low'&&list.length<180){
   actorShadow(c,u.x,u.y+.12,z*.72,z*.25,light,layeredShadows)
  }else{
@@ -449,7 +475,9 @@ function drawRanks(){
   c.fillRect(x-1.3+step,y-.8+Math.min(0,step),1.2,1.3)
   c.fillRect(x+.1-step,y-.8-Math.max(0,step),1.2,1.3)
  }
- c.drawImage(im,x-z/2+step*.18,y-z,z,z-Math.abs(step)*.42)
+ const height=z-Math.abs(step)*.42
+ const top=grounded?y-height*(im.footAnchor??1):y-z
+ c.drawImage(im,x-z/2+step*.18,top,z,height)
  }else drawFighter(u,im,x,y,z,role,walking&&!pose.quiet,running,beat,thrust,wind,pace,rise,pose,nativeArt)
  drawn++;c.globalAlpha=1
  if(u.hp<u.max||on||u.boss){
@@ -469,7 +497,7 @@ let badges=[],badgeHistory=new Map()
 // Follow ordinary movement exactly; ease re-anchoring smoothly after casualties or fog changes.
 function followBadge(b,base,prev,left,right,top,bottom){
  const dt=prev?time-prev.at:Infinity
- if(prev&&dt>=0&&dt<.6&&!quieterMotion.matches){
+ if(prev&&dt>=0&&dt<.6&&(typeof pilotMotion==='function'?pilotMotion():!quieterMotion.matches)){
   const carry=b.count===prev.count?Math.min(1,dt*120/(dist(base,prev.base)||1)):0
   const x=prev.x+(base.x-prev.base.x)*carry,y=prev.y+(base.y-prev.base.y)*carry
   const dx=b.x-x,dy=b.y-y

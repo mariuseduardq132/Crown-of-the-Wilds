@@ -60,7 +60,7 @@ function lineageKeepFrame(house){
  settlementContour(ink,frame);lineageKeepFrames.set(house,frame)
  return frame
 }
-function drawSettlement(a,i,light=sceneLighting(time,quality.value!=='Low'&&pilotMotion())){
+function drawSettlement(a,i,light=sceneLighting(typeof ambientClock==='function'?ambientClock():time,quality.value!=='Low'&&pilotMotion())){
  const {x,y,o,castle,tower}=a,nation=architecture(a),motion=pilotMotion()
  const mobile=typeof touchPlots!=='undefined'&&touchPlots.matches
  const w=(mobile?(castle?57:tower?49:43):(castle?54:tower?43:36))*(1+.018*(a.tier-1)),h=w*(tower?1:.92)
@@ -225,16 +225,29 @@ const woodland=new Image()
 woodland.onload=()=>ground=null
 woodland.src='assets/models/scenery/woodland.webp'
 const flora=[[0,1,2,3],[4,5,6,7],[8,9],[13,13,14],[14],[10,11],[15,14],[1,3]]
+// Two original Tideborn atlas trees have a literal turquoise shore baked
+// into their roots. Remove only that lower-right water/foam, preserving all
+// canopy, logs, rocks and roots. The original source asset is untouched.
+const coastalTreeCuts={10:true,11:true}
+function coastalTreeAlpha(species,x,y,r,g,b,a){
+ if(!coastalTreeCuts[species]||x<.33||y<.65||!a)return a
+ const t=v=>Math.max(0,Math.min(1,v)),smooth=v=>{v=t(v);return v*v*(3-2*v)}
+ const edge=smooth((x-.43)/.16)*smooth((y-.65)/.13),water=smooth((Math.min(g-r,b-r)-7)/30),foam=smooth((Math.min(r,g,b)-125)/50)*smooth((x-.58)/.19)*smooth((y-.73)/.12)
+ return Math.round(a*(1-Math.max(water,foam)*edge))
+}
+function trimCoastalTree(g,w,h,species){
+ try{const img=g.getImageData(0,0,w,h),d=img.data;for(let y=Math.floor(h*.65);y<h;y++)for(let x=Math.floor(w*.33);x<w;x++){const k=(y*w+x)*4;d[k+3]=coastalTreeAlpha(species,x/w,y/h,d[k],d[k+1],d[k+2],d[k+3])}g.putImageData(img,0,0)}catch(e){if(e.name!=='SecurityError')throw e}
+}
 function treeFrame(p){
- const {x,y}=p,biome=p.biome??landAt(x,y+p.w*.33),species=flora[biome]
+ const {x,y}=p,biome=p.biome??subduedBiomeAt(x,y+p.w*.33),species=flora[biome]
  const i=species[Math.floor(x*19+y*23+10000)%species.length],unit=woodland.width/4
  if(!unit)return null
  const light=[1,7].includes(biome)?'#deefff1c':'#ffeab21f'
  const groundColour=geology[biome][biome===0||biome===5?3:0]
- return sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.80)
+ return sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.80,coastalTreeCuts[i]?(g,w,h)=>trimCoastalTree(g,w,h,i):null)
 }
 function treeArt(g,p,animated=false){
- const {x,y,w}=p,biome=p.biome??landAt(x,y+w*.33)
+ const {x,y,w}=p,biome=p.biome??subduedBiomeAt(x,y+w*.33)
  const left=animated?-w/2:x-w/2,top=animated?-w*.98:y-w*.62
  const tree=treeFrame(p)
  if(biome===7){g.save();g.filter='hue-rotate(135deg) saturate(.8) brightness(1.37)'}
@@ -242,25 +255,51 @@ function treeArt(g,p,animated=false){
  if(biome===7)g.restore()
 }
 const stoneBridge=new Image()
-stoneBridge.onload=()=>ground=null
+stoneBridge.onload=()=>{ground=null;bridgeDeckVariants.clear()}
 stoneBridge.src='assets/models/buildings/bridge.webp'
 // Bake the transparent stone-to-road transition once, in sprite space.
-let bridgeDeck
+const bridgeDeckVariants=new Map(),bridgeDeckLimit=8
 // The bridge remains at its original position/orientation. Blend only
 // dry shoulder flecks beside existing abutments, never paint over the road,
 // water or a building parcel. Shared 128x64 biome stamps, no new texture cache.
 const bridgeContactCache=new WeakMap()
+function bridgeBiomePair(x,y){const offset=Math.max(22,lakeWidth(x)+11);return [subduedBiomeAt(x,Math.max(1,y-offset)),subduedBiomeAt(x,Math.min(330,y+offset))]}
+// Weathered local stone and moss/frost on original masonry. Original bridge
+// silhouette/position, road and warm lanterns remain intact.
+const bridgeMaterials=[
+ {shift:[-4,2,-6],edge:[87,111,51],amount:.48},
+ {shift:[-24,4,29],edge:[224,242,249],amount:.88},
+ {shift:[8,1,-7],edge:[212,175,105],amount:.31},
+ {shift:[-18,-20,4],edge:[112,91,113],amount:.41},
+ {shift:[-25,-32,-29],edge:[78,70,62],amount:.46},
+ {shift:[-8,5,4],edge:[69,115,91],amount:.49},
+ {shift:[12,-10,-15],edge:[144,89,61],amount:.42},
+ {shift:[-20,-10,24],edge:[174,191,232],amount:.54}
+]
+function bridgeMasonryPixel(r,g,b,x,y,a,z){
+ if(r>165&&r-g>30&&g-b>35)return [r,g,b] // amber light
+ const t=Math.max(0,Math.min(1,(y-.32)/.36)),f=t*t*(3-2*t),p=bridgeMaterials[a],q=bridgeMaterials[z],m=(i,key)=>p[key][i]*(1-f)+q[key][i]*f
+ const edge=Math.max(0,Math.min(1,(Math.abs(x-.5)-.12)/.28)),grain=.65+.35*Math.sin(x*109+y*113)**2,amount=(p.amount*(1-f)+q.amount*f)*(.16+.48*edge)*grain
+ return [r,g,b].map((v,i)=>Math.max(0,Math.min(255,Math.round((v+m(i,'shift'))*(1-amount)+m(i,'edge')*amount))))
+}
+function biomeBridgeDeck(a,z){
+ const size=quality.value==='High'?768:quality.value==='Medium'?512:384,key=[a,z,size].join(':');if(bridgeDeckVariants.has(key))return bridgeDeckVariants.get(key)
+ const deck=document.createElement('canvas');deck.width=Math.min(size,stoneBridge.naturalWidth);deck.height=Math.round(deck.width*stoneBridge.naturalHeight/stoneBridge.naturalWidth);const ink=deck.getContext('2d');ink.drawImage(stoneBridge,0,0,deck.width,deck.height)
+ try{const im=ink.getImageData(0,0,deck.width,deck.height),d=im.data;for(let y=0;y<deck.height;y++)for(let x=0;x<deck.width;x++){const k=(y*deck.width+x)*4;if(!d[k+3])continue;const rgb=bridgeMasonryPixel(d[k],d[k+1],d[k+2],x/deck.width,y/deck.height,a,z);d[k]=rgb[0];d[k+1]=rgb[1];d[k+2]=rgb[2]}ink.putImageData(im,0,0)}catch(e){if(e.name!=='SecurityError')throw e}
+ ink.globalCompositeOperation='destination-in';const fade=ink.createLinearGradient(0,0,0,deck.height);for(const [t,col] of [[0,'transparent'],[.115,'black'],[.885,'black'],[1,'transparent']])fade.addColorStop(t,col);ink.fillStyle=fade;ink.fillRect(0,0,deck.width,deck.height);ink.globalCompositeOperation='source-over'
+ if(bridgeDeckVariants.size>=bridgeDeckLimit)bridgeDeckVariants.delete(bridgeDeckVariants.keys().next().value);bridgeDeckVariants.set(key,deck);return deck
+}
 function bridgeBankContact(g,x,y,cacheKey=null){
  const version=typeof landKey==='string'?landKey:''
  let entries=cacheKey?bridgeContactCache.get(cacheKey):null
  if(entries?.version!==version){
   const stamps=[]
   for(const side of [-1,1])for(const end of [-1,1]){
-   const u=x+side*12,v=y+end*19,realm=landAt(u,v)
+   const u=x+side*12,v=y+end*19,realm=subduedBiomeAt(u,v)
    if(u<6||u>634||v<5||v>327||lots.some(q=>dist(q,{x:u,y:v})<25))continue
    if(![-4,0,4].every(dx=>[-2,0,2].every(dy=>{
     const a=u+dx,b=v+dy
-    return landAt(a,b)===realm&&!onRoadAt(a,b)&&Math.abs(b-waterY(a))>9+lakeWidth(a)&&
+    return subduedBiomeAt(a,b)===realm&&!onRoadAt(a,b)&&Math.abs(b-waterY(a))>9+lakeWidth(a)&&
      (typeof tributaryNear!=='function'||!tributaryNear({x:a,y:b},2))&&
      (typeof guardianClearance!=='function'||!guardianClearance({x:a,y:b},2))
    })))continue
@@ -272,20 +311,11 @@ function bridgeBankContact(g,x,y,cacheKey=null){
  }
  for(const stamp of entries.stamps)g.drawImage(...stamp)
 }
-function bridge(g,x,y,angle,bank=true){
+function bridge(g,x,y,angle,bank=true,biomes=null){
  if(stoneBridge.naturalWidth){
  if(bank)bridgeBankContact(g,x,y)
  g.save();g.translate(x,y)
- if(!bridgeDeck){
-  bridgeDeck=document.createElement('canvas')
-  bridgeDeck.width=stoneBridge.naturalWidth;bridgeDeck.height=stoneBridge.naturalHeight
-  const ink=bridgeDeck.getContext('2d')
-  ink.drawImage(stoneBridge,0,0)
-  ink.globalCompositeOperation='destination-in'
-  const fade=ink.createLinearGradient(0,0,0,bridgeDeck.height)
-  for(const [t,col] of [[0,'transparent'],[.115,'black'],[.885,'black'],[1,'transparent']])fade.addColorStop(t,col)
-  ink.fillStyle=fade;ink.fillRect(0,0,bridgeDeck.width,bridgeDeck.height)
- }
+ const bridgeDeck=biomeBridgeDeck(...(biomes||bridgeBiomePair(x,y)))
  softSpot(g,3,2,21,7,'#102632e6')
  for(const side of [-1,1]){
   softSpot(g,side*10,1,6,9,'#0c1820ca')
@@ -315,7 +345,7 @@ function bridge(g,x,y,angle,bank=true){
  g.restore();return
  }
  g.save();g.translate(x,y);g.rotate(angle)
- const palette=geology[landAt(x,y)]
+ const palette=geology[subduedBiomeAt(x,y)]
  for(const s of [-1,1]){
  softSpot(g,14*s,0,9,17,'#37261aaa')
  for(const d of [-1,1]){

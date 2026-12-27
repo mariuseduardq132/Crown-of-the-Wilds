@@ -1,6 +1,25 @@
 ;(()=>{
  const touch=matchMedia('(pointer:coarse)')
  if(touch.matches){
+// Top-layer touch movement is reported in screen coordinates, even when
+// the portrait fallback rotates the dialog. Leave taps and sliders native.
+{
+ const panel=options.querySelector('.settingsBody')
+ const rotated=matchMedia('(pointer:coarse) and (orientation:portrait)')
+ let origin=null
+ panel.addEventListener('touchstart',e=>{
+  origin=rotated.matches&&e.touches.length===1&&!e.target.closest('input[type=range]')
+   ?{x:e.touches[0].clientX,y:e.touches[0].clientY,top:panel.scrollTop}:null
+ },{passive:true})
+ panel.addEventListener('touchmove',e=>{
+  if(!origin||!rotated.matches||e.touches.length!==1)return
+  const dx=e.touches[0].clientX-origin.x,dy=e.touches[0].clientY-origin.y
+  if(Math.abs(dx)<=Math.max(5,Math.abs(dy)))return
+  if(e.cancelable)e.preventDefault()
+  panel.scrollTop=origin.top+dx
+ },{passive:false})
+}
+
   const lock=async()=>{try{await screen.orientation?.lock?.('landscape')}catch{/* CSS handles unsupported orientation locks. */}}
   lock()
   document.addEventListener('pointerup',lock,{once:true})
@@ -62,19 +81,20 @@
   }))
   return {clip,strands,y,h,dx}
  })
- let frame=0,last=0
+ let frame=0,last=0,phaseClock=0
  const waterVisible=()=>!home.hidden&&!home.inert&&!document.hidden&&sky.isConnected
  function paint(ms){
   frame=0
   if(!waterVisible())return
   frame=requestAnimationFrame(paint)
-  if(ms-last<32)return
+  if(last&&ms-last<32)return
+  if(last)phaseClock+=Math.min(100,Math.max(0,ms-last))
   last=ms
   g.clearRect(450,195,340,150)
   for(const {clip,strands,y,h,dx} of falls){
    g.save();g.clip(clip)
    for(const strand of strands){
-    const t=(ms*strand.speed+strand.phase)%1
+    const t=(phaseClock*strand.speed+strand.phase)%1
     const a=t*(.4+.6*t),b=Math.min(1,a+strand.tail)
     const sine=Math.sin(t*Math.PI),u=strand.u
     g.strokeStyle=strand.ink;g.globalAlpha=sine*.32;g.lineWidth=strand.width
@@ -88,8 +108,10 @@
   }
  }
  function sync(){
-  const enabled=setting.value==='on'||setting.value==='system'&&!motion.matches
+  const enabled=quality.value!=='Low'&&(setting.value==='on'||setting.value==='system'&&!motion.matches)
   document.documentElement.classList.toggle('stillMenus',!enabled)
+  document.documentElement.classList.toggle('motionEnabled',enabled)
+  if(typeof loop==='function')loop.still=false
   document.documentElement.classList.toggle('motionSuspended',document.hidden)
   if(enabled&&!sky.isConnected)home.prepend(sky)
   if(!enabled)sky.remove()
@@ -101,11 +123,12 @@
  }
  setting.onchange=()=>{try{localStorage.setItem('wilds.menuMotion',setting.value)}catch{}sync()}
  motion.addEventListener('change',sync)
+ quality.addEventListener('change',sync)
  document.addEventListener('visibilitychange',sync)
  new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['hidden','inert']})
  sync()
  function syncMenuMotionTier(){
-  const active=setting.value!=='off'&&!motion.matches
+  const active=setting.value==='on'||setting.value==='system'&&!motion.matches
   document.documentElement.classList.toggle('menuMotionHigh',active&&quality.value==='High')
   document.documentElement.classList.toggle('menuMotionMedium',active&&quality.value==='Medium')
  }

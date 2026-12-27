@@ -58,7 +58,7 @@ function proceduralRiverPaths(){
  return proceduralWaterGeometry={region,plan:tributaryPlan,crossings,wet,dryBridge}
 }
 function paintProceduralWater(g,now){
- if(!proceduralSurfaceAvailable()||!proceduralWaterPlan||!region.flow||typeof Path2D==='undefined'||!pilotMotion())return
+ if(!proceduralSurfaceAvailable()||!proceduralWaterPlan||!region.flow||typeof Path2D==='undefined'||!(typeof terrainMotion==='function'?terrainMotion():pilotMotion()))return
  let patterns=proceduralLiquidPatterns.get(g)
  if(!patterns){patterns=proceduralWaterPlan.frames.map(canvas=>{const p=g.createPattern(canvas,'repeat');p?.setTransform(new DOMMatrix().scale(.54));return p});proceduralLiquidPatterns.set(g,patterns)}
  const paths=proceduralRiverPaths(),[i,j,f]=proceduralFrameMix(now*.22*region.flow,patterns.length),opacity=g.globalAlpha*.33
@@ -104,7 +104,7 @@ function prepareProceduralLava(){
 }
 function paintProceduralLava(g,now){
  if(!proceduralSurfaceAvailable()||!proceduralLavaPlan||!proceduralLavaSites.length)return
- const [i,j,f]=proceduralFrameMix(pilotMotion()?now*.20:0,proceduralLavaPlan.length),base=g.globalAlpha*.54
+ const [i,j,f]=proceduralFrameMix((typeof terrainMotion==='function'?terrainMotion():pilotMotion())?now*.20:0,proceduralLavaPlan.length),base=g.globalAlpha*.54
  g.save();g.globalCompositeOperation='screen'
  for(const p of proceduralLavaSites){
   const w=p.w

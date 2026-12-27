@@ -67,7 +67,7 @@ function competitiveSource(forts,source,danger,urgency,risk){
  return candidates[0]||source
 }
 function commander(side=2,budget=state){
- ai=time+14
+ ai=time+(state.crownSupply&&owned().length<=3?18:14)
  const forts=nodes.filter(n=>n.o===side)
  if(!forts.length)return
  const pressure=n=>team.reduce((s,u)=>s+(u.o!==side&&(u.dest===n||dist(u,n)<52)?u.hp:0),0)
@@ -93,7 +93,19 @@ function commander(side=2,budget=state){
  const ranged=team.filter(u=>u.o!==side&&u.range>22).length
  const nation=architecture(source)
  const ready=readyCompanies(source)
- if(ready.length<3)raiseReserve(source,nation,ranged,budget)
+ const openingLimit=state.crownSupply&&owned().length<=2&&time<95?[2,3,3,4,4][difficulty.selectedIndex]:Infinity
+ if(ready.length<3&&squadCount(side)<openingLimit){
+  let recruitAt=source
+  if(!urgency&&session==='Story'&&faction<4&&level>=2&&level<12&&difficulty.selectedIndex>0){
+   const open=forts.filter(a=>operational(a)&&risk(a)<=0&&readyCompanies(a).length<2&&a!==source)
+   // Share actual paid reserves between adjacent safe sites rather than
+   // repeatedly building one huge castle garrison. Keep one reserve ready
+   // at the dispatch source; other companies will leave on the next turn.
+   const nearest=open.filter(a=>(a.musters||0)<(source.musters||0)&&paths[nodes.indexOf(a)][nodes.indexOf(source)].p.every(p=>!nodes.includes(p)||p.o===side)).sort((a,b)=>(a.musters||0)-(b.musters||0)||dist(a,danger)-dist(b,danger))[0]
+   if(ready.length&&nearest)recruitAt=nearest
+  }
+  raiseReserve(recruitAt,architecture(recruitAt),ranged,budget)
+ }
  if(target===source||(!urgency&&time<budget.nextRaid))return
  const columns=readyCompanies(source)
  if(!columns.length){
@@ -108,7 +120,7 @@ function commander(side=2,budget=state){
  const march=columns.slice(0,count).flat()
  for(const u of march)u.stance=urgency||ranged>=6?1:[1,3,2,2,1,3,2,0][plan]
  marchUnits(march,target)
- if(!urgency)budget.nextRaid=time+Math.max(30,(49-level*.75)/mod())
+ if(!urgency)budget.nextRaid=time+Math.max(30,(49-level*.75+(state.crownSupply&&owned().length<=3?10:0))/mod())
 
 }
 function siegeTick(dt){
@@ -125,20 +137,21 @@ function siegeTick(dt){
  }
 }
 function atmosphere(){
+ const now=typeof ambientClock==='function'?ambientClock():time
  if(quality.value==='Low'||!pilotMotion())return
  const high=quality.value==='High',count=high?(touchPlots.matches?36:68):(touchPlots.matches?14:22)
  const tint=['#ffef87','#f4faff','#ffe896','#c98aff','#ff9d49','#d7ffff','#ffad64','#fff6b8']
  c.save()
  for(let j=0;j<count;j++){
   const wind=enemy===1||enemy===6?14:-8
-  const x=((j*127.91+time*8+9*Math.sin(time+j))%640+640)%640,y=((j*53.5+time*wind)%332+332)%332
+  const x=((j*127.91+now*8+9*Math.sin(now+j))%640+640)%640,y=((j*53.5+now*wind)%332+332)%332
   if(!lightVisible(x,y,3))continue
-  const land=landAt(x,y),pulse=.5+.5*Math.sin(time*1.35+j*2.39)
+  const land=landAt(x,y),pulse=.5+.5*Math.sin(now*1.35+j*2.39)
   // Soft, sparse map-scale motes rather than bright flashing pixel dots;
   // warm embers and cool glints remain distinct while preserving unit edges.
   const radius=(land===6?1.15:.66)+.24*pulse
   c.fillStyle=tint[land]||tint[0];c.globalAlpha=.16+.34*pulse
-  c.beginPath();c.ellipse(x,y,radius,Math.max(.35,radius*.57),time*.23+j,0,Math.PI*2);c.fill()
+  c.beginPath();c.ellipse(x,y,radius,Math.max(.35,radius*.57),now*.23+j,0,Math.PI*2);c.fill()
  }
  c.restore()
 }
@@ -176,14 +189,14 @@ function selectRealm(){
   b.innerHTML += '<p class="campaignLockHint">'+hint+'</p>'
   b.title=hint;b.setAttribute('aria-label',f+' · '+hint)
  }
- b.onclick=()=>{if(wildsCampaignLocked(i))return;faction=i;wildChronicle.open(0,showWorld)};flags.append(b)
+ b.onclick=()=>{if(wildsCampaignLocked(i))return;faction=i;showWorld()};flags.append(b)
  })
 }
 function missionLabel(j){
  const k=(j-1)%12
  if(!k&&j===1)return places[faction][0]
- if(faction<4&&wildOrders[faction][k]===2)return 'The Four Roads'
- if(faction<4&&k===11)return ['Sunspire','Nightfall','Down Keep','Frostveil'][faction]
+ if(faction<4&&j<=12){const royal=royalOpponent(j-1,faction);if(royal!=null)return places[royal][0]}
+ if(faction<4&&wildDisplayOrder(faction,Math.floor((j-1)/12))[k]===2)return 'The Four Roads'
  if(k===11)return j===12?'The Four Roads':'Crown of the Realms'
  const local=['Landing Point','Borderwatch','Dawn Ridge','Silver Ford','Stone Gate','Windward','Red Vale','Glass Creek','High Pass','Cinderwatch','Last Crossing']
  if(landmark(j-1,faction).realms.length===2)return local[k]
@@ -585,7 +598,7 @@ function followDiscovery(svg,pins,edges,won){
 }
 function dottedRoads(f,ch,done){
  const edges=[]
- const wild=isWilds(f,ch),order=wildOrders[f%4]
+ const wild=isWilds(f,ch),order=wildDisplayOrder(f,ch)
  const pins=campaignPins(f,ch),won=clamp(done,0,12)
  const paths=wild?wildPaths:shoreRoutePaths(f)
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
@@ -621,7 +634,7 @@ function optionalFlags(f,ch,done){
  sideNames.forEach((original,i)=>{
   const duel=rivalryAt(i,f),name=duel?.name??original
   const [x,y]=wildPoint(i+12),b=document.createElement('button')
-  const locked=done<=wildOrders[f%4].indexOf(sideParents[i])
+  const locked=done<=wildDisplayOrder(f,ch).indexOf(sideParents[i])
   b.disabled=b.hidden=locked;b.className='pin sidePin'
   b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+(scores[i]?shades[f]:'#1d6574')
   b.title=name+' · '+(duel?[factions[f],factions[duel.foe]].join(' vs '):'Optional mission')
@@ -645,10 +658,10 @@ function showWorld(){
  atlas.classList.toggle('distant',!!homeBase)
  chapters.replaceChildren()
  const shopLink=document.createElement('button')
- shopLink.id='openGuildBtn';shopLink.textContent='Unlock recruits · '+balance(faction)+' ★';shopLink.onclick=openGuild;chapters.append(shopLink)
+ shopLink.id='openGuildBtn';shopLink.textContent='Unlock recruits & powers · '+balance(faction)+' ★';shopLink.onclick=openGuild;chapters.append(shopLink)
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
  button(chapters,'Journal',campaignJournal).id='journalBtn'
- if(faction<4)button(chapters,gameLocale.value==='ro'?'Poveste':'Story',wildChronicle.replay).id='storyBtn'
+ // The opening story is shown on entering mission one, not on the atlas.
  // Each location exposes its next mission. Earlier victories remain playable in the journal.
  const nums=Array.from({length:12},(_,i)=>unlocked&&done>=12+i?13+i:1+i)
  const pins=campaignPins(faction,ch),locate=j=>pins[(j-1)%12]
@@ -666,7 +679,7 @@ function showWorld(){
  b.disabled=b.hidden=j>done+1
  b.style.cssText='left:'+x+'%;top:'+y+'%;--tone:'+shades[faction]
  const label=j+' · '+missionLabel(j)
- const neighbours=landmark(j-1,faction).realms
+ const royal=royalOpponent(j-1,faction),neighbours=royal!=null?[faction,royal]:landmark(j-1,faction).realms
  const front=faction<4&&j<=12&&neighbours.length===2&&!neighbours.includes(faction)
  const participants=front?[faction,...neighbours]:neighbours
  b.title=neighbours.length===2?label+' · '+participants.map(i=>factions[i]).join(' / '):label
@@ -711,7 +724,8 @@ function expedition(){
  if(d<145||links.filter(e=>e.includes(i)).length<2||links.filter(e=>e.includes(j)).length<2)links.push([i,j])
  }
 }
-function battle(j,side=-1,resumeSaved=false){
+function battle(j,side=-1,resumeSaved=false,skipIntro=false){
+ if(!skipIntro&&!resumeSaved&&j===0&&side<0&&session==='Story'&&faction<4&&typeof wildChronicle!=='undefined'&&wildChronicle.intro)return wildChronicle.intro(()=>battle(j,side,resumeSaved,true))
  sideMission=side
  if(session==='Story'&&needsShores(faction,j))return expansion.open()
  if(session==='Story'&&j>=12&&!secondChapter(faction))return showWorld()
@@ -724,15 +738,22 @@ function battle(j,side=-1,resumeSaved=false){
  colors[1]=tones[faction];colors[2]=tones[enemy]
  game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]
+ if(typeof endCampaignGuide==='function')endCampaignGuide(false)
  screenOf(game);init(resumeSaved)
- if(session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9)game.querySelector('strong').textContent=(level+1)+' · '+frontierOrders[(faction-2)*8+level-2][0]
- if(session==='Story'&&faction<4&&level<12&&side<0&&localRivals(level,faction).length===2){
+ if(!resumeSaved&&typeof startCampaignGuide==='function')startCampaignGuide()
+ if(session=='Story'&&faction>=2&&faction<=3&&level>=2&&level<=9&&(typeof state==='undefined'||!state.royal))game.querySelector('strong').textContent=(level+1)+' · '+frontierOrders[(faction-2)*8+level-2][0]
+ if(session==='Story'&&faction<4&&level<12&&side<0&&(typeof state==='undefined'||!state.royal)&&localRivals(level,faction).length===2){
   game.querySelector('strong').title=[faction,...localRivals(level,faction)].map(i=>factions[i]).join(' / ')
  }else game.querySelector('strong').removeAttribute('title')
  if(side>=0)game.querySelector('strong').textContent=(duel?.name??sideNames[side])+' · '+tr('Optional mission')
 }
 function finish(won){queueMicrotask(ambience);
+ if(typeof endCampaignGuide==='function')endCampaignGuide(won);
  victory=won;end=true
+ // A final capture/defeat exits tick before its periodic UI redraw. Update
+ // the terminal count and earned-star label from the just-completed state.
+ if(typeof goalText==='function')goalText()
+ if(typeof updateBattleClock==='function')updateBattleClock()
  if(session!='Story'){overlay(won?'Victory!':'Defeat','War Table');return}
  arrival=null
  if(sideMission>=0){
@@ -751,6 +772,7 @@ function finish(won){queueMicrotask(ambience);
 }
 start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}
 function exitBattle(toMap){
+ if(typeof endCampaignGuide==='function')endCampaignGuide(false)
  run=false;drag=null;closeMarket();options.close()
  if(trainingContext){leaveLesson();screenOf(home);return}
  if(toMap&&session==='Story')showWorld()
@@ -762,7 +784,7 @@ go.onclick=()=>{
  if(!end)return pause.click()
  if(session!=='Story'){screenOf(home);return showBook('Battle')}
  if(!victory)return init()
- if(sideMission<0&&progress[faction]===level+1)return wildChronicle.open(level+1,showWorld)
+ if(sideMission<0&&faction<4&&level===11&&progress[faction]>=12)return wildChronicle.epilogue(showWorld)
  showWorld()
 }
 const sheet=new Image()

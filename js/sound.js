@@ -328,7 +328,7 @@ function ray(x,y,tx,ty,k,ranged=true,arrow=false,engine=false){let f=pool.find(v
 }
 function weather(){
  if(quality.value=='Low')return
- const clock=pilotMotion()?time:0
+ const clock=terrainAmbientTime()
  c.save()
  if(seasonIndex()===3){
  c.fillStyle='#e2f3ffac'
@@ -337,7 +337,7 @@ function weather(){
  const n=quality.value==='High'?(touchPlots.matches?80:125):35
  {
  c.strokeStyle='#e2ffff66';c.lineWidth=.42;c.beginPath()
- for(let j=0;j<n;j++){let x=(j*171+clock*24)%640,y=(j*59+clock*138)%332;const land=landAt(x,y);if(seasonIndex()===0&&(land===0||land===5)){c.moveTo(x,y);c.lineTo(x+2,y+7)}}
+ for(let j=0;j<n;j++){let x=(j*171+clock*24)%640,y=(j*59+clock*138)%332;if(terrainRainAt(x,y)){c.moveTo(x,y);c.lineTo(x+2,y+7)}}
  c.stroke()
  }
  // Ground fog is now the cached low-altitude pass below the army and UI.

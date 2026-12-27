@@ -161,9 +161,9 @@ function yardFrame(realm){
  const high=typeof proceduralHigh==='function'&&proceduralHigh(),key=high?realm+8:realm
  if(yardFrames.has(key))return yardFrames.get(key)
  const img=document.createElement('canvas')
- img.width=224;img.height=160
+ img.width=high?336:224;img.height=high?240:160
  const g=img.getContext('2d'),soil=geology[realm]
- g.scale(8,8);g.translate(14,14)
+ g.scale(high?12:8,high?12:8);g.translate(14,14)
  g.filter='brightness(88%) saturate(82%)'
  g.drawImage(worksite,-13,-12,26,17.4)
  g.filter='none'
@@ -289,7 +289,7 @@ function animatedMineArt(g,a,x,y,w,now,phase){
  g.restore()
 }
 function drawPlots(){
- const moving=pilotMotion(),now=moving?time:0
+ const moving=pilotMotion(),now=moving?(typeof ambientClock==='function'?ambientClock():time):0
  for(const p of lots){
  const {a,x,y,slot}=p
  if(!a.o||!operational(a))continue
@@ -300,11 +300,11 @@ function drawPlots(){
  c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()
  }
  // Reuse the small biome contact stamp rather than a flat dirt disk.
- const realm=id===0?architecture(a):landAt(x,y),variant=Math.floor(sceneryNoise(x,y,7)*4)
+ const realm=id===0?architecture(a):subduedBiomeAt(x,y),variant=Math.floor(sceneryNoise(x,y,7)*4)
  const frame=id>=0?fieldPlotFrame(a,id):null
  // Preserve the dedicated mine grounding (including the rail-safe accents)
  // and use the newer field-only foot masks for other plots.
- if(id===0)c.drawImage(mineGroundFrame(landAt(x,y),variant),-14,-8,28,14)
+ if(id===0)c.drawImage(mineGroundFrame(subduedBiomeAt(x,y),variant),-14,-8,28,14)
  else{
   if(id>=0)c.drawImage(sceneryContactFrame(realm,variant),-14,-2.5,28,10)
   if(id<0||!frame)contactShadow(c,1,-1,12.5,5.5)
@@ -344,7 +344,7 @@ function drawPlots(){
   c.globalAlpha=opacity*.70
   for(const side of [-1,1]){
    const w=width*.28,xx=width*.40*side,yy=3.1+.3*side
-   const local=landAt(x+xx,y+yy)
+   const local=subduedBiomeAt(x+xx,y+yy)
    c.drawImage(sceneryContactFrame(local,(variant+(side>0?1:0))%4),xx-w/2,yy-1.5,w,3)
   }
   c.globalAlpha=opacity

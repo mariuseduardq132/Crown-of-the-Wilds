@@ -63,3 +63,12 @@ test('renderer reuses layers, bypasses them on Low, quiet and crowded views and 
  for(let i=0;i<130;i++)draw(false,true,{width:228,height:228})
  assert(vm.runInContext('jointSheets.size<=96&&jointBytes<=12*1024*1024',h))
 })
+
+test('original atlas alpha contact excludes transparent padding and isolated exterior equipment',()=>{
+ const h=vm.createContext({Math});const legion=fs.readFileSync(require.resolve('../js/legions.js'),'utf8')
+ vm.runInContext(legion.slice(legion.indexOf('function spriteGroundAnchor'),legion.indexOf('function readableMiniature')),h)
+ h.rgba=new Uint8ClampedArray(20*20*4)
+ for(let y=11;y<=16;y++)for(let x=7;x<12;x++)h.rgba[(y*20+x)*4+3]=255
+ h.rgba[(19*20+1)*4+3]=255
+ assert.equal(vm.runInContext('spriteGroundAnchor(rgba,20,20)',h),17/20)
+})
