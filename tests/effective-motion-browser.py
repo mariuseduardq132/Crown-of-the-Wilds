@@ -49,7 +49,14 @@ with sync_playwright() as pw:
   resumed=t.wait_for_function('p=>ambientClock()>p?ambientClock():false',arg=a,timeout=20000).json_value()
   assert a<resumed<a+.4,(a,resumed)
   pref('off');t.wait_for_timeout(100);a=t.evaluate('ambientClock()');t.wait_for_timeout(220);assert t.evaluate('ambientClock()')==a and not t.evaluate('pilotMotion()')
-  pref('system');assert not t.evaluate('pilotMotion()');t.emulate_media(reduced_motion='no-preference');assert t.evaluate('pilotMotion()');t.emulate_media(reduced_motion='reduce');assert not t.evaluate('pilotMotion()');pref('on')
+  pref('system');assert not t.evaluate('pilotMotion()')
+  # WebKit delivers media-query updates asynchronously during style/layout.
+  # Wait for the real OS emulation and game Canvas/CSS preference to agree.
+  t.emulate_media(reduced_motion='no-preference')
+  t.wait_for_function("()=>!matchMedia('(prefers-reduced-motion: reduce)').matches&&pilotMotion()&&document.documentElement.classList.contains('menuMotionHigh')",timeout=15000)
+  t.emulate_media(reduced_motion='reduce')
+  t.wait_for_function("()=>matchMedia('(prefers-reduced-motion: reduce)').matches&&!pilotMotion()&&!document.documentElement.classList.contains('menuMotionHigh')",timeout=15000)
+  pref('on');assert t.evaluate('pilotMotion()')
   # In-battle clock is a real elapsed-time phase rather than run or speed.
   # Bring the disposable session up to the rare flight's scheduled window,
   # then inspect all actual generated pose/shadow cells and RAF samples.
