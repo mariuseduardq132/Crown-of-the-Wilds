@@ -53,6 +53,12 @@ jobs:
           python tests/night-terrain-motion.py
   real-windows-updater:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [allusers, currentuser]
+    env:
+      QA_SCOPE: ${{ matrix.scope }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -69,12 +75,14 @@ jobs:
       - name: Install only inside disposable runner
         shell: pwsh
         run: |
-          $target = Join-Path $env:RUNNER_TEMP 'WildsLauncherQA'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable hosted runner only' }
+          $target = if ($env:QA_SCOPE -eq 'allusers') { Join-Path $env:ProgramFiles 'Crown of the Wilds' } else { Join-Path $env:RUNNER_TEMP 'WildsLauncherQA' }
+          if (Test-Path $target) { throw 'Fixture target must be unused' }
           $fixture = Join-Path $env:RUNNER_TEMP 'WildsLauncherFeed'
           New-Item -ItemType Directory -Force $fixture | Out-Null
           Copy-Item dist/Crown-Setup-0.33.34-x64.exe.blockmap $fixture
           $setup = (Resolve-Path dist/Crown-Setup-0.33.34-x64.exe).Path
-          $process = Start-Process $setup -ArgumentList "/S /D=$target" -Wait -PassThru
+          $process = Start-Process $setup -ArgumentList "/S /$env:QA_SCOPE /D=$target" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw 'Fixture installation failed' }
           $game = Join-Path $target 'Crown of the Wilds.exe'
           if (!(Test-Path $game) -or (Get-Item $game).VersionInfo.ProductVersion -notlike '0.33.34*') { throw 'Wrong fixture installation' }
@@ -101,4 +109,25 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.58.2
       - name: Actual automatic launcher update and restart (no install click)
         timeout-minutes: 9
-        run: node tests/launcher-real-update.cjs
+        shell: pwsh
+        run: |
+          # Observe the disposable desktop only. Never interact with Setup or UAC.
+          $monitor = Start-ThreadJob -ScriptBlock {
+            while ($true) {
+              if (Get-Process | Where-Object { $_.MainWindowTitle -like 'Crown of the Wilds Setup*' }) {
+                'Visible Setup window'
+                break
+              }
+              Start-Sleep -Milliseconds 150
+            }
+          }
+          try {
+            node tests/launcher-real-update.cjs
+            if ($LASTEXITCODE -ne 0) { throw 'Launcher test failed' }
+            if ($monitor.State -ne 'Running') { throw 'Setup window appeared or monitor failed' }
+            Write-Host 'PASS no visible Crown Setup window sampled during update'
+          } finally {
+            Stop-Job $monitor
+            Receive-Job $monitor
+            Remove-Job $monitor
+          }
