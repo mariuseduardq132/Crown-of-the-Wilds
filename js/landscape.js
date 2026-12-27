@@ -229,7 +229,7 @@ function sceneryFringe(g,x,y,r,realm,record=false){
  for(const side of [-1,1]){
   const u=x+side*r*(.58+.26*sceneryNoise(x,y,side+5)),v=y+r*(.11+.17*sceneryNoise(y,x,side+9))
   const size=Math.max(1.65,Math.min(2.9,r*.24)),spot={x:u,y:v}
-  if(u<6||u>634||v<8||v>324||landAt(u,v)!==realm||onRoadAt(u,v)||roadCost[indexAt(spot)]<1||
+  if(u<6||u>634||v<8||v>324||subduedBiomeAt(u,v)!==realm||onRoadAt(u,v)||roadCost[indexAt(spot)]<1||
     Math.abs(v-waterY(u))<12+lakeWidth(u)+size||
     typeof tributaryNear==='function'&&tributaryNear(spot,size+2)||
     typeof guardianClearance==='function'&&guardianClearance(spot,size+2))continue
@@ -347,16 +347,16 @@ function grassBreeze(){
 function scatterStone(g,trees,detail){
  const placed=[]
  for(let j=0;j<(region.ridge?390:225);j++){
- const x=rand()*640,y=rand()*332,v={x,y},p=geology[landAt(x,y)],r=1.5+rand()**3*6
+ const x=rand()*640,y=rand()*332,v={x,y},p=geology[subduedBiomeAt(x,y)],r=1.5+rand()**3*6
  if(typeof guardianClearance==="function"&&guardianClearance(v,r+4))continue
  if(trees.some(t=>Math.abs(t.x-x)<26&&dist(t,v)<t.w*.4+r*1.35))continue
  if(Math.abs(y-waterY(x))<12+r+lakeWidth(x)||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r*1.75+15))||placed.some(q=>dist(q,v)<18))continue
- if(r>4&&landAt(x+r,y)!==landAt(x-r,y))continue
+ if(r>4&&subduedBiomeAt(x+r,y)!==subduedBiomeAt(x-r,y))continue
  placed.push(v)
  softSpot(g,x,y,r*2,r,p[0]+'bd')
- sceneryRootContact(g,x,y+r*.32,r*3.1,r*1.45,landAt(x,y),!detail)
+ sceneryRootContact(g,x,y+r*.32,r*3.1,r*1.45,subduedBiomeAt(x,y),!detail)
  if(r>3.1&&crags.naturalWidth){
- const realm=landAt(x,y)
+ const realm=subduedBiomeAt(x,y)
  if(!detail&&typeof registerProceduralLava==='function')registerProceduralLava(x,y,r,realm)
  if(pilot()){
   if(!detail)foreground.push({x,y,w:r*3.25,realm,foot:y+r*.36})
@@ -382,12 +382,12 @@ function groundFleck(g,x,y,w,h,phase=0){
  g.quadraticCurveTo(x-w*.06,y+h*.55,x+w*.17,y+h*.24);g.closePath();g.fill()
 }
 function courtyard(g,a){
- const {x,y,castle,tower}=a,w=castle?26:tower?15:19,p=geology[architecture(a)]
+ const {x,y,castle,tower}=a,w=castle?26:tower?15:19,p=geology[visualBiomeOf(a)]
  g.save();g.translate(x,y);g.lineCap='round'
  // Carry the road surface through the gate, with a softer edge on the verge.
  const trails=[]
  const gateY=castle?5:tower?3:3.5
- const realm=architecture(a),snow=realm===1||realm===7
+ const realm=visualBiomeOf(a),snow=realm===1||realm===7
  const dust=roadMetals[realm]
  const onPath=(dx,dy)=>trails.some(q=>(q.x-dx)**2+(q.y-dy)**2<q.r*q.r)
  // Broken contours in the local soil, underneath roads and threshold stones.
@@ -478,13 +478,13 @@ function courtyard(g,a){
  aprons.set(a,front)
  // The gate stays open. Small banks and local foliage overlap the outer courses.
  const oldSeed=seed
- const local=landAt(x,y)
+ const local=subduedBiomeAt(x,y)
  // Match the outer foot to the actual soil rather than the controlling
  // faction, and leave the gate and existing road approaches unobstructed.
  for(const side of [-1,1]){
   const dx=side*w*.82,dy=gateY-1
   const localX=x+dx,localY=y+dy
-  if([-5,0,5].every(u=>!onPath(dx+u,dy)&&!onRoadAt(localX+u,localY)&&landAt(localX+u,localY)===local)&&!lots.some(q=>dist(q,{x:localX,y:localY})<13))
+  if([-5,0,5].every(u=>!onPath(dx+u,dy)&&!onRoadAt(localX+u,localY)&&subduedBiomeAt(localX+u,localY)===local)&&!lots.some(q=>dist(q,{x:localX,y:localY})<13))
    h.drawImage(sceneryContactFrame(local,Math.floor(sceneryNoise(x,y,side+3)*4)),dx-6,dy-2.5,12,5)
  }
  seed=41+Math.floor(113*x+53*y)
@@ -977,7 +977,7 @@ function understory(g,trees,record=false){
  for(let j=0;j<24;j++){
  const angle=rand()*Math.PI*2,r=p.w*(.23+rand()*.36)
  const x=p.x+Math.cos(angle)*r,y=base+Math.sin(angle)*r*.38
- if(roadCost[indexAt({x,y})]<1||Math.abs(y-waterY(x))<12||landAt(x,y)!==p.biome)continue
+ if(roadCost[indexAt({x,y})]<1||Math.abs(y-waterY(x))<12||subduedBiomeAt(x,y)!==p.biome)continue
  if(j%8===0)rushes(g,x,y,1+rand()*1.8,soil,record&&Math.abs(x-p.x)>p.w*.4)
  else if(j%7===0)rock(g,x,y,.55+rand()*.85,soil)
  else{
@@ -1007,7 +1007,7 @@ function abandonedHomes(g,trees){
     lots.some(q=>dist(p,q)<25)||trees.some(q=>dist(p,q)<q.w*.45+9)||
     lanes.some(l=>l.some(q=>dist(p,q)<ROAD*.5+14)))continue
    occupied.push(p);left--
-   const nation=landAt(x,y),palette=geology[nation]
+   const nation=subduedBiomeAt(x,y),palette=geology[nation]
    softSpot(g,x,y,10,4,'#291f18b0')
    g.save();g.translate(x,y)
    const size=.49+rand()*.16
@@ -1175,7 +1175,7 @@ function roadsideFarm(g,trees,record=false){
   }
  }
  if(!candidates.length)return
- const {x,y}=candidates[(level*17+faction*7)%candidates.length],n=landAt(x,y)
+ const {x,y}=candidates[(level*17+faction*7)%candidates.length],n=subduedBiomeAt(x,y)
  g.save();g.translate(x,y)
  if(level%2)g.scale(-1,1)
  const soil=geology[n],flip=level%2?-1:1
@@ -1217,7 +1217,7 @@ function drawRivalLandmarks(g,sites){
  if(!rivalArt.naturalWidth)return
  const x=faction%2*384,y=faction>=2?384:0
  for(const p of sites){
-  const w=p.w,realm=landAt(p.x,p.y+w*.29),soil=geology[realm],foot=p.y+w*.32
+  const w=p.w,realm=subduedBiomeAt(p.x,p.y+w*.29),soil=geology[realm],foot=p.y+w*.32
   // Preserve the landmark's canopy, palisade, crystal or glowing rock.
   // Its atlas dirt base alone is softened; no gameplay objects are added.
   const frame=sceneryFrame(rivalArt,faction+':'+realm,x+2,y+2,380,376,'#ffffff06','#231c2415',soil[0],.82)

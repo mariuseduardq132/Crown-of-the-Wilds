@@ -1,0 +1,69 @@
+name: Territory biome conquest QA
+on:
+  push:
+    branches: [codita/territory-biomes-test]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: node build/mobile.cjs && node tests/check-032.cjs && git diff --exit-code -- sw.js mobile/version.js
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/settings-scroll-browser.py
+      - run: python tests/feature-browser-qa.py ${{ matrix.engine }}
+      - run: python tests/resource-hud-browser.py ${{ matrix.engine }}
+      - run: python tests/recruit-browser.py ${{ matrix.engine }}
+      - run: python tests/story-page-turn-browser.py ${{ matrix.engine }}
+      - run: python tests/far-shores-atlas-browser.py ${{ matrix.engine }}
+      - run: python tests/audio-browser.py ${{ matrix.engine }}
+      - run: python tests/audit-ui-browser.py ${{ matrix.engine }}
+      - run: python tests/menu-motion-browser.py ${{ matrix.engine }}
+      - run: python tests/procedural-browser.py ${{ matrix.engine }}
+      - run: python tests/visual-identity-browser.py ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/owner-preview-browser.py
+      - if: matrix.engine == 'chromium'
+        run: python tests/campaign-balance-browser.py
+  installed-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - run: node tests/check-032.cjs --installer
+      - name: Exercise installed Windows game
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/Crown-Setup-*.exe)[0]
+          $target = Join-Path $env:RUNNER_TEMP WildsTest
+          $baseline = Join-Path $env:RUNNER_TEMP 'Crown-Setup-0.33.32-x64.exe'
+          Invoke-WebRequest 'https://github.com/mariuseduardq132/Crown-of-the-Wilds/releases/download/v0.33.32/Crown-Setup-0.33.32-x64.exe' -OutFile $baseline
+          if ((Get-FileHash -Algorithm SHA512 $baseline).Hash -ne 'c966c09d501d77eaaf41432892906d5ecae2f939980a12cd3b123b67e515ea6d8e9c8a182fa4452e48c0970cf4915be3ed5c7e13723e9b88223e944fe5688aed') { throw 'Baseline integrity check failed' }
+          $prior = Start-Process $baseline -ArgumentList "/S /D=$target" -Wait -PassThru
+          $game = Join-Path $target 'Crown of the Wilds.exe'
+          if ($prior.ExitCode -ne 0 -or (Get-Item $game).VersionInfo.ProductVersion -notlike '0.33.32*') { throw 'Baseline installation failed' }
+          $proc = Start-Process $setup.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Setup failed" }
+          $env:PACKAGED_GAME = Join-Path $target 'Crown of the Wilds.exe'
+          if ((Get-Item $game).VersionInfo.ProductVersion -notlike "0.33.33*") { throw "Upgrade failed" }
+          Write-Host "PASS Windows installer upgrade 0.33.32 to 0.33.33"
+          if (!(Test-Path $env:PACKAGED_GAME)) { throw "Missing application" }
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          node tests/electron.cjs

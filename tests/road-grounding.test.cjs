@@ -17,9 +17,9 @@ test('road shoulders and courtyard trails use the small shared fleck rather than
 })
 test('built plot footing reuses a biome stamp and cached contact shadow',()=>{
  const source=read('plots'),plots=source.slice(source.indexOf('function drawPlots'),source.indexOf('function placeBuilding'))
- assert.match(plots,/realm=id===0\?architecture\(a\):landAt\(x,y\)/)
+ assert.match(plots,/realm=id===0\?architecture\(a\):subduedBiomeAt\(x,y\)/)
  assert.match(plots,/sceneryContactFrame\(realm,/)
- assert.match(plots,/mineGroundFrame\(landAt\(x,y\),/)
+ assert.match(plots,/mineGroundFrame\(subduedBiomeAt\(x,y\),/)
  assert.match(plots,/contactShadow\(c,/)
  assert.doesNotMatch(plots,/softSpot\(c,1,-1,13,6/)
 })
@@ -40,7 +40,7 @@ test('biome microdetail is cached, world aligned, palette-specific and does not 
 
 test('settlement replacement patches carry the identical world-aligned biome texture before feathering',()=>{
  const transforms=[],fills=[],g={drawImage(){}},b={clearRect(){},drawImage(){},save(){},restore(){},setTransform(...v){transforms.push(v)},scale(){},translate(){},createRadialGradient(){return{addColorStop(){}}},fillRect(...v){fills.push(v)}}
- const context=vm.createContext({Math,g,nodes:[{x:200,y:120,castle:true}],lots:[],architecture:()=>0,art:[{naturalWidth:1672,width:1672,height:941}],document:{createElement:()=>({getContext:()=>b})}})
+ const context=vm.createContext({Math,g,scene:0,nodes:[{x:200,y:120,castle:true}],lots:[],architecture:()=>0,art:[{naturalWidth:1672,width:1672,height:941}],document:{createElement:()=>({getContext:()=>b})}})
  vm.runInContext(read('territories'),context)
  vm.runInContext("soilMicroPattern=(_,realm)=>{if(realm!==0)throw Error('biome');return 'micro'};prepareSites(g)",context)
  assert.deepEqual(transforms,[[3,0,0,3,-405,-165]])

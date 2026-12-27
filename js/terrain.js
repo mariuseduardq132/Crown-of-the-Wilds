@@ -459,7 +459,7 @@ function tributaryBankAccents(b){
 }
 function paintTributaryAccents(g,b){
  for(const a of tributaryBankAccents(b)){
-  const {x,y,r,grass,phase}=a,p=geology[landAt(x,y)]
+  const {x,y,r,grass,phase}=a,p=geology[subduedBiomeAt(x,y)]
   // Mud contact, mottled sediment and short, rooted blades. Reuse the
   // shore geology, not an artificial solid beige border or loose dots.
   softSpot(g,x,y,r*1.18,r*.9,p[1]+'8a')
@@ -479,7 +479,7 @@ function paintTributaries(g,plan){
  if(!plan?.length)return
  g.save();g.lineJoin=g.lineCap='round'
  for(const b of plan){
-  const spring=b.points[0],soil=geology[landAt(spring.x,spring.y)]
+  const spring=b.points[0],soil=geology[subduedBiomeAt(spring.x,spring.y)]
   // A small damp headwater patch and tiny mineral pebbles make the taper
   // read as a natural seep rather than an abrupt pointed blue stripe.
   const damp=g.createRadialGradient(spring.x,spring.y,0,spring.x,spring.y,3.8)
@@ -494,13 +494,13 @@ function paintTributaries(g,plan){
   for(let i=2;i<b.points.length-2;i+=3){
    const p=b.points[i];if(p.bank<11||p.w<1.05)continue
    for(const side of [-1,1]){
-    const offset=p.w+1.1+.5*Math.sin(i*3.4+side),x=p.x+p.nx*offset*side,y=p.y+p.ny*offset*side,soil=geology[landAt(x,y)]
+    const offset=p.w+1.1+.5*Math.sin(i*3.4+side),x=p.x+p.nx*offset*side,y=p.y+p.ny*offset*side,soil=geology[subduedBiomeAt(x,y)]
     softSpot(g,x,y,1.6+.5*Math.sin(i+side)**2,1.1,soil[0]+'63')
    }
   }
   // Sparse deterministic sediment fragments, never a call to rand().
   for(let i=2;i<b.points.length-3;i+=2){const p=b.points[i];if(p.bank<10||p.w<1.1)continue
-   for(const side of [-1,1]){const x=p.x+p.nx*side*(p.w+1.35),y=p.y+p.ny*side*(p.w+1.35),soil=geology[landAt(x,y)],r=.45+.54*Math.sin(i*19+x*.7)**2
+   for(const side of [-1,1]){const x=p.x+p.nx*side*(p.w+1.35),y=p.y+p.ny*side*(p.w+1.35),soil=geology[subduedBiomeAt(x,y)],r=.45+.54*Math.sin(i*19+x*.7)**2
     // Irregular spacing/size avoids a chain of identical dots along the edge.
     if(Math.sin(i*1.73+side*4.7)<-.43)continue
     g.fillStyle=soil[0]+'62';g.beginPath();g.ellipse(x,y,r*1.6,r*.78,Math.atan2(p.ny,p.nx)+i*.27,0,7);g.fill()
@@ -602,7 +602,7 @@ function roadSurface(g){
  swatch.width=blend.width=160;swatch.height=blend.height=83
  const s=swatch.getContext('2d'),b=blend.getContext('2d')
  for(let y=0;y<83;y++)for(let x=0;x<160;x++){
-  s.fillStyle=roadMetals[landAt(4*x+2,4*y+2)]
+  s.fillStyle=roadMetals[subduedBiomeAt(4*x+2,4*y+2)]
   s.fillRect(x,y,1,1)
  }
  b.filter='blur(3px)';b.drawImage(swatch,0,0)
@@ -625,9 +625,9 @@ function roadPaint(g){
   for(const side of [-1,1]){
    const offset=side*(ROAD*.49+1.6*Math.sin(p.x*.39+p.y*.27+side))
    const x=p.x-dy*offset/d,y=p.y+dx*offset/d
-   g.fillStyle=geology[landAt(x,y)][1]+'37'
+   g.fillStyle=geology[subduedBiomeAt(x,y)][1]+'37'
    g.beginPath();g.ellipse(x,y,3.8+1.9*Math.sin(x*.31+y*.12),2.6,theta,0,Math.PI*2);g.fill()
-   g.fillStyle=roadMetals[landAt(x,y)]+'58'
+   g.fillStyle=roadMetals[subduedBiomeAt(x,y)]+'58'
    g.beginPath();g.ellipse(x-dy*side*.3/d,y+dx*side*.3/d,3.5,1.9,theta,0,Math.PI*2);g.fill()
   }
  }
@@ -728,7 +728,7 @@ function roadPaint(g){
  for(let j=1;j<lane.length;j++){
  const a=lane[j-1],b=lane[j],d=dist(a,b)
  if(!d)continue
- const join=nearJoin(a,lane),stone=geology[landAt(a.x,a.y)]
+ const join=nearJoin(a,lane),stone=geology[subduedBiomeAt(a.x,a.y)]
  g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(b.y-a.y,b.x-a.x))
  for(let side of [-1,1]){
  for(let l=0;l<d*4;l++){
@@ -738,7 +738,7 @@ function roadPaint(g){
  }
  if(join)continue
  if(j%3===0){
-  const verge=geology[landAt(a.x,a.y)]
+  const verge=geology[subduedBiomeAt(a.x,a.y)]
   const edge=side*(ROAD*.45+rand()*1.8)
   const width=1+rand()*2.2
   g.fillStyle=verge[1]+'74'
@@ -758,7 +758,7 @@ function roadPaint(g){
  const x=rand()*d,y=side*(ROAD/2-2+rand()*4),w=.4+rand()*1.7
  g.fillStyle=stone[1]+'54';groundFleck(g,x,y,w,w*.69,m)
  if(m%4===0){
- g.fillStyle=geology[landAt(a.x,a.y)][3]+'88'
+ g.fillStyle=geology[subduedBiomeAt(a.x,a.y)][3]+'88'
  g.beginPath();g.ellipse(x,y+side*1.6,w,w*.6,.2,0,7);g.fill()
  }
  g.fillStyle=stone[m%2?2:0]+(m%2?'83':'77');groundFleck(g,x,y-.32,w,w*.53,m)
@@ -766,7 +766,7 @@ function roadPaint(g){
  }
  g.restore()
  }
- for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*lane.length)];const soil=geology[landAt(q.x,q.y)];g.fillStyle=soil[n%2?1:2]+(n%2?'34':'58');groundFleck(g,q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6,n)}
+ for(let n=0;n<440;n++){let q=lane[Math.floor(rand()*lane.length)];const soil=geology[subduedBiomeAt(q.x,q.y)];g.fillStyle=soil[n%2?1:2]+(n%2?'34':'58');groundFleck(g,q.x+(rand()-.5)*(ROAD-2),q.y+(rand()-.5)*(ROAD-2),rand()*1.6,.6,n)}
  }
 }
 const goods=new Image()
@@ -969,10 +969,12 @@ function decorate(g,detail=false){
  if(!detail){forest.fill(0);aprons.clear();foreground=[];windTufts.length=0;farmBreezeTufts=[]}
  if(!detail&&typeof resetProceduralLava==='function')resetProceduralLava()
  const monuments=region.rivalry?rivalLandmarks():[]
- const props=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
+ const logicalProps=roadsideWoods().filter(tree=>!monuments.some(m=>dist(m,tree)<(m.w+tree.w)*.48))
+ // Keep the original woodland plan and its navigation/cover raster exactly.
+ const props=logicalProps.map(p=>({...p,biome:subduedFoliageBiome(p.x,p.y+p.w*.33)}))
  // Geometry is planned once, after the existing forest, plots and guardian
  // have been fixed. Territory and close-zoom rebakes use the same branches.
- if(tributaryPlan===null)tributaryPlan=surveyTributaries({flow:region.flow,water:waterY,lake:lakeWidth,lanes,nodes,lots,crossings,trees:woodPlan||props,landmarks:monuments,guardian:typeof guardianClearance==='function'?guardianClearance:null,town:region.town,seed:level*67+faction})
+ if(tributaryPlan===null)tributaryPlan=surveyTributaries({flow:region.flow,water:waterY,lake:lakeWidth,lanes,nodes,lots,crossings,trees:woodPlan||logicalProps,landmarks:monuments,guardian:typeof guardianClearance==='function'?guardianClearance:null,town:region.town,seed:level*67+faction})
  for(const p of props){
  const y=p.y+p.w*.33
  if(!detail)forest[indexAt({x:p.x,y})]=1
@@ -996,7 +998,7 @@ function decorate(g,detail=false){
  const x=p.x+(p.y-v.y)*offset/d,y=p.y+(v.x-p.x)*offset/d
  if(typeof guardianClearance==="function"&&guardianClearance({x,y},2))continue
  if(Math.abs(y-waterY(x))<12||nodes.some(a=>dist(a,{x,y})<33)||roadCost[indexAt({x,y})]<1)continue
- const soil=geology[landAt(x,y)]
+ const soil=geology[subduedBiomeAt(x,y)]
  rushes(g,x,y,1.3+rand()*2.2,soil,!detail)
  if(j%3===0)rock(g,x+1,y+1,.6+rand()*1.25,soil)
  }
@@ -1098,7 +1100,8 @@ function draw(){
  for(const p of grove){
  const {x,y,w}=p
  c.save();c.translate(x,y+w*.36);c.transform(1,0,treeSway(x,y,true),1,0,0)
- treeArt(c,p,true);c.restore()}
+ const prior=previousVisualBiomeAt(x,y+w*.33)
+ if(prior!=null&&prior!==p.biome){const t=conquestVisualProgress();c.globalAlpha=1-t;treeArt(c,{...p,biome:prior},true);c.globalAlpha=t;treeArt(c,p,true)}else treeArt(c,p,true);c.restore()}
  cloudPass();groundMistPass();sunAndRiver();skyPass();tactics();destinationArt();drawPlots();guardianArt()
  drawTeam();battlefieldEffects();sceneArt();wildlifeArt();atmosphere();weather();veilMap();abilityTargetPreview();selectionBox();if(trainingContext)guideLight()}
 function portrait(g,i,x,y,w,realmArt=false){
@@ -1156,7 +1159,7 @@ function river(g){
  // Broken alluvial shelves, tinted by the land on each side.
  for(let side of [-1,1])for(let x=2;x<640;x+=3){
  const y=waterY(x)+side*(lakeWidth(x)+7+1.6*Math.sin(x*.13)+.6*Math.sin(x*.49))
- const p=geology[landAt(x,y)]
+ const p=geology[subduedBiomeAt(x,y)]
  g.fillStyle=p[0]+'69'
  g.beginPath();g.ellipse(x,y,5,2.1,Math.atan2(waterY(x+2)-waterY(x-2),4),0,7);g.fill()
  if(x%9===2)softSpot(g,x,y+side*.9,4.3,1.8,p[3]+'46')
@@ -1205,7 +1208,7 @@ function river(g){
  let x=rand()*640,y=waterY(x),r=rand()
  if(r<.76){
  let side=rand()<.5?1:-1,d=side*(lakeWidth(x)+5+rand()*3.2)
- const stone=geology[landAt(x,y+d)]
+ const stone=geology[subduedBiomeAt(x,y+d)]
  g.fillStyle=stone[i%5===0?2:i%3===0?1:0]+'92'
  g.beginPath();g.ellipse(x,y+d,.28+rand()*1.1,.2+rand()*.65,Math.sin(i*3.9),0,7);g.fill()
  }else{
@@ -1217,7 +1220,7 @@ function river(g){
  // Shallows, foam and clusters of reeds are baked once with the ground.
  for(let x=4;x<637;x+=5+rand()*12){
  if(crossings.some(v=>Math.abs(v.x-x)<18))continue
- const side=rand()<.5?1:-1,y=waterY(x),p=geology[landAt(x,y+side*9)]
+ const side=rand()<.5?1:-1,y=waterY(x),p=geology[subduedBiomeAt(x,y+side*9)]
  const bank=y+side*(lakeWidth(x)+6+rand()*2)
  const size=1.1+rand()*1.8
  if(quality.value==='High'){
@@ -1400,21 +1403,17 @@ function paintProp(p,list,moving,c=ctx){
  if(list.some(u=>u.y<=foot&&u.y>foot-w&&Math.abs(u.x-x)<w*.44))c.globalAlpha=.42
  c.imageSmoothingQuality=quality.value.toLowerCase()
  const size=quality.value==='Low'?64:view.z<1.6?96:touchPlots.matches?160:240
+ const prior=previousVisualBiomeAt(x,p.realm!=null?p.y:p.y+w*.33),current=p.realm??p.biome,fade=prior!=null&&prior!==current?conquestVisualProgress():1,alpha=c.globalAlpha
+ const blend=paint=>{if(fade<1){c.globalAlpha=alpha*(1-fade);paint(prior);c.globalAlpha=alpha*fade}paint(current)}
  if(p.realm!=null){
-  const stone=propFrame('r'+p.realm,size,g=>basalt(g,0,0,size*.68,p.realm))
   c.translate(x,p.y)
   if(Math.sin(x*11+p.y)<0)c.scale(-1,1)
-  c.drawImage(stone,-w*.735,-w*.735,w*1.47,w*1.47)
+  blend(realm=>{const stone=propFrame('r'+realm,size,g=>basalt(g,0,0,size*.68,realm));c.drawImage(stone,-w*.735,-w*.735,w*1.47,w*1.47)})
  }
  else{
   c.translate(x,foot)
   if(moving)c.transform(1,0,treeSway(x,p.y,moving),1,0,0)
-  const row=flora[p.biome],id=row[Math.floor(x*19+p.y*23+10000)%row.length]
-  const tree=propFrame('t'+id+':'+p.biome,size,g=>{
-   g.translate(0,size*.48)
-   treeArt(g,{...p,w:size},true)
-  })
-  c.drawImage(tree,-w/2,-w*.98,w,w)
+  blend(biome=>{const row=flora[biome],id=row[Math.floor(x*19+p.y*23+10000)%row.length];const tree=propFrame('t'+id+':'+biome,size,g=>{g.translate(0,size*.48);treeArt(g,{...p,biome,w:size},true)});c.drawImage(tree,-w/2,-w*.98,w,w)})
  }
  c.restore()
 }
@@ -1466,7 +1465,7 @@ function currentArt(){
  // Wind follows existing road samples, never the simulation random stream.
  for(let i=0;i<lanes.length;i+=small?3:2){
   const t=(time*.26+i*.37)%1,p=lanes[i][31]
-  if(Math.abs(p.y-waterY(p.x))<20||landAt(p.x,p.y)!==0)continue
+  if(Math.abs(p.y-waterY(p.x))<20||subduedBiomeAt(p.x,p.y)!==0)continue
   c.globalAlpha=.8*Math.sin(t*Math.PI);c.fillStyle=i%4?'#aab545':'#d99b37'
   c.beginPath();c.ellipse(p.x-14+28*t,p.y-8+16*t+2*Math.sin(t*12),1.35,.58,t*7,0,7);c.fill()
  }

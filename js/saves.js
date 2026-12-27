@@ -40,7 +40,7 @@ function validateSaveBounds(d){
   !optional(b.foe,money)||!optional(b.foeMana,money)||!optional(b.enemyMorale,v=>bounded(v,0,1000)))))throw Error('Invalid realm state')
  if(!d.nodes.every(a=>point(a)&&bounded(a.n,0,1e6)&&bounded(a.cap,.01,1e6)&&integer(a.tier,0,10)&&
   a.extra.length<=32&&a.extra.every(v=>index(v,32))&&optional(a.wallet,money)&&optional(a.foeMana,money)&&
-  optional(a.claim,actualSide)&&optional(a.realm,v=>index(v,8))&&optional(a.culture,v=>index(v,8))&&
+  optional(a.conqueredBiome,v=>index(v,8))&&optional(a.claim,actualSide)&&optional(a.realm,v=>index(v,8))&&optional(a.culture,v=>index(v,8))&&
   optional(a.castle,v=>typeof v==='boolean')&&optional(a.tower,v=>typeof v==='boolean')))
   throw Error('Invalid settlement bounds')
  // Captured route references are index-tagged objects or bounded free
@@ -134,6 +134,9 @@ function restore(raw){
  a.plots=slots.map(id=>id===1||id===2?0:id)
  }
  layoutPlots()
+ // Restore the final conquered visual state directly, without replaying a
+ // conquest or cross-fading from the freshly opened initial map.
+ ground=groundBase=fadingGround=null;landKey=''
  const resolve=r=>r==null?null:r.node!=null?nodes[r.node]:r.unit!=null?team[r.unit]:r
  team=d.team
  if(typeof silenceRestoredTroopDeaths==='function')silenceRestoredTroopDeaths(team)

@@ -11,6 +11,7 @@ function validate(){return new Function(baseCode+saves.slice(0,saves.indexOf('fu
 const changes=[
  ['camera x far',d=>d.view.x=100000],['camera y far',d=>d.view.y=100000],['camera outside zoom',d=>d.view.x=400],
  ['node outside world',d=>d.nodes[0].x=100000],['unit outside world',d=>d.team[0].y=-100000],
+ ['invalid captured biome',d=>d.nodes[0].conqueredBiome=8],['noninteger captured biome',d=>d.nodes[0].conqueredBiome=1.5],
  ['resource negative',d=>d.stock[0]=-1],['resource enormous',d=>d.stock[1]=1e100],
  ['bad path node',d=>d.team[0].path[0]={node:99}],['bad target unit',d=>d.team[0].dest={unit:12}],
  ['path malformed',d=>d.team[0].path[0]={x:100}],['ambiguous target ref',d=>d.team[0].dest={node:0,unit:0}],
@@ -29,7 +30,7 @@ test('malformed imported coordinates, balances and references reject before any 
 })
 test('valid current, v6 and v5 snapshots with real old world bounds remain admissible',()=>{
  const v=validate(),d=fixture()
- assert.doesNotThrow(()=>v(d))
+ assert.doesNotThrow(()=>v(d));d.nodes[0].conqueredBiome=0;assert.doesNotThrow(()=>v(d));delete d.nodes[0].conqueredBiome
  d.version=6;d.stock=[101,0,0,23,0,0];assert.doesNotThrow(()=>v(d))
  // Legacy 480x249 coordinate system, historically without worldWidth.
  delete d.worldWidth

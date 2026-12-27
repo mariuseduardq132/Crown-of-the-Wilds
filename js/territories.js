@@ -16,8 +16,41 @@ function createDistricts(){
 function landAt(x,y){
  if(!districts)createDistricts()
  const a=nodes[districts[clamp(y>>1,0,165)*320+clamp(x>>1,0,319)]]
- return a?architecture(a):scene
+ return a?(a.finalBiome??architecture(a)):scene
 }
+// Paint ownership separately from the original terrain sampler. A pinned
+// geographic biome may survive a change of flag. Neutral districts keep it.
+function visualBiomeOf(a){
+ return a?.o>0?architecture(a):a?.conqueredBiome??subduedBiomeAt()
+}
+function visualLandAt(x,y){
+ if(!districts)createDistricts()
+ return visualBiomeOf(nodes[districts[clamp(y>>1,0,165)*320+clamp(x>>1,0,319)]])
+}
+// A battlefield should look like one landscape, not a quilt of faction colors.
+// Derive its dominant material from the authored atlas landmark, not the current
+// count of flags (the ground must not suddenly change when a fort is captured).
+let paintedBaseBiome=null
+function dominantTerrainBiome(){
+ if(typeof session==='undefined'||session!=='Story'||typeof landmark!=='function'||typeof sideMission!=='undefined'&&sideMission>=0)return scene
+ const realms=landmark(level,faction).realms
+ return realms.includes(faction)?faction:realms[0]??scene
+}
+function subduedBiomeAt(x,y){
+ // The no-position query is used by the base terrain painter. Positioned
+ // queries are purely visual and inherit only completed conquests.
+ return Number.isFinite(x)&&Number.isFinite(y)?visualLandAt(x,y):paintedBaseBiome??scene
+}
+function subduedFoliageBiome(x,y){return visualLandAt(x,y)}
+function ownerMaterialOpacity(realm,base){return realm===base?0:1}
+// A bounded pair of per-site material arrays is enough for the transitional
+// foreground art. No extra full-frame texture or per-tick terrain bake.
+let lastPaintedBiomes=[],previousPaintedBiomes=null
+function previousVisualBiomeAt(x,y){
+ if(!fadingGround||!previousPaintedBiomes||!districts)return null
+ return previousPaintedBiomes[districts[clamp(y>>1,0,165)*320+clamp(x>>1,0,319)]]??null
+}
+function conquestVisualProgress(){const t=clamp((time-transitionTime)/2.4,0,1);return t*t*(3-2*t)}
 // Natural microstructure in the actual world material, not a screen-wide
 // sharpening/filter pass. Eight reusable small tiles; no per-frame work,
 // and the exact same pigment is used before every ownership mask blend.
@@ -140,17 +173,17 @@ function terrainBoundaryMask(alpha,w,h){
 }
 function paintLands(g){
  if(!districts)createDistricts()
- const realms=nodes.map(architecture),kinds=[...new Set(realms)]
+ const base=subduedBiomeAt(),realms=nodes.map(visualBiomeOf),kinds=[...new Set(realms)].filter(r=>r!==base)
  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
- texture(g,kinds[0])
- if(kinds.length===1)return
+ texture(g,base)
+ if(!kinds.length)return
  const mask=document.createElement('canvas'),layer=document.createElement('canvas')
  mask.width=320;mask.height=166;layer.width=g.canvas.width;layer.height=g.canvas.height
  const m=mask.getContext('2d'),buf=m.createImageData(320,166),l=layer.getContext('2d')
  // The destination may be the full map or a tightly zoomed viewport. Match
  // its exact world matrix rather than rasterising a miniature world first.
  const matrix=g.getTransform(),alpha=new Uint8Array(districts.length)
- for(const r of kinds.slice(1)){
+ for(const r of kinds){
   for(let i=0;i<districts.length;i++)alpha[i]=realms[districts[i]]===r?255:0
   const feather=terrainBoundaryMask(alpha,320,166)
   for(let i=0;i<feather.length;i++)buf.data[i*4+3]=feather[i]
@@ -159,26 +192,30 @@ function paintLands(g){
   l.setTransform(matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f)
   l.imageSmoothingEnabled=true;l.imageSmoothingQuality='high';texture(l,r)
   l.globalCompositeOperation='destination-in';l.drawImage(mask,0,0,640,332);l.restore()
-  g.save();g.resetTransform();g.drawImage(layer,0,0);g.restore()
+  g.save();g.resetTransform();g.globalAlpha=ownerMaterialOpacity(r,base);g.drawImage(layer,0,0);g.restore()
  }
 }
 function refreshLands(){
- const key=nodes.map(a=>architecture(a)+siteName(a)+(a.o===1?'yards':'')).join('-')
+ if(!ground)paintedBaseBiome=dominantTerrainBiome()
+ const key=nodes.map(a=>[architecture(a),visualBiomeOf(a),a.finalBiome??'',siteName(a),a.o===1?'yards':''].join(':')).join('-')
  if(ground&&landKey===key)return
- const kinds=new Set(nodes.map(architecture))
+ const kinds=new Set([paintedBaseBiome,...nodes.map(visualBiomeOf)])
  for(const r of kinds)loadLand(r)
+ const nextBiomes=nodes.map(visualBiomeOf),oldBiomes=lastPaintedBiomes
  const next=landscape()
  decorate(next.getContext('2d'))
- fadingGround=ground&&landKey&&time>0&&quality.value!=='Low'?ground:null
+ fadingGround=ground&&landKey&&time>0?ground:null
+ previousPaintedBiomes=fadingGround&&oldBiomes.length===nextBiomes.length?oldBiomes:null
+ lastPaintedBiomes=nextBiomes
  transitionTime=time;landKey=key;lastRadar=-1
  ground=next
  ground.oncontextrestored=()=>{landKey='';loop.still=false}
 }
 function revealLand(){
  if(!fadingGround)return
- const t=clamp((time-transitionTime)/2.4,0,1)
- if(t>=1){fadingGround=null;return}
- c.save();c.globalAlpha=1-t*t*(3-2*t);c.drawImage(fadingGround,0,0,640,332);c.restore()
+ const t=conquestVisualProgress()
+ if(t>=1){fadingGround=null;previousPaintedBiomes=null;return}
+ c.save();c.globalAlpha=1-t;c.drawImage(fadingGround,0,0,640,332);c.restore()
 }
 
 // Replace baked scenery under settlements before roads and the playable river are drawn.
@@ -191,7 +228,7 @@ function prepareSites(g){
  patch.width=140*patchScale;patch.height=116*patchScale
  const b=patch.getContext('2d')
  for(const a of nodes){
- const realm=architecture(a),img=realm<4?art[realm]:terrainTwo
+ const realm=visualBiomeOf(a),img=realm<4?art[realm]:terrainTwo
  if(!img.naturalWidth)continue
  const sw=img.width/(realm<4?1:2),sh=img.height/(realm<4?1:2)
  const ox=realm<4?0:sw*(realm%2),oy=realm<6?0:sh

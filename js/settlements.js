@@ -226,7 +226,7 @@ woodland.onload=()=>ground=null
 woodland.src='assets/models/scenery/woodland.webp'
 const flora=[[0,1,2,3],[4,5,6,7],[8,9],[13,13,14],[14],[10,11],[15,14],[1,3]]
 function treeFrame(p){
- const {x,y}=p,biome=p.biome??landAt(x,y+p.w*.33),species=flora[biome]
+ const {x,y}=p,biome=p.biome??subduedBiomeAt(x,y+p.w*.33),species=flora[biome]
  const i=species[Math.floor(x*19+y*23+10000)%species.length],unit=woodland.width/4
  if(!unit)return null
  const light=[1,7].includes(biome)?'#deefff1c':'#ffeab21f'
@@ -234,7 +234,7 @@ function treeFrame(p){
  return sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.80)
 }
 function treeArt(g,p,animated=false){
- const {x,y,w}=p,biome=p.biome??landAt(x,y+w*.33)
+ const {x,y,w}=p,biome=p.biome??subduedBiomeAt(x,y+w*.33)
  const left=animated?-w/2:x-w/2,top=animated?-w*.98:y-w*.62
  const tree=treeFrame(p)
  if(biome===7){g.save();g.filter='hue-rotate(135deg) saturate(.8) brightness(1.37)'}
@@ -256,11 +256,11 @@ function bridgeBankContact(g,x,y,cacheKey=null){
  if(entries?.version!==version){
   const stamps=[]
   for(const side of [-1,1])for(const end of [-1,1]){
-   const u=x+side*12,v=y+end*19,realm=landAt(u,v)
+   const u=x+side*12,v=y+end*19,realm=subduedBiomeAt(u,v)
    if(u<6||u>634||v<5||v>327||lots.some(q=>dist(q,{x:u,y:v})<25))continue
    if(![-4,0,4].every(dx=>[-2,0,2].every(dy=>{
     const a=u+dx,b=v+dy
-    return landAt(a,b)===realm&&!onRoadAt(a,b)&&Math.abs(b-waterY(a))>9+lakeWidth(a)&&
+    return subduedBiomeAt(a,b)===realm&&!onRoadAt(a,b)&&Math.abs(b-waterY(a))>9+lakeWidth(a)&&
      (typeof tributaryNear!=='function'||!tributaryNear({x:a,y:b},2))&&
      (typeof guardianClearance!=='function'||!guardianClearance({x:a,y:b},2))
    })))continue
@@ -315,7 +315,7 @@ function bridge(g,x,y,angle,bank=true){
  g.restore();return
  }
  g.save();g.translate(x,y);g.rotate(angle)
- const palette=geology[landAt(x,y)]
+ const palette=geology[subduedBiomeAt(x,y)]
  for(const s of [-1,1]){
  softSpot(g,14*s,0,9,17,'#37261aaa')
  for(const d of [-1,1]){

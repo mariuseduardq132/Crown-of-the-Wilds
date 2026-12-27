@@ -36,6 +36,9 @@ function ruin(a,u){
   if(trackedVillageLosses())state.villageLosses++
  }
  a.culture=architecture(a)
+ // Keep the defeated district's material while the site is contested.
+ // Successful occupation, not the breach, starts the next transformation.
+ if(a.o>0)a.conqueredBiome=a.culture
  a.breachedAt=time
  Object.assign(a,{o:0,n:0,pressure:0,ruin:true,rebuilding:false,claim:u.o,occupation:0,extra:[],plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24})
  pulse(a,'Breached','#ffbf71')
@@ -83,6 +86,9 @@ function rebuild(dt){
  if(a.occupation<2.5)continue
  if(side>1)a.realm=state.realms?.[side]?.nation??claimant.banner??enemy
  Object.assign(a,{ruin:false,attacker:null,hitAt:null,volley:0,rebuilding:true,o:side,n:1,repair:0})
+ // A completed occupation changes only its district material; an ongoing
+ // siege or temporary ruin does not rewrite the map. This field is saved.
+ a.conqueredBiome=side===1?faction:a.realm??enemy
  if(side===1&&sel==null)sel=nodes.indexOf(a)
  captureBonus(a,side)
  recallCrew(a)

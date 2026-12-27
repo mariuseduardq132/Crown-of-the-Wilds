@@ -52,7 +52,7 @@ test('material menu class follows the real persisted/current quality selection',
 })
 test('desktop High samples settlement patches directly at 4x and leaves world destination exact',()=>{
  const matrices=[],draws=[],g={canvas:{width:2560},drawImage(...v){draws.push(v)}},b={clearRect(){},drawImage(){},save(){},restore(){},setTransform(...v){matrices.push(v)},scale(){},translate(){},createRadialGradient(){return{addColorStop(){}}},fillRect(){}}
- const c=vm.createContext({Math,g,quality:{value:'High'},nodes:[{x:200,y:120,castle:true}],lots:[],architecture:()=>0,art:[{naturalWidth:1672,width:1672,height:941}],document:{createElement:()=>({getContext:()=>b})}})
+ const c=vm.createContext({Math,g,scene:0,quality:{value:'High'},nodes:[{x:200,y:120,castle:true}],lots:[],architecture:()=>0,art:[{naturalWidth:1672,width:1672,height:941}],document:{createElement:()=>({getContext:()=>b})}})
  vm.runInContext(read('territories'),c)
  vm.runInContext("soilMicroPattern=()=> 'micro';prepareSites(g)",c)
  assert.deepEqual(matrices,[[4,0,0,4,-540,-220]])
