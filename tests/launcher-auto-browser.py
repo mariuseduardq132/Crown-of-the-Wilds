@@ -58,7 +58,7 @@ with sync_playwright() as pw:
  t.locator('.pin.active').first.click()
  if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.wait_for_selector('#game',state='visible')
- if t.is_visible('#lesson'):t.locator('#lesson button').first.click()
+ if t.is_visible('#lesson'):t.locator('#lesson .lessonTop button[aria-label="Exit tutorial"]').click()
  ready(t);assert not visible(t);ticks(t,30);assert not auto(t)
  t.click('[data-action="a9"]');assert not t.locator('#desktopPanel [data-id="updates"]').is_visible();ticks(t,30);assert not auto(t)
  t.click('#leaveBattle');t.wait_for_selector('#home',state='visible');t.wait_for_selector('#updater',state='visible')

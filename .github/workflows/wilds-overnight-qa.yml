@@ -46,6 +46,7 @@ jobs:
           python tests/explicit-road-orders-browser.py
           python tests/campaign-balance-browser.py
           python tests/royal-finale-browser.py
+          python tests/final-hud-browser.py
           python tests/campaign-guide-browser.py
           python tests/night-terrain-browser.py
           python tests/night-terrain-motion.py

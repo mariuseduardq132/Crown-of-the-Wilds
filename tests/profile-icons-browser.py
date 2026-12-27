@@ -23,7 +23,7 @@ with sync_playwright() as pw:
   p.locator('.pin.active').click()
   if p.locator('#awakening').is_visible():p.locator('#awakening .omit').click()
   p.wait_for_function('()=>ground&&woodland.naturalWidth&&keeps.naturalWidth')
-  if p.locator('#lesson').is_visible():p.locator('#lesson button').first.click()
+  if p.locator('#lesson').is_visible():p.locator('#lesson .lessonTop button[aria-label="Exit tutorial"]').click()
   p.evaluate("""()=>{session='Story';const a=nodes.find(a=>a.castle&&a.o===1);a.tier=3;stock[0]=999;run=false;sel=nodes.indexOf(a);openMarket(a);dirty=true;ui()}""")
   # In-play validates a canonical icon for an actual enlisted unit, not just a synthetic fixture.
   native=p.locator('#shop button[data-kind=native][data-role="0"]');guildCard=p.locator('#shop button[data-kind=guild][data-role="1"]')

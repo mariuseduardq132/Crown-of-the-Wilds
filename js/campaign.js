@@ -750,6 +750,10 @@ function battle(j,side=-1,resumeSaved=false,skipIntro=false){
 function finish(won){queueMicrotask(ambience);
  if(typeof endCampaignGuide==='function')endCampaignGuide(won);
  victory=won;end=true
+ // A final capture/defeat exits tick before its periodic UI redraw. Update
+ // the terminal count and earned-star label from the just-completed state.
+ if(typeof goalText==='function')goalText()
+ if(typeof updateBattleClock==='function')updateBattleClock()
  if(session!='Story'){overlay(won?'Victory!':'Defeat','War Table');return}
  arrival=null
  if(sideMission>=0){

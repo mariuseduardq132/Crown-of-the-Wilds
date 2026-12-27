@@ -49,8 +49,8 @@ with sync_playwright() as pw:
    if out and f==0:p.screenshot(path=str(Path(out)/f'roster-{width}.png'))
    print('PASS',width,result,flush=True)
   for foe in [0,1]:
-   boss=p.evaluate("""foe=>{seed=12;session='Story';faction=3;route=[3,...Array(24).fill(foe)];battle(1);run=false;const u=team.find(u=>u.boss);
-    if(!u||u.skin!==nationalSkin(foe,2)||u.i!==[0,2][foe]||u.max!==36||Math.abs(u.atk-3.38)>.001||u.speed!==14)throw Error('wrong warden profile');
+   boss=p.evaluate("""foe=>{seed=12;session='Story';faction=3;route=[3,...Array(24).fill(foe)];battle(1);run=false;if(team.some(u=>u.boss))throw Error('intermediate base level boss should wait for finale');progress[3]=12;battle(13);run=false;const u=team.find(u=>u.boss);
+    if(!u||u.skin!==nationalSkin(foe,2)||u.i!==[0,2][foe]||u.max!==84||Math.abs(u.atk-7.94)>.001||u.speed!==14)throw Error('wrong warden profile');
     const old={...u};delete old.skin;const oldArt=miniature(old,76).toDataURL();const currentArt=miniature(u,76).toDataURL();
     return {title:u.title,skin:u.skin,different:oldArt!==currentArt,role:u.i}
    }""",foe)
