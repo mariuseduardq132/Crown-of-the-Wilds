@@ -97,3 +97,22 @@ test('visual biome transition is gently mottled, bounded and does not alter dist
  for(let y=1;y<h;y++)assert(Math.abs(a[y*w+27]-a[(y-1)*w+27])<16)
  assert(Math.abs(a[mid]-plain[mid])<30)
 })
+
+test('terrain keeps the authored base and microtexture when an optional image pattern is unavailable',()=>{
+ const s=src('territories'),a=s.indexOf('function texture('),b=s.indexOf('// Feather the visual coverage',a)
+ const image={complete:true,naturalWidth:128},micro={kind:'micro'},painted=[]
+ const g={fillStyle:'',fillRect(){painted.push(this.fillStyle)},drawImage(img){painted.push(img)},createPattern(){return null},save(){},restore(){}}
+ const context=vm.createContext({g,art:[image],geology:[['a','b','c','base']],meadowWash:{naturalWidth:128},quality:{value:'High'},soilMicroPattern:()=>micro})
+ vm.runInContext(s.slice(a,b),context);vm.runInContext('texture(g,0)',context)
+ assert.deepEqual(painted,['base',image,micro])
+})
+
+test('territory painting reuses its two scratch canvases across repeated map bakes',()=>{
+ let created=0,composites=0
+ const noop=()=>{},ink={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:noop,save:noop,restore:noop,resetTransform:noop,clearRect:noop,setTransform:noop,drawImage:noop}
+ const g={...ink,canvas:{width:1920,height:996},getTransform:()=>({a:3,b:0,c:0,d:3,e:0,f:0}),drawImage(){composites++}}
+ const context=vm.createContext({g,nodes:[{o:1,realm:0},{o:2,realm:1}],scene:0,architecture:a=>a.realm,document:{createElement(){created++;return {width:0,height:0,getContext:()=>({...ink})}}}})
+ vm.runInContext(src('territories')+';texture=()=>{};districts=new Uint8Array(320*166).fill(1)',context)
+ vm.runInContext('paintLands(g);paintLands(g);g.canvas.width=2560;g.canvas.height=1328;paintLands(g)',context)
+ assert.equal(composites,3);assert.equal(created,2)
+})

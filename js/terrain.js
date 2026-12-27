@@ -1097,7 +1097,7 @@ function draw(){
  revealLand()
  if(typeof paintProceduralLava==='function')paintProceduralLava(c,terrainAmbientTime())
  rainPuddles(terrainAmbientTime())
- if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth)return
+ if(!hamlets.naturalWidth||!keeps.naturalWidth||!sheet.naturalWidth||!newArt.naturalWidth){if(typeof clearDragonPaint==='function')clearDragonPaint();return}
  c.imageSmoothingQuality=quality.value.toLowerCase()
  grassBreeze();farmBreeze()
  for(const p of grove){

@@ -107,7 +107,9 @@ renderLocalAchievements();gameLocale.addEventListener('change',renderLocalAchiev
 
 // Register alpha coverage of the exact flying-dragon pose the renderer drew.
 // A short history accommodates the pointer landing while wings move. It is
-// invalidated by time, map replacement or a hidden/paused/modal battle.
+// invalidated by a new frame without a dragon, map replacement or a
+// hidden/paused/modal battle. Wall time alone cannot invalidate the pose
+// that is still displayed when the browser renders slowly.
 const paintedDragonFrames=[],dragonMaskCache=new WeakMap(),dragonMaskSize=32,dragonHitAge=180
 function dragonAlphaMask(source,sx,sy,sw,sh){
  let masks=dragonMaskCache.get(source)
@@ -122,9 +124,10 @@ function dragonAlphaMask(source,sx,sy,sw,sh){
   masks.set(key,mask);if(masks.size>24)masks.delete(masks.keys().next().value);return mask
  }catch{return null}
 }
+function clearDragonPaint(){paintedDragonFrames.length=0}
 function rememberDragonPaint(source,sx,sy,sw,sh,anchorX,anchorY,dx,dy,w,h,dir){
  const mask=dragonAlphaMask(source,sx,sy,sw,sh)
- if(!mask||!Number.isFinite(anchorX+anchorY+dx+dy+w+h)||w<=0||h<=0)return
+ if(!mask||!Number.isFinite(anchorX+anchorY+dx+dy+w+h)||w<=0||h<=0){clearDragonPaint();return}
  const now=performance.now()
  const frame={mask,anchorX,anchorY,dx,dy,w,h,dir:dir<0?-1:1,at:now,layout:nodes}
  // Limit both count and age rather than retaining arbitrary stale pose art.
@@ -142,6 +145,6 @@ function tryDragonSpotter(p){
  // Do not steal a march order, settlement, building, troop or guardian tap.
  if(selected||picked.size||badgeAt(p)||siteAt(p)||lotAt(p)||team.some(u=>u.o===1&&u.hp>0&&!sheltered(u)&&dist(u,p)<6)||typeof guardianHit==='function'&&guardianHit(p))return false
  const now=performance.now()
- for(let i=paintedDragonFrames.length-1;i>=0;i--){const frame=paintedDragonFrames[i];if(frame.layout!==nodes||now-frame.at>dragonHitAge)continue;if(dragonFrameHit(frame,p))return grantLocalAchievement('dragon-spotter')}
+ for(let i=paintedDragonFrames.length-1;i>=0;i--){const frame=paintedDragonFrames[i];if(frame.layout!==nodes||i<paintedDragonFrames.length-1&&now-frame.at>dragonHitAge)continue;if(dragonFrameHit(frame,p))return grantLocalAchievement('dragon-spotter')}
  return false
 }

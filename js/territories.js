@@ -125,9 +125,13 @@ function texture(g,r){
  if(typeof paintProceduralTerrain==='function')paintProceduralTerrain(g,r)
  if(typeof meadowWash!=='undefined'&&meadowWash.naturalWidth&&quality.value==='High'&&[0,3,4,5].includes(r)){
   const wash=g.createPattern(meadowWash,'repeat')
-  wash.setTransform(new DOMMatrix().scale(r===4?.24:.32))
-  g.save();g.globalCompositeOperation='soft-light';g.globalAlpha*=r===0||r===5?.54:.27
-  g.fillStyle=wash;g.fillRect(0,0,640,332);g.restore()
+  // A browser may return no optional image pattern while its graphics
+  // resources are under pressure. Keep the existing authored biome visible.
+  if(wash){
+   wash.setTransform(new DOMMatrix().scale(r===4?.24:.32))
+   g.save();g.globalCompositeOperation='soft-light';g.globalAlpha*=r===0||r===5?.54:.27
+   g.fillStyle=wash;g.fillRect(0,0,640,332);g.restore()
+  }
  }
  g.fillStyle=soilMicroPattern(g,r);g.fillRect(0,0,640,332)
 }
@@ -171,14 +175,18 @@ function terrainBoundaryMask(alpha,w,h){
  }
  return out
 }
+// Bound the temporary mask/compositing storage across captures and map changes.
+let landMaskScratch,landLayerScratch
 function paintLands(g){
  if(!districts)createDistricts()
  const base=subduedBiomeAt(),realms=nodes.map(visualBiomeOf),kinds=[...new Set(realms)].filter(r=>r!==base)
  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
  texture(g,base)
  if(!kinds.length)return
- const mask=document.createElement('canvas'),layer=document.createElement('canvas')
- mask.width=320;mask.height=166;layer.width=g.canvas.width;layer.height=g.canvas.height
+ const mask=landMaskScratch||(landMaskScratch=document.createElement('canvas'))
+ const layer=landLayerScratch||(landLayerScratch=document.createElement('canvas'))
+ if(mask.width!==320||mask.height!==166){mask.width=320;mask.height=166}
+ if(layer.width!==g.canvas.width||layer.height!==g.canvas.height){layer.width=g.canvas.width;layer.height=g.canvas.height}
  const m=mask.getContext('2d'),buf=m.createImageData(320,166),l=layer.getContext('2d')
  // The destination may be the full map or a tightly zoomed viewport. Match
  // its exact world matrix rather than rasterising a miniature world first.

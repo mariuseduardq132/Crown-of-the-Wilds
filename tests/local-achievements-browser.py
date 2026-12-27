@@ -27,6 +27,9 @@ with sync_playwright() as pw:
   p.evaluate("""()=>{quality.value='High';run=false;paused=false;selectUnits([]);sel=null;view.z=1;aim(0,0);cameraTarget=null;ambientTime=23+level%7*3+6.5;draw()}""")
   p.wait_for_function('()=>skyDrake.naturalWidth>0');p.evaluate('()=>{ambientTime=23+level%7*3+6.5;draw()}');p.wait_for_function('()=>paintedDragonFrames.length>0')
   target_js="""()=>{function free(p){return !siteAt(p)&&!lotAt(p)&&!badgeAt(p)&&!(typeof guardianHit==='function'&&guardianHit(p))}const f=paintedDragonFrames.at(-1),r=map.getBoundingClientRect();const projects=(u,v)=>{const w={x:f.anchorX+f.dir*(f.dx+u*f.w),y:f.anchorY+f.dy+v*f.h},x=(w.x-view.x)*view.z/640,y=(w.y-view.y)*view.z/332;return [w,matchMedia('(pointer:coarse) and (orientation:portrait)').matches?{x:r.x+(1-y)*r.width,y:r.y+x*r.height}:{x:r.x+x*r.width,y:r.y+y*r.height}]};let hit=null,miss=null;for(let i=2;i<30;i++)for(let j=2;j<30;j++){const [w,q]=projects((i+.5)/32,(j+.5)/32);if(!free(w))continue;if(!hit&&f.mask[j*32+i]>=180&&i>8&&i<24&&j>8&&j<24)hit=q;if(!miss&&f.mask[j*32+i]===0)miss=q}return {hit,miss}}"""
+  # Hold the last genuinely rendered frame to reproduce a slow software
+  # renderer. The player's tap must hit the visible pose, even past 180ms.
+  p.evaluate('()=>{cancelAnimationFrame(loopFrame);loopFrame=0;ambientTime=23+level%7*3+6.5;draw()}')
   target=p.evaluate(target_js)
   assert target['hit'] and target['miss'],target
   # Negative tap in transparent frame corner, then ordinary drag on desktop.
@@ -36,7 +39,12 @@ with sync_playwright() as pw:
   tap(target['miss']);assert p.evaluate('!localAchievements.has("dragon-spotter")')
   if not mobile:
    q=target['hit'];p.mouse.move(q['x'],q['y']);p.mouse.down();p.mouse.move(q['x']+60,q['y']+12);p.mouse.up();assert p.evaluate('!localAchievements.has("dragon-spotter")')
+  # A newer frame without the dragon must invalidate the old silhouette.
+  p.evaluate('()=>{ambientTime=0;draw()}');assert p.evaluate('paintedDragonFrames.length===0')
+  tap(target['hit']);assert p.evaluate('!localAchievements.has("dragon-spotter")')
+  p.evaluate('()=>{selectUnits([]);sel=null;ambientTime=23+level%7*3+6.5;draw()}')
   target=p.evaluate(target_js);assert target['hit'],target
+  p.wait_for_function('()=>performance.now()-paintedDragonFrames.at(-1).at>250')
   tap(target['hit']);assert p.evaluate('localAchievements.has("dragon-spotter")'),target
   # Cosmetic achievement only: no money, stars, or payment grants.
   assert p.evaluate('JSON.parse(localStorage.getItem(localAchievementKey)).filter(id=>id==="dragon-spotter").length===1')

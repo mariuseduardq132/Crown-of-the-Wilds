@@ -831,16 +831,17 @@ function bakeDrakeFlight(){
 skyDrake.onload=bakeDrakeFlight
 // Alternate species rather than scheduling a second wildlife loop.
 function skyPass(){
+ const clear=()=>{if(typeof clearDragonPaint==='function')clearDragonPaint()}
  const now=typeof ambientClock==='function'?ambientClock():time
- if(quality.value==='Low'||!pilotMotion())return
+ if(quality.value==='Low'||!pilotMotion()){clear();return}
  const start=23+level%7*3,period=67+faction%3*5
  const phase=wildlifePhase(now,start,period*2,13)
- if(phase<0)return
- if(!skyDrake.src){skyDrake.src='assets/models/scenery/sky-drake.webp';return}
- if(!skyShade||!skyFlight)return
+ if(phase<0){clear();return}
+ if(!skyDrake.src){skyDrake.src='assets/models/scenery/sky-drake.webp';clear();return}
+ if(!skyShade||!skyFlight){clear();return}
  const dir=(level+faction)%2?1:-1,x=320+dir*(704*phase-352)
  const y=72+16*Math.sin(phase*Math.PI)+2*Math.sin(now*2.4)
- if(x+26<view.x||x-26>view.x+640/view.z||y+56<view.y||y-24>view.y+332/view.z)return
+ if(x+26<view.x||x-26>view.x+640/view.z||y+56<view.y||y-24>view.y+332/view.z){clear();return}
  const beat=(phase*13*.94)%1,frame=Math.floor(beat*drakeFrameCount)%drakeFrameCount
  const sx=(frame%4)*256,sy=(frame>>2)*256
  c.save();c.translate(x,y);c.scale(dir,1)
