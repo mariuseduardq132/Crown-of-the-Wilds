@@ -298,11 +298,26 @@ function guardianChestArt(open){
  }
  guardianPolygon(g,[[9.5,-6.9],[10.5,-7.6],[10.5,2.4],[9.5,3.4]],brass,edge,.22)
  g.strokeStyle='#e2b16c';g.lineWidth=.36;g.beginPath();g.moveTo(-8.8,-4.8);g.lineTo(6.9,-4.8);g.lineTo(10.7,-7.7);g.stroke()
+ // Raised hinge, shaded under the lip. Bake wear into the two cached states.
+ const lip=guardianGradient(g,0,-5,0,-3.4,[[0,'#30170dcc'],[1,'#30170d00']])
+ g.fillStyle=lip;g.fillRect(-8.8,-4.72,15.5,1.32)
+ if(!open){
+  guardianPolygon(g,[[-1.43,-5],[1,-5],[1,-2],[-1.43,-2]],brass,edge,.27)
+  guardianPolygon(g,[[-1.43,-5],[1,-5],[3,-6.5],[.57,-6.5]],brass,edge,.23)
+ }
+ for(const x of [-7.8,4.5]){
+  g.fillStyle='#3f1f1399';g.fillRect(x+.1,-.25,1.5,.44)
+  g.fillStyle='#ffdb91';g.fillRect(x+.1,.19,1.5,.19)
+ }
  // Recessed lock on the centre board, readable at both viewing scales.
  guardianPolygon(g,[[-2.5,-2.8],[2.2,-2.8],[2.7,-2.2],[2.7,1.9],[2.1,2.5],[-2.5,2.5],[-3,1.9],[-3,-2.2]],'#39241a',dark,.3)
  guardianPolygon(g,[[-2.3,-2.5],[1.9,-2.5],[2.3,-2.1],[2.3,1.7],[1.9,2.1],[-2.3,2.1],[-2.65,1.7],[-2.65,-2.1]],brass,edge,.22)
  g.fillStyle='#302015';g.beginPath();g.arc(-.15,-.6,.56,0,Math.PI*2);g.fill();g.fillRect(-.39,-.3,.48,1.18)
  g.strokeStyle='#f6d58e';g.lineWidth=.22;g.beginPath();g.moveTo(-2.2,-2.1);g.lineTo(1.8,-2.1);g.stroke()
+ for(const x of [-1.93,1.6])for(const y of [-1.68,1.32]){
+  g.fillStyle=dark;g.beginPath();g.arc(x,y,.29,0,Math.PI*2);g.fill()
+  g.fillStyle='#ffe5ae';g.beginPath();g.arc(x-.07,y-.09,.16,0,Math.PI*2);g.fill()
+ }
  guardianChestCache[key]=pic;return pic
 }
 function guardianGroundMark(kind,biome){
@@ -377,12 +392,14 @@ function guardianArt(g=state?.guardian){
  // Local contact and scattered stones share the ground palette. Cached
  // decals sit below the objects and never alter navigation or hit tests.
  c.drawImage(guardianGroundMark('chest',chestBiome),g.chest.x-20,g.chest.y-8,40,20)
- contactShadow(c,g.chest.x,g.chest.y+4,12,4.6)
+ contactShadow(c,g.chest.x+2,g.chest.y+4,14,5.2)
+ contactShadow(c,g.chest.x-1,g.chest.y+5.9,11,1.65)
  c.drawImage(guardianChestArt(g.claimed),g.chest.x-16,g.chest.y-18,32,28)
  if(g.claimed)return
  if(g.pack){
   const quiet=quality.value==='Low'||(typeof pilotMotion==='function'?!pilotMotion():quieterMotion.matches)||paused||end
   for(const w of g.pack.filter(w=>w.hp>0).sort((a,b)=>a.y-b.y)){
+   if(quality.value==='High')contactShadow(c,w.x+1.35,w.y+1.45,6.2,2.35)
    contactShadow(c,w.x,w.y+1,5,2)
    const face=g.approach.x<w.x?-1:1,heading=Math.abs(g.approach.y-w.y)>Math.abs(g.approach.x-w.x)?(g.approach.y<w.y?'north':'south'):'east'
    const u={i:2,skin:76+g.nation*7,nation:g.nation,o:0,face,heading}
@@ -393,6 +410,9 @@ function guardianArt(g=state?.guardian){
  }
  const pose=guardianVisualPose(g,time,quiet)
  c.drawImage(guardianGroundMark('body',bodyBiome),g.x-20,g.y-6,40,20)
+ if(quality.value==='High'){
+  c.save();c.globalAlpha=.63;contactShadow(c,g.x+4,g.y+4,23,7.8);c.restore()
+ }
  contactShadow(c,g.x,g.y+3,19,6)
  c.save();c.globalAlpha=.75
  contactShadow(c,g.x-7,g.y+3,6,2.3)

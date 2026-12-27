@@ -384,7 +384,7 @@ function rankDustSample(index,count,preset,mobile){
 function paintRankDust(u){
  const phase=Number.isFinite(u.phase)?u.phase:0,puff=((time*2.2+phase)%1+1)%1
  const x=u.x-(u.dirX??u.face)*(2+4*puff),y=u.y-(u.dirY||0)*(2+4*puff)-puff*2
- c.save();c.globalAlpha=.42*(1-puff)
+ c.save();c.globalAlpha=(u.ride>=1.5?.6:.42)*(1-puff)
  // Reuse cached soft biome material instead of a hard opaque ellipse or
  // allocating a gradient for every footstep.
  bloomSpot(c,x,y,1.9+2.7*puff,1.15+1.6*puff,geology[landAt(u.x,u.y)][2])
@@ -452,7 +452,13 @@ function drawRanks(){
  let on=picked.has(u.id)||selected==u
  if(animated&&walking&&u.moving)stepMark(u,beat)
  if(!demo&&!quiet&&walking&&rankDustSample(index,list.length,quality.value,touchPlots.matches)&&Math.abs(u.y-waterY(u.x))>10)paintRankDust(u)
- if(u.royalBoss)royalBossAura(u)
+ if(u.royalBoss){
+  royalBossAura(u)
+  if(quality.value!=='Low'){
+   contactShadow(c,u.x-4,u.y-.6,5,1.85)
+   contactShadow(c,u.x+4,u.y-.6,5,1.85)
+  }
+ }
  if(quality.value!=='Low'&&list.length<180){
   actorShadow(c,u.x,u.y+.12,z*.72,z*.25,light,layeredShadows)
  }else{

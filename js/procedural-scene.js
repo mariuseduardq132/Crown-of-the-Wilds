@@ -88,7 +88,7 @@ function prepareProceduralLava(){
  proceduralLavaPlan=frames.map(frame=>{
   const t=document.createElement('canvas');t.width=t.height=frame.width;const g=t.getContext('2d'),image=g.createImageData(t.width,t.height),d=image.data,p=frame.emissive.data
   for(let y=0;y<t.height;y++)for(let x=0;x<t.width;x++){
-   const k=(y*t.width+x)*4,r=Math.hypot((x+.5)/t.width*2-1,(y+.5)/t.height*2-1),edge=Math.max(0,Math.min(1,(1-r)*3.2));d[k]=255;d[k+1]=132;d[k+2]=58;d[k+3]=p[k]*edge*.88
+   const k=(y*t.width+x)*4,r=Math.hypot((x+.5)/t.width*2-1,(y+.5)/t.height*2-1),edge=Math.max(0,Math.min(1,(1-r)*3.2));d[k]=255;d[k+1]=69+p[k]*.55;d[k+2]=22+p[k]*.18;d[k+3]=p[k]*edge*1.14
   }
   g.putImageData(image,0,0)
   // Clip once to the same transparent art used by basalt(), before scaling.

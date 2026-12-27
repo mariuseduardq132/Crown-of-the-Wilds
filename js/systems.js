@@ -272,6 +272,17 @@ function royalFinaleTick(){
   u.royalCast=0;u.royalImpact=time+0.7;u.ability=time+Math.max(5,9-phase);pulse(u,royalBossAttacks[r.nation],royalBossColors[r.nation])
  }
 }
+// Four reusable washes. Keep the exact outer warning boundary on every tier.
+const royalWashes=new Map()
+function royalWash(tone){
+ if(!royalWashes.has(tone)){
+  const tile=document.createElement('canvas');tile.width=tile.height=256
+  const g=tile.getContext('2d'),wash=g.createRadialGradient(128,128,0,128,128,128)
+  for(const [r,a] of [[0,'18'],[.55,'09'],[.81,'22'],[.96,'70'],[1,'00']])wash.addColorStop(r,tone+a)
+  g.fillStyle=wash;g.fillRect(0,0,256,256);royalWashes.set(tone,tile)
+ }
+ return royalWashes.get(tone)
+}
 function royalBossAura(u){
  if(!u.royalBoss)return
  const tone=royalBossColors[u.nation],r=30+u.royalPhase*4,charging=u.royalCast>time,impact=u.royalImpact>time
@@ -280,11 +291,28 @@ function royalBossAura(u){
  if(charging||impact){
   const progress=charging?clamp(1-(u.royalCast-time)/1.05,0,1):clamp(1-(u.royalImpact-time)/.7,0,1)
   const radius=charging?r:Math.max(4,r*progress)
-  c.globalAlpha=charging?.5:.8*(1-progress);c.lineWidth=charging?1:2
-  c.beginPath();c.ellipse(0,0,radius,radius*.65,0,0,Math.PI*2);c.stroke()
-  c.setLineDash([2.4,2.4]);c.beginPath();c.ellipse(0,0,radius*.83,radius*.52,0,0,Math.PI*2);c.stroke();c.setLineDash([])
-  c.globalAlpha=charging?.15+.1*progress:.08;c.fillStyle=tone;c.beginPath();c.ellipse(0,0,radius,radius*.65,0,0,Math.PI*2);c.fill()
-  c.globalAlpha=charging?.75:.3;for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(Math.cos(a)*radius*.76,Math.sin(a)*radius*.50);c.lineTo(Math.cos(a)*radius,Math.sin(a)*radius*.65);c.stroke()}
+  const detailed=quality.value!=='Low',fade=charging?1:1-progress
+  c.globalAlpha=fade*(charging?.7+.3*progress:.8)
+  if(detailed)c.drawImage(royalWash(tone),-radius,-radius*.65,radius*2,radius*1.3)
+  c.beginPath();c.ellipse(0,0,radius,radius*.65,0,0,Math.PI*2)
+  if(!detailed){c.globalAlpha=.16*fade;c.fillStyle=tone;c.fill()}
+  c.globalAlpha=.84*fade;c.lineWidth=charging?.62:1.25;c.stroke()
+  if(detailed){
+   c.globalAlpha=.62*fade;c.lineWidth=.36
+   c.beginPath()
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    c.moveTo(Math.cos(a+.09)*radius*.9,Math.sin(a+.09)*radius*.585)
+    c.ellipse(0,0,radius*.9,radius*.585,0,a+.09,a+Math.PI/4-.09)
+   }
+   c.stroke()
+  }
+  c.scale(1,.65);c.fillStyle=tone;c.globalAlpha=.94*fade
+  for(let i=0;i<8;i++){
+   c.rotate(Math.PI/4)
+   const tip=radius*(.85-.035*u.royalPhase)
+   c.beginPath();c.moveTo(radius,0);c.lineTo(radius*.91,1.25);c.lineTo(tip,0);c.lineTo(radius*.91,-1.25);c.closePath();c.fill()
+  }
  }
  c.restore()
 }

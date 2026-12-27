@@ -280,7 +280,11 @@ function bridgeMasonryPixel(r,g,b,x,y,a,z){
  if(r>165&&r-g>30&&g-b>35)return [r,g,b] // amber light
  const t=Math.max(0,Math.min(1,(y-.32)/.36)),f=t*t*(3-2*t),p=bridgeMaterials[a],q=bridgeMaterials[z],m=(i,key)=>p[key][i]*(1-f)+q[key][i]*f
  const edge=Math.max(0,Math.min(1,(Math.abs(x-.5)-.12)/.28)),grain=.65+.35*Math.sin(x*109+y*113)**2,amount=(p.amount*(1-f)+q.amount*f)*(.16+.48*edge)*grain
- return [r,g,b].map((v,i)=>Math.max(0,Math.min(255,Math.round((v+m(i,'shift'))*(1-amount)+m(i,'edge')*amount))))
+ // Broken mineral deposits collect on parapets, away from the wheel path.
+ const lip=Math.max(0,1-Math.abs(Math.abs(x-.5)-.163)*25)
+ const speckle=.5+.24*Math.sin(x*174+y*57)+.16*Math.cos(y*253-x*107)+.1*Math.sin(y*531+x*621)
+ const patina=Math.min(.83,amount+lip*speckle*(p.amount*(1-f)+q.amount*f))
+ return [r,g,b].map((v,i)=>Math.max(0,Math.min(255,Math.round((v+m(i,'shift'))*(1-patina)+m(i,'edge')*patina))))
 }
 function biomeBridgeDeck(a,z){
  const size=quality.value==='High'?768:quality.value==='Medium'?512:384,key=[a,z,size].join(':');if(bridgeDeckVariants.has(key))return bridgeDeckVariants.get(key)

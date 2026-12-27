@@ -256,7 +256,11 @@ function treeGroundShadow(g,p,record=false){
  // Put the tight shadow directly beneath that material, not under the
  // padded sprite rectangle (which looks as if the tree is floating).
  g.save();const opacity=g.globalAlpha
- g.globalAlpha=opacity*.36;contactShadow(g,x+w*.12,base,w*.60,w*.15)
+ if(quality.value==='High'){
+  g.globalAlpha=opacity*.42
+  contactShadow(g,x+w*.21,base,w*.58,w*.19)
+ }
+ g.globalAlpha=opacity*.36;contactShadow(g,x+w*.12,base-w*.01,w*.60,w*.15)
  g.globalAlpha=opacity*.69;contactShadow(g,x+w*.015,base-w*.025,w*.40,w*.085)
  g.globalAlpha=opacity
  if(typeof treeFrame==='function'){const tree=treeFrame(p);if(tree)groundedContact(g,tree,x,base-w*.035,w*.54,w*.105,.67)}
@@ -306,9 +310,21 @@ function rememberWindGrass(x,y,r,p){
 function rushes(g,x,y,r,p,record=false){
  const tuft=record?rememberWindGrass(x,y,r,p):null
  g.save();g.translate(x,y);g.scale(r,r)
+ const fine=quality.value==='High'&&r>1
+ if(fine){
+  g.fillStyle=p[1]+'69';g.beginPath();g.moveTo(-.63,0);g.quadraticCurveTo(.16,-.15,.94,.08);g.quadraticCurveTo(-.12,.24,-.63,0);g.fill()
+ }
  for(let j=0;j<8;j++){
  const dx=rand()*2-1,tip=-rand()*.92-.16
  if(tuft&&(j===1||j===4||j===6))tuft.blades.push([dx,tip,j%3===0])
+ if(fine){
+  const root=(j-3.5)*.103,bend=dx*.55+root*.45+.13*Math.sin(x+j),t=tip*(.82+.2*Math.sin(y+j))
+  g.fillStyle=j%3?p[3]:p[4]
+  g.beginPath();g.moveTo(root-.09,.03);g.quadraticCurveTo(bend-.11,t*.72,dx,t);g.quadraticCurveTo(bend+.08,t*.58,root+.085,.02);g.fill()
+  g.fillStyle=j%2?p[2]+'96':p[1]+'a4'
+  g.beginPath();g.moveTo(root,0);g.quadraticCurveTo(bend,t*.68,dx,t);g.quadraticCurveTo(bend+.055,t*.67,root+.026,0);g.fill()
+  continue
+ }
  g.fillStyle=j%3?p[3]:p[4]
  g.beginPath();g.moveTo(-.22,0);g.quadraticCurveTo(dx*.4-.12,tip*.5,dx,tip);g.quadraticCurveTo(dx*.65+.12,tip*.52,.18,.1);g.closePath();g.fill()
  if(j%3===0){g.fillStyle=p[2]+'70';g.beginPath();g.moveTo(-.06,.02);g.quadraticCurveTo(dx*.51,tip*.61,dx,tip);g.quadraticCurveTo(dx*.35,tip*.51,.04,.06);g.closePath();g.fill()}
@@ -845,8 +861,9 @@ function skyPass(){
  const beat=(phase*13*.94)%1,frame=Math.floor(beat*drakeFrameCount)%drakeFrameCount
  const sx=(frame%4)*256,sy=(frame>>2)*256
  c.save();c.translate(x,y);c.scale(dir,1)
- c.globalAlpha=.22
- c.drawImage(skyShade,sx,sy,256,256,dir*8-20,19,40,25)
+ const lift=Math.sin(beat*2*Math.PI)
+ c.globalAlpha=.33-.024*lift
+ c.drawImage(skyShade,sx,sy,256,256,dir*8-20,18+lift*.65,40,25)
  c.globalAlpha=.97
  c.drawImage(skyFlight,sx,sy,256,256,-23,-29,46,46)
  // Optional achievements hook receives the exact actually painted crop.

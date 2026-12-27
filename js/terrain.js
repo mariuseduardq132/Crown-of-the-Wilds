@@ -1219,8 +1219,18 @@ function river(g){
  if(r<.76){
  let side=rand()<.5?1:-1,d=side*(lakeWidth(x)+5+rand()*3.2)
  const dry=dryBankStoneY(x,y+d,1.4,side),stone=geology[subduedBiomeAt(x,dry)]
- g.fillStyle=stone[i%5===0?2:i%3===0?1:0]+'92'
- g.beginPath();g.ellipse(x,dry,.28+rand()*1.1,.2+rand()*.65,Math.sin(i*3.9),0,7);g.fill()
+ const rx=.28+rand()*1.1,ry=.2+rand()*.65,tilt=Math.sin(i*3.9)
+ if(quality.value==='High'&&rx>.65){
+  // Keep the dry footprint and the same two RNG draws. Wet shale has a dark
+  // underside and a broken sunlit lip, not a row of opaque circles.
+  g.save();g.translate(x,dry);g.rotate(tilt*.45);g.scale(rx,ry)
+  g.fillStyle=stone[1]+'ad';g.beginPath();g.moveTo(-.96,.1);g.lineTo(-.41,-.63);g.lineTo(.3,-.77);g.lineTo(.94,.06);g.lineTo(.42,.65);g.lineTo(-.51,.53);g.fill()
+  g.fillStyle=stone[2]+'98';g.beginPath();g.moveTo(-.91,.08);g.lineTo(-.41,-.63);g.lineTo(.3,-.77);g.lineTo(.56,-.3);g.lineTo(-.28,-.06);g.fill()
+  g.restore()
+ }else{
+  g.fillStyle=stone[i%5===0?2:i%3===0?1:0]+'92'
+  g.beginPath();g.ellipse(x,dry,rx,ry,tilt,0,7);g.fill()
+ }
  }else{
  let d=(rand()-.5)*(8+2*lakeWidth(x)),len=rand()*6+.6
  g.beginPath();g.moveTo(x,y+d);g.lineTo(x+len,waterY(x+len)+d)
@@ -1234,9 +1244,9 @@ function river(g){
  const bank=y+side*(lakeWidth(x)+6+rand()*2)
  const size=1.1+rand()*1.8
  if(quality.value==='High'){
-  g.fillStyle='#15384055';g.beginPath()
+  g.fillStyle='#1538402c';g.beginPath()
   g.ellipse(x+.7,bank-side*1.1,size*1.6,size*.6,0,0,7);g.fill()
-  g.strokeStyle='#cff9df9c';g.lineWidth=.36
+  g.strokeStyle='#cff9df58';g.lineWidth=.27
   g.beginPath();g.ellipse(x,bank-side*1.4,size*1.6,size*.56,0,side>0?3.4:.3,side>0?6:2.9);g.stroke()
  }
  const dry=dryBankStoneY(x,bank,size,side),realm=subduedBiomeAt(x,dry)
@@ -1244,7 +1254,7 @@ function river(g){
  const sub=size*.52,sx=x+size*1.3,sy=dryBankStoneY(sx,dry+.35,sub,side)
  rock(g,sx,sy,sub,geology[subduedBiomeAt(sx,sy)])
  if(!onRoadAt(x,dry+side*3))rushes(g,x-1,dry+side*1.3,size*1.45,geology[realm])
- g.strokeStyle='#d5fff3bb';g.lineWidth=.42
+ g.strokeStyle='#d5fff377';g.lineWidth=.32
  g.beginPath();g.moveTo(x-3,y+side*(4+lakeWidth(x-3)))
  g.quadraticCurveTo(x,y+side*(2.7+lakeWidth(x)),x+4,waterY(x+4)+side*(4.2+lakeWidth(x+4)));g.stroke()
  }

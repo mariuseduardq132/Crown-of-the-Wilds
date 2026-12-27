@@ -97,6 +97,7 @@ function house(a,id){
  sel=nodes.indexOf(a);selectUnits(list);casting=false;mode='Recruit';dirty=true;ui()
 }
 function enter(u,a){
+ haltRide(u)
  u.pace=0;u.rest=0;u.post=null;u.x=a.x;u.y=a.y;u.inside=nodes.indexOf(a);u.dest=null;u.home=a;u.company=0;u.path=[];u.retreat=false;u.reinforce=false;u.moving=false
 }
 // Road formations overlap in depth instead of increasing their footprint indefinitely.
@@ -215,6 +216,25 @@ function sendFormation(dest,site){
  marchUnits(expandSquads(selection()),target);selectUnits([]);dirty=true;ui()
  return true
 }
+function riding(u){
+ return u.role===2&&typeof wildsNative==='function'&&wildsNative(u)&&!!wildsMountedMarch[u.nation]
+}
+function haltRide(u){
+ if(u.ride){u.ride=0;u.dashUntil=0}
+}
+function rideFactor(u){
+ if(!u.ride||!riding(u)||u.frozen>time||u.slow>0||!Number.isFinite(u.ride)||u.ride>2||u.ride<0)return 1
+ return u.dashUntil>time&&u.dashUntil<=time+.46?1.55:1+.1*u.ride
+}
+// Measure forward travel after collision resolution. Times use the battle clock.
+function advanceRide(u,forward,dt){
+ if(!riding(u))return
+ if(forward<dt*3||u.frozen>time||u.slow>0){haltRide(u);return}
+ u.ride=Math.min(2,(Number.isFinite(u.ride)&&u.ride>=0?u.ride:0)+dt)
+ if(u.ride===2&&!(u.dashReady>time&&u.dashReady<=time+8.01)){
+  u.dashUntil=time+.45;u.dashReady=time+8
+ }
+}
 function updateRanks(dt){
  rowsById.clear()
  for(let v of field)if(formations.has(v.company)){
@@ -230,8 +250,13 @@ function updateRanks(dt){
  const river=Math.abs(f.y-waterY(f.x)),choke=river<42||forest[indexAt(f)]
  if((f.path.length||f.roadStop)&&f.road)cols=Math.min(cols,stance===2?2:3)
  else if(choke)cols=Math.min(cols,2)
- let speed=Infinity
- for(const u of unitsHere)speed=Math.min(speed,u.speed*(u.stance===1?.8:1)*(u.haste>time?1.5:1))
+ let speed=Infinity,bonus=0
+ for(const u of unitsHere){
+  bonus+=rideFactor(u)-1
+  speed=Math.min(speed,u.speed*(u.stance===1?.8:1)*(u.haste>time?1.5:1))
+ }
+ // A brief wait for a marching slot must not brake the whole column.
+ if(bonus&&unitsHere.every(riding))speed*=1+bonus/n
  let dz=speed*dt*marchRate*.88*(typeof seasonSpeed==="function"?seasonSpeed():1)
  // A marching squad waits at contact. Soldiers behind it still close ranks.
  if(f.path.length&&unitsHere.length>1&&unitsHere.every(u=>u.squad===unitsHere[0].squad)&&
@@ -376,6 +401,13 @@ function separate(dt){
  occupyBin(u,u.x,u.y)
  // Drive the gait with accepted movement, so collision stops do not slide.
  const travel=Math.hypot(u.x-u.safeX,u.y-u.safeY)
+ if(riding(u)){
+  const dx=u.wantX-u.safeX,dy=u.wantY-u.safeY
+  const forward=((u.x-u.safeX)*dx+(u.y-u.safeY)*dy)/(Math.hypot(dx,dy)||1)
+  const slotWait=!dx&&!dy&&formations.get(u.company)?.path.length&&!(u.frozen>time||u.slow>0)
+  if(forward>=dt*3)u.rideStep=time
+  if(!slotWait||!(time-u.rideStep<.19&&time>=u.rideStep))advanceRide(u,forward,dt)
+ }
  u.moving=travel>.015
  if(u.moving&&!(time-u.lastAttack<.22||u.aimTime===time&&u.cd<=.2))faceAlong(u,u.x-u.safeX,u.y-u.safeY,dt)
  const stride=u.speed>=40?11:9
@@ -389,7 +421,7 @@ function soldierStep(u,dt){
  if(!p)return
  let d=dist(u,p)
  if(d<.1){u.path.shift();return}
- let t=Math.min(1,u.speed*dt*marchRate*(formations.has(u.company)?1+.28*(u.catchup||0):1)*(typeof seasonSpeed==="function"?seasonSpeed():1)*(u.stance===1?.8:1)*(u.haste>time?1.55:1)*(u.slow>0?.48:1)/d)
+ let t=Math.min(1,u.speed*rideFactor(u)*dt*marchRate*(formations.has(u.company)?1+.28*(u.catchup||0):1)*(typeof seasonSpeed==="function"?seasonSpeed():1)*(u.stance===1?.8:1)*(u.haste>time?1.55:1)*(u.slow>0?.48:1)/d)
  let x=u.x+(p.x-u.x)*t,y=u.y+(p.y-u.y)*t
  if(blocked[indexAt({x,y})]){
  if(!(u.routeAfter>time)){
