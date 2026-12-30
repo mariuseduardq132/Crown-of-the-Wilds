@@ -1,0 +1,19 @@
+name: Verify Crown 035 WebKit cache and player entry
+on:
+  push:
+    branches: ['codita/verify-035-cache']
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 85fbb2384a7cdc2be38eb98e902133cb1a484499
+      - run: test "$(git rev-parse HEAD^{tree})" = "2928686ab09895d131d9b3cc3a8b05c54fa092bc"
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps webkit
+      - run: python tests/mobile-webkit-update.py
+      - run: ENGINE=webkit python tests/start-name-browser.py
