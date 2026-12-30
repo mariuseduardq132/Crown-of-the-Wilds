@@ -48,10 +48,17 @@ with sync_playwright() as pw:
    assert result['legacy']==2 and result['balance']==3,result
    if out and f==0:p.screenshot(path=str(Path(out)/f'roster-{width}.png'))
    print('PASS',width,result,flush=True)
+  p.wait_for_function('()=>marchArt[0].naturalWidth>0')
   for foe in [0,1]:
    boss=p.evaluate("""foe=>{seed=12;session='Story';faction=3;route=[3,...Array(24).fill(foe)];battle(1);run=false;if(team.some(u=>u.boss))throw Error('intermediate base level boss should wait for finale');progress[3]=12;battle(13);run=false;const u=team.find(u=>u.boss);
     if(!u||u.skin!==nationalSkin(foe,2)||u.i!==[0,2][foe]||u.max!==84||Math.abs(u.atk-7.94)>.001||u.speed!==14)throw Error('wrong warden profile');
-    const old={...u};delete old.skin;const oldArt=miniature(old,76).toDataURL();const currentArt=miniature(u,76).toDataURL();
+    // A named warden uses its dedicated atlas even without a legacy skin.
+    // Compare against the generic combat role, not a second named warden.
+    const design=bossVisual(u);
+    if(!design||design.source[0]!==0||design.source[1]!==[2,5][foe])throw Error('wrong named art');
+    const old={...u,boss:false};delete old.skin;const oldArt=miniature(old,76).toDataURL();const currentArt=miniature(u,76).toDataURL();
+    const legacy={...u};delete legacy.skin;
+    if(miniature(legacy,76).toDataURL()!==currentArt)throw Error('lost named warden art on legacy save');
     return {title:u.title,skin:u.skin,different:oldArt!==currentArt,role:u.i}
    }""",foe)
    assert boss['different'],boss

@@ -58,6 +58,10 @@ with sync_playwright() as pw:
       if(stock[0]>=520&&a.tier<3)buyTier(a,stock,0)
       if(stock[0]>=220&&emptySlot(a)&&squadCount()>=squadLimit()){charge(plotCosts[5]);placeBuilding(a,5,emptySlot(a))}
       for(let k=0;k<4&&squadCount()<squadLimit();k++){if(a.castle&&stock[0]>=120&&k%2===0)levy(1);else if(a.tier>=2&&stock[0]>=180)levy(2);else if(a.castle&&stock[0]>=120&&k%2)levy(1);else if(a.tower)recruit(5);else levy(0)}
+      if(f===3&&time>=readyAt&&stock[1]>=NATIONAL_MANA){
+       const visible=team.find(u=>u.o>1&&seen(u)&&nationalIsOrdinary(u)&&team.some(v=>v.o===1&&dist(v,u)<65));
+       if(visible)cast({x:visible.x,y:visible.y});
+      }
       const army=team.filter(u=>u.o===1&&u.hp>0&&!nodes[u.inside]?.rebuilding&&u.dest!==target);marchUnits(army,target)
      }
      for(let i=0;i<60&&!end;i++)tick(.05)
