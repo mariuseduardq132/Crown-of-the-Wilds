@@ -956,7 +956,10 @@ function paintNamedBossPose(g,u,im,x,y,z,pose,walking,pace,wind,thrust,design=bo
  if(scorpion!==null){drawAuthoredBossCell(g,authoredAtlas(authoredScorpionSheet(axis)),axis,scorpion,x,y,z,axis===2?217/228:axis===3?219/228:anchor);return}
 
 
- const frame=bossAnimFrame(im,design,axis,key),pad=(frame.bossPad||0)*z/im.width
+ // Low uses only the resident miniature and the bounded rigid cache.
+ const local=quality.value==='Low'&&walking&&u.boss&&pace>.05?
+  bossPoseKey(u,pose,walking,pace,wind,thrust,'Medium',time):null
+ const frame=bossAnimFrame(im,design,axis,local?.[0]==='walk'?local:key),pad=(frame.bossPad||0)*z/im.width
  g.drawImage(frame,x-z*.5-pad,y-z*(im.contact?(design.id===2?216:220)/228:anchor)-pad,z+2*pad,z+2*pad)
 }
 function miniature(u,size=76,role=classOf(u),nativeArt=hasWildsArt(u)){
@@ -1161,7 +1164,8 @@ function drawRanks(){
  const rigid=typeof horseActor==='function'&&horseActor(u)&&wildsNative(u)
  const height=rigid?z:z-Math.abs(step)*.42
  const top=grounded?y-height*(im.footAnchor??1):y-z
- c.drawImage(im,x-z/2+(rigid?0:step*.18),top,z,height)
+ if(step&&nativeArt&&!u.engine)budgetStep(im,x-z/2,grounded?y-z*(im.footAnchor??1):y-z,z,step)
+ else c.drawImage(im,x-z/2+(rigid?0:step*.18),top,z,height)
  }else drawFighter(u,im,x,y,z,role,walking&&!pose.quiet,running,beat,thrust,wind,pace,rise,pose,nativeArt)
  drawn++;c.globalAlpha=1
  if((u.hp<u.max||on||u.boss)&&u.id!==hudBoss){

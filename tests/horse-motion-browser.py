@@ -93,7 +93,7 @@ with sync_playwright() as pw:
      if(render(3)[0]!==render(12)[0])throw Error('freeze')
      u.frozen=0
      quality.value='Low'
-     if(render(3)[0]!==render(12)[0])throw Error('Low')
+     if(render(3)[0]===render(12)[0]||render(3,true)[0]!==render(12,true)[0])throw Error('Low')
      quality.value='High'
      if(render(4)[0]!==frames[4][0])throw Error('resume')
      if(h==='east'&&render(0,false,1)[0]===render(0,false,0,1)[0])throw Error('no action')
