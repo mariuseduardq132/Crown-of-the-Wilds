@@ -1,0 +1,33 @@
+name: Crown 035 supplemental Chromium checks
+on:
+  push:
+    branches: ['codita/verify-035-balance']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: git diff --exit-code 85fbb2384a7cdc2be38eb98e902133cb1a484499 HEAD -- . ':!tests/campaign-balance-browser.py' ':!.github/workflows/verify035.yml'
+      - run: node build/mobile.cjs && node tests/check-032.cjs
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - if: matrix.group == 4
+        run: |
+          python tests/campaign-balance-browser.py
+          python tests/livestock-relief-browser.py
+          python tests/ember-browser.py
+          python tests/dragon-layer-browser.py
+          python tests/lake-natural-browser.py
+          python tests/expanded-motion-browser.py
+          python tests/authored-human-swordsman-browser.py
