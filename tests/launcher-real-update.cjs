@@ -9,7 +9,13 @@ const from='0.33.34',to='0.33.35'
 assert.equal(process.platform,'win32')
 assert.equal(process.env.GITHUB_ACTIONS,'true','Run only in disposable CI')
 const game=path.resolve(process.env.PACKAGED_GAME||''),runner=path.resolve(process.env.RUNNER_TEMP||'')
-assert(game.toLowerCase().startsWith(runner.toLowerCase()+path.sep)&&path.basename(game)==='Crown of the Wilds.exe')
+const scope=process.env.QA_SCOPE
+if(scope){
+ assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted')
+ assert(['allusers','currentuser'].includes(scope))
+ const target=scope==='allusers'?path.join(process.env.ProgramFiles,'Crown of the Wilds'):path.join(runner,'WildsLauncherQA')
+ assert.equal(game,path.join(target,'Crown of the Wilds.exe'))
+}else assert(game.toLowerCase().startsWith(runner.toLowerCase()+path.sep)&&path.basename(game)==='Crown of the Wilds.exe')
 const release=path.resolve(process.env.TEST_RELEASE_DIR||'')
 assert(release.toLowerCase().startsWith(runner.toLowerCase()+path.sep))
 const installer='Crown-Setup-'+to+'-x64.exe',manifest=fs.readFileSync(path.join(release,'latest.yml'),'utf8')
@@ -32,6 +38,20 @@ const server=http.createServer((req,res)=>{
  fs.createReadStream(file,{start,end}).pipe(res)
 })
 function ps(script){return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{env:{...process.env,CROWN_QA_GAME:game},encoding:'utf8',timeout:20000}).trim()}
+function verifyScope(version){
+ if(!scope)return
+ const registration=ps(String.raw`
+ foreach($h in 'HKLM','HKCU'){
+  foreach($key in 'Software\Microsoft\Windows\CurrentVersion\Uninstall','Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'){
+   Get-ItemProperty -Path ("$($h):\$key\*") -ErrorAction SilentlyContinue |
+    Where-Object { $_.DisplayName -like 'Crown of the Wilds*' } |
+    ForEach-Object { "$h $($_.DisplayVersion)" }
+  }
+ }
+ exit 0`)
+ assert.equal(registration,(scope==='allusers'?'HKLM':'HKCU')+' '+version)
+ console.log('PASS install scope',registration,game)
+}
 const running=()=>ps("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $env:CROWN_QA_GAME -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.ProcessId }").split(/\s+/).filter(Boolean).map(Number)
 const installedVersion=()=>ps("(Get-Item -LiteralPath $env:CROWN_QA_GAME).VersionInfo.ProductVersion")
 async function waitUntil(check,ms=180000){
@@ -59,6 +79,7 @@ async function waitForStatus(w,accepted,ms){
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   const url='http://127.0.0.1:'+server.address().port+'/'
+  verifyScope(from)
   mark('launch installed fixture')
   app=await _electron.launch({executablePath:game,timeout:60000})
   mark('wait for initial window and home')
@@ -72,6 +93,17 @@ async function waitForStatus(w,accepted,ms){
   profilePath=await app.evaluate(({app,dialog},url)=>{
    const req=process.getBuiltinModule('module').createRequire(app.getAppPath()+'/desktop/main.cjs')
    const up=req('electron-updater').autoUpdater,original=up.setFeedURL.bind(up)
+   // Observe the real NSIS launch without changing its executable or flags.
+   if(process.env.QA_SCOPE){
+    const spawn=up.spawnLog.bind(up)
+    up.spawnLog=(file,args,...rest)=>{
+     if(args.includes('--updated')){
+      const flags=['--updated','/S','--force-run'].filter(flag=>args.includes(flag))
+      process.getBuiltinModule('fs').writeFileSync(process.env.TEST_RELEASE_DIR+'/flags.json',JSON.stringify(flags))
+     }
+     return spawn(file,args,...rest)
+    }
+   }
    globalThis.qaVerifiedDownload=null
    up.setFeedURL=()=>original({provider:'generic',url,useMultipleRangeRequest:false})
    up.on('update-downloaded',info=>{globalThis.qaVerifiedDownload={version:info.version,file:info.downloadedFile}})
@@ -117,8 +149,13 @@ async function waitForStatus(w,accepted,ms){
   await Promise.race([exit,delay(45000).then(()=>{throw Error('Old app did not exit after update')} )])
   app=null
   mark('wait for same path update and automatic restart')
+  if(scope){
+   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(release,'flags.json'),'utf8')),['--updated','/S','--force-run'])
+   console.log('PASS observed silent NSIS invocation')
+  }
   await waitUntil(()=>installedVersion().startsWith(to)&&running().some(pid=>pid!==oldPid)&&!fs.existsSync(path.join(profilePath,'pending.json')))
   assert.equal(JSON.parse(fs.readFileSync(path.join(profilePath,'before-update.json'),'utf8'))['wilds.qa.silent-update'],'preserved')
+  verifyScope(to)
   console.log('PASS real updater applied automatically and silently at same path and restarted without install click',from,to)
   // Close the restarted CI instance by its exact test executable path, then
   // re-open under Playwright to inspect the actual retained browser profile.

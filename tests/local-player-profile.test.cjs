@@ -4,3 +4,13 @@ test('local profile creates safe bounded defaults and never reads malformed reco
 test('clock counts consecutive visible active frames only, no paused, background or suspended intervals',()=>{const result=run(`(()=>{const p={ms:0},c=profileClock(p);for(const [t,a] of [[0,false],[100,true],[250,true],[330,false],[1030,false],[1150,true],[1400,true],[1450,true],[5000,true],[5300,true]])c.sample(t,a);c.reset();c.sample(100000,true);c.sample(100100,true);return p.ms})()`);assert.equal(result,850)})
 test('clock refuses backwards jumps and keeps fractional milliseconds',()=>{assert.equal(run(`(()=>{const p={ms:9},c=profileClock(p);c.sample(0,true);c.sample(.5,true);c.sample(1,true);c.sample(-100,true);c.sample(-99,true);return p.ms})()`),11)})
 test('the profile is local, independent of campaign purchase/storage and speed',()=>{assert.doesNotMatch(src,/\b(fetch|XMLHttpRequest|sendBeacon)\b/);assert.doesNotMatch(src,/\b(rate|campaignStore|medals)\b/);assert.match(src,/!game.hidden&&!game.inert&&!document.hidden&&run&&!paused&&!end/);assert.match(src,/addEventListener\('visibilitychange'/)})
+test('only an unconfirmed generated placeholder or invalid name needs a first start prompt',()=>{
+ const read=value=>run('readPlayerProfile('+JSON.stringify(JSON.stringify(value))+',()=>0)')
+ assert.equal(read({name:'Player-2345',welcomed:false}).welcomed,false)
+ assert.equal(read({name:'Player-2345',welcomed:true}).welcomed,true)
+ assert.equal(read({name:'  \u200b',welcomed:true}).welcomed,false)
+ const legacy=read({name:' Runa ',ms:8912})
+ assert.equal(legacy.name,'Runa')
+ assert.equal(legacy.ms,8912)
+ assert.equal(legacy.welcomed,true)
+})

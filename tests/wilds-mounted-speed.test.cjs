@@ -10,7 +10,7 @@ function marchTest(f,role,tier,side=1){
  setup(f,0);const source=nodes[state.origin], target=nodes.filter(a=>a!==source&&a.o===1).sort((a,b)=>paths[nodes.indexOf(source)][nodes.indexOf(b)].d-paths[nodes.indexOf(source)][nodes.indexOf(a)].d)[0]
  if(!target)throw Error('No allied route')
  const length=paths[nodes.indexOf(source)][nodes.indexOf(target)].d
- source.tier=tier;sel=nodes.indexOf(source);const prior=team.length
+ source.tier=tier;sel=nodes.indexOf(source);stock[0]=priceAt(role,true,source);const prior=team.length
  levy(role);const group=team.slice(prior)
  if(group.length!==realmCompanySize(f,role))throw Error('Recruit failed')
  const speed=group[0].speed
@@ -63,5 +63,27 @@ test('in-progress native mounts with exact legacy pace migrate once; unrelated o
   assert.equal(h.migrate({...before},'Custom Battle').speed,old)
   assert.equal(h.migrate({...before,boss:true}).speed,old)
   assert.equal(h.migrate({...before,guard:false}).speed,old)
+ }
+})
+test('mounted momentum uses accepted steps, survives JSON and respects control effects on both sides',()=>{
+ const m=new Function("let time=0,session='Story',supportRole=4;"+part('nations','const nationalSkin','function mountedMarchSpeed')+part('nations','function wildsNative','function troopTitle')+part('army','function riding','function updateRanks')+';return {advanceRide,rideFactor,haltRide,tick(){time+=.05}}')()
+ for(const nation of [0,2,3])for(const o of [1,2]){
+  let u={o,nation,role:2,guard:true,skin:20+nation*3}
+  const step=()=>{m.tick();m.advanceRide(u,1.5,.05);return m.rideFactor(u)}
+  assert.equal(m.rideFactor(u),1)
+  for(let i=0;i<20;i++)step()
+  assert(Math.abs(m.rideFactor(u)-1.1)<1e-6)
+  for(let i=0;i<21;i++)step()
+  u=JSON.parse(JSON.stringify(u));assert.equal(m.rideFactor(u),1.55)
+  m.advanceRide(u,0,.05);assert.equal(m.rideFactor(u),1)
+  for(let i=0;i<50;i++)step()
+  assert.equal(m.rideFactor(u),1.2)
+  u.frozen=10000;assert.equal(step(),1);u.frozen=0;u.slow=.5;assert.equal(step(),1);u.slow=0
+  for(let i=0;i<111;i++)step()
+  assert.equal(m.rideFactor(u),1.55)
+  m.haltRide(u);assert.equal(m.rideFactor(u),1)
+  for(const extra of [{boss:true},{nation:1,skin:23},{role:1},{skin:130},{engine:true}]){
+   const v={...u,...extra,ride:2};assert.equal(m.rideFactor(v),1)
+  }
  }
 })

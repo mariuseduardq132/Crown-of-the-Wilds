@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -13,7 +14,7 @@ with sync_playwright() as pw:
  errors=[]
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
  t.goto('http://127.0.0.1:%s/'%s.server_port)
- t.click('#start')
+ start_campaign(t)
  for f,side,foe,name in [(0,0,1,'The Frozen Threat'),(1,1,0,'The Northern Invasion'),(2,3,3,'Shadows in the Sand'),(3,2,2,'The Desert Revenge')]:
   t.evaluate("""([f,i])=>{
     menuMotion.value='off';faction=f

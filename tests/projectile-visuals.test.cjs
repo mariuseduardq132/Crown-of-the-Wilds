@@ -17,3 +17,26 @@ test('ranged flight draws one cached high contrast stamp, exact impact phase sta
 test('reduced-motion and Low modes retain readable essential projectiles while removing decorative work',()=>{const quiet=harness('High',true,false);quiet.ctx.f=effect(true,false,false,.12);quiet.run('strikeArt(f)');assert.equal(quiet.calls.filter(v=>v[0]==='field'&&v[1]==='draw').length,1);assert.equal(quiet.calls.filter(v=>v[0]==='field'&&v[1]==='line').length,0);quiet.calls.length=0;quiet.ctx.f=effect(true,false,false,.23);quiet.run('strikeArt(f)');assert.ok(quiet.calls.some(v=>v[0]==='field'&&v[1]==='arc'));assert.ok(!quiet.calls.some(v=>v[1]==='bloom'));const low=harness('Low');low.ctx.f=effect();low.run('strikeArt(f)');assert.ok(low.calls.some(v=>v[0]==='field'&&v[1]==='draw'));assert.ok(low.calls.filter(v=>v[0]==='field'&&v[1]==='line').length<=1)})
 test('magic, siege and melee use distinct bounded visual paths and stamp cache cannot grow unbounded',()=>{const H=harness();for(const [arrow,engine] of [[false,false],[false,true]]){H.ctx.f=effect(true,arrow,engine,.1);H.calls.length=0;H.run('strikeArt(f)');assert.ok(H.calls.some(v=>v[0]==='field'&&v[1]==='draw'));assert.equal(H.saves(),0)}H.ctx.f=effect(false,false,false,.1);H.calls.length=0;H.run('strikeArt(f)');assert.ok(!H.calls.some(v=>v[0]==='field'&&v[1]==='draw'));assert.ok(H.calls.some(v=>v[0]==='field'&&v[1]==='arc'));assert.equal(H.saves(),0);H.run("for(let i=0;i<40;i++)projectileStamp('arrow','#'+(i*10097).toString(16).padStart(6,'0')); ");assert.equal(H.run('projectileFrames.size'),24);assert.ok(H.run('projectileVisualScale(.65)')<=1.32);assert.ok(H.run('projectileVisualScale(2)')<=H.run('projectileVisualScale(1)'))})
 test('offscreen projectiles do not allocate stamps or draw geometry',()=>{const H=harness();H.ctx.lightVisible=()=>false;H.ctx.f=effect();H.run('strikeArt(f)');assert.equal(H.created(),0);assert.equal(H.calls.length,0);assert.equal(H.saves(),0)})
+test('resolved strikes show contact on the HP tick, with no delayed second impact or pool leakage',()=>{
+ for(const [preset,motion] of [['High',true],['Low',true],['High',false]]){
+  const h=harness(preset,false,motion)
+  h.run(sound.slice(sound.indexOf('const pool='),sound.indexOf('function weather()')))
+  for(const [arrow,engine] of [[true,false],[false,true],[false,false]]){
+   h.ctx.arrow=arrow;h.ctx.engine=engine
+   h.run("ray(10,40,60,40,'#ffffff',true,arrow,engine,'arrow',true)")
+   const f=h.ctx.fx.pop()
+   assert.equal(f.flight,0)
+   h.ctx.f=f
+   const hits=[]
+   h.ctx.projectileImpact=(_g,_f,x,y,r)=>hits.push([x,y,r])
+   h.run('strikeArt(f)')
+   assert.deepEqual(hits,[[60,arrow?35:34,0]])
+   f.ttl=f.duration*.25;h.run('strikeArt(f)')
+   assert.ok(Math.abs(hits[1][2]-.75)<1e-6)
+   f.ttl=0;h.run('strikeArt(f)');assert.equal(hits.length,2)
+   h.run("ray(10,40,60,40,'#ffffff',true,true)")
+   const reused=h.ctx.fx.pop()
+   assert.equal(reused,f);assert.equal(reused.flight,.18);reused.ttl=0
+  }
+ }
+})

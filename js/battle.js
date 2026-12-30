@@ -20,6 +20,9 @@ function begin(resumeSaved=false){
  for(let a of nodes)Object.assign(a,{plots:Array(parcelCount(a)).fill(-1),build:-1,tier:1,cap:a.castle?48:a.tower?32:24});prepareSiege();worldStart(resumeSaved);if(typeof freezeWaterClimate==='function')freezeWaterClimate();layoutPlots();spawnGuardian();for(const a of nodes)a.n=a.cap
  if(session==='Tutorial')resetLesson()
  stageTerrain()
+ // A fresh battlefield is live immediately; the frame loop still suspends
+ // during map loading, menus and modal pauses. Training waits for its lesson.
+ run=!resumeSaved&&session!=='Tutorial'
  ui()
 }
 function stats(i,o=1){
@@ -36,7 +39,9 @@ function order(u,b){
 }
 function readyStrike(u,t){
  if(u.o===t.o)return
- u.aimTime=time
+ // Snapshot the numeric clock. In Chromium 133 a direct store of the global
+ // into these actor fields tracked subsequent ticks during repeated aim.
+ u.aimTime=time+0
  const d=dist(u,t)||1
  u.aimX=(t.x-u.x)/d;u.aimY=(t.y-u.y)/d
  if(u.cd<=.2)faceAlong(u,u.aimX,u.aimY)
@@ -52,14 +57,15 @@ function siegeSplash(u,t,damage){
 }
 function strike(u,t){
  if(u.o===t.o)return
- u.lastAttack=time;combatUntil=time+7;cue(u.engine?'siege':u.range>22?classOf(u)===1?'arrow':'spell-hit':'melee');u.cd=(u.engine?2.45:u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));faceAlong(u,t.x-u.x,t.y-u.y)
+ const role=classOf(u),impactStyle=typeof combatCueFamily==='function'?combatCueFamily(u,t,role,t.hp!=null?classOf(t):-1):u.engine?'siege':u.range>22?role===1?'arrow':'spell-hit':'melee'
+ u.lastAttack=time+0;combatUntil=time+7;if(typeof seen!=='function'||seen(u)||seen(t))cue(impactStyle);u.cd=(u.engine?2.45:u.haste>time?.52:u.skin==16?1.14:.91)*(.92+.15*Math.abs(Math.sin(u.phase)));faceAlong(u,t.x-u.x,t.y-u.y)
  let damage=damageOf(u,t)
  nationalStrike(u,t,damage)
  if(u.engine)siegeSplash(u,t,damage)
  if(!t.ruin)experience(u,t.hp==null?1:damage>=t.hp?5:2)
  const angle=Math.atan2(u.y-t.y,u.x-t.x)
  const radius=t.castle==null?0:t.castle?19:t.tower?9:13
- ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),u.engine?tones[u.nation]:['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22,classOf(u)===1,u.engine)
+ ray(u.x,u.y,t.x+radius*Math.cos(angle),t.y+radius*.42*Math.sin(angle),u.engine?tones[u.nation]:['#55eace','#c79552','#78ccff','#c79552','#a9f665','#d699ff','#ff732f'][u.i]||colors[u.o],u.range>22,role===1,u.engine,impactStyle,true)
  if(t.hp!=null){if(team.length<65&&quality.value=="High")pulse(t,"−"+Math.round(damage),"#ffda89");t.hp-=damage;t.hit=.15}
  else{
  const guard=defenders(t)[0]
@@ -94,7 +100,7 @@ function tick(dt){
  if(end)return
  gateQueue.clear()
  time+=dt
- // Only advance existing visuals. A new volley starts at the shooter.
+ // Only advance existing visuals. New contact feedback begins at age zero.
  if(fx.length)fx=fx.filter(f=>(f.ttl-=dt)>0)
  for(let a of nodes)if(a.o){
 
@@ -150,6 +156,19 @@ function tick(dt){
  team=team.filter(u=>u.hp>0)
  if(state.royal?.status===1&&typeof royalFinaleTick==='function')royalFinaleTick()
  if(selected&&!team.includes(selected)){selectUnits(team.filter(v=>picked.has(v.id)));dirty=true}
+ if(state.challenge?.kind==='ember'){
+  const q=state.challenge,phase=q.phase,round=q.round,outcome=emberTick(q,dt)
+  if(outcome!==null)finish(outcome)
+  else if(q.phase!==phase||q.round!==round||time-stampUI>.1||dirty)ui()
+  return
+ }
+ if(state.challenge?.kind==='escort'){
+  const result=escortChallengeTick(dt)
+  if(result!==null)finish(result)
+  else if(time-stampUI>.15||dirty)ui()
+  return
+ }
+ if(state.challenge?.kind==='defense'){const outcome=defenseChallengeOutcome();if(outcome!==null){finish(outcome);return}if(time-stampUI>.15||dirty)ui();return}
  if(waveMode()){if(!owned().length)finish(false);else if(session=='Survival'&&state.wave>=8&&!team.some(u=>u.o==2))finish(true);if(time-stampUI>.15||dirty)ui();return}
  if(nodes.length&&nodes.every(a=>a.o===1&&!a.ruin)&&(typeof royalVictoryAllowed!=='function'||royalVictoryAllowed())){finish(true);return}
  if(!owned().length&&!team.some(u=>u.o===1))finish(false)

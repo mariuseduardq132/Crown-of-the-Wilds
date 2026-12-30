@@ -1,0 +1,168 @@
+name: Crown 0.33.35 test only
+on:
+  push:
+    branches: ['codita/test035']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: node build/mobile.cjs && node tests/check-032.cjs && git diff --exit-code -- sw.js mobile/version.js
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/mounted-dash-browser.py
+      - run: ENGINE=${{ matrix.engine }} python tests/settings-scroll-browser.py
+      - run: python tests/feature-browser-qa.py ${{ matrix.engine }}
+      - run: python tests/resource-hud-browser.py ${{ matrix.engine }}
+      - run: python tests/recruit-browser.py ${{ matrix.engine }}
+      - run: python tests/audio-browser.py ${{ matrix.engine }}
+      - run: python tests/menu-motion-browser.py ${{ matrix.engine }}
+      - run: python tests/audit-ui-browser.py ${{ matrix.engine }}
+      - run: python tests/launcher-auto-browser.py ${{ matrix.engine }}
+      - run: python tests/story-page-turn-browser.py ${{ matrix.engine }}
+      - run: python tests/far-shores-atlas-browser.py ${{ matrix.engine }}
+      - run: python tests/procedural-browser.py ${{ matrix.engine }}
+      - run: python tests/visual-identity-browser.py ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/owner-preview-browser.py
+      - run: python tests/effective-motion-browser.py ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/profile-icons-browser.py
+      - run: python tests/national-abilities-browser.py ${{ matrix.engine }}
+      - run: ENGINE=${{ matrix.engine }} python tests/local-achievements-browser.py
+      - if: matrix.engine == 'chromium'
+        run: |
+          python tests/retired-guild-browser.py
+          python tests/horse-motion-browser.py
+          python tests/neutral-guardians-browser.py
+          python tests/explicit-road-orders-browser.py
+          python tests/campaign-balance-browser.py
+          python tests/royal-finale-browser.py
+          python tests/final-hud-browser.py
+          python tests/campaign-guide-browser.py
+          python tests/campaign-onboarding-browser.py
+          python tests/localization-browser.py
+          python tests/livestock-relief-browser.py
+          python tests/troop-footprints-browser.py
+          python tests/combat-feedback-browser.py
+          python tests/defense-challenge-browser.py
+          python tests/escort-browser.py
+          python tests/escort-balance-browser.py
+          python tests/ember-browser.py
+          python tests/ember-play-browser.py
+          python tests/defense-balance-browser.py
+          python tests/night-terrain-browser.py
+          python tests/night-terrain-motion.py
+          python tests/frostford-road-browser.py
+          python tests/dragon-layer-browser.py
+          python tests/settlement-siege-material-browser.py
+          python tests/battle-entry-browser.py
+          python tests/contact-sync-browser.py
+          python tests/tributary-source-browser.py
+          python tests/river-lake-browser.py
+          python tests/lake-natural-browser.py
+          python tests/tree-wind-browser.py
+          python tests/livestock-browser.py
+          python tests/named-boss-visuals-browser.py
+          python tests/boss-followup-browser.py
+          python tests/capture-repaint-browser.py
+          python tests/expanded-motion-browser.py
+          python tests/authored-boss-walk-browser.py
+          python tests/authored-boss-cast-browser.py
+          python tests/authored-leviathan-axial-browser.py
+          python tests/authored-glass-fang-walk-browser.py
+          python tests/authored-scorpion-walk-browser.py
+          python tests/authored-human-swordsman-browser.py
+          python tests/authored-elf-lancer-browser.py
+          python tests/authored-lazy-atlas-browser.py
+          python tests/authored-atlas-capacity-browser.py
+  real-windows-updater:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [allusers, currentuser]
+    env:
+      QA_SCOPE: ${{ matrix.scope }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0d8f611dde42d4c99021b6634689c83cf7bb4c2a
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - run: node tests/check-032.cjs --installer
+      - name: Install only inside disposable runner
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable hosted runner only' }
+          $target = if ($env:QA_SCOPE -eq 'allusers') { Join-Path $env:ProgramFiles 'Crown of the Wilds' } else { Join-Path $env:RUNNER_TEMP 'WildsLauncherQA' }
+          if (Test-Path $target) { throw 'Fixture target must be unused' }
+          $fixture = Join-Path $env:RUNNER_TEMP 'WildsLauncherFeed'
+          New-Item -ItemType Directory -Force $fixture | Out-Null
+          Copy-Item dist/Crown-Setup-0.33.34-x64.exe.blockmap $fixture
+          $setup = (Resolve-Path dist/Crown-Setup-0.33.34-x64.exe).Path
+          $process = Start-Process $setup -ArgumentList "/S /$env:QA_SCOPE /D=$target" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Fixture installation failed' }
+          $game = Join-Path $target 'Crown of the Wilds.exe'
+          if (!(Test-Path $game) -or (Get-Item $game).VersionInfo.ProductVersion -notlike '0.33.34*') { throw 'Wrong fixture installation' }
+          "PACKAGED_GAME=$game" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "TEST_RELEASE_DIR=$fixture" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Verify installed 0.33.34 game
+        shell: pwsh
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.58.2
+          node tests/electron.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - run: npm ci
+      - run: npm test
+      - name: Build candidate for loopback only
+        shell: pwsh
+        run: |
+          if ((node -p "require('./package.json').version") -ne "0.33.35") { throw "Wrong candidate" }
+          node build/mobile.cjs
+          npm run dist
+          node tests/check-032.cjs --installer
+          Copy-Item dist/Crown-Setup-0.33.35-x64.exe, dist/Crown-Setup-0.33.35-x64.exe.blockmap, dist/latest.yml $env:TEST_RELEASE_DIR
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - name: Actual automatic launcher update and restart (no install click)
+        timeout-minutes: 9
+        shell: pwsh
+        run: |
+          # Observe the disposable desktop only. Never interact with Setup or UAC.
+          $monitor = Start-ThreadJob -ScriptBlock {
+            while ($true) {
+              if (Get-Process | Where-Object { $_.MainWindowTitle -like 'Crown of the Wilds Setup*' }) {
+                'Visible Setup window'
+                break
+              }
+              Start-Sleep -Milliseconds 150
+            }
+          }
+          try {
+            node tests/launcher-real-update.cjs
+            if ($LASTEXITCODE -ne 0) { throw 'Launcher test failed' }
+            if ($monitor.State -ne 'Running') { throw 'Setup window appeared or monitor failed' }
+            Write-Host 'PASS no visible Crown Setup window sampled during update'
+          } finally {
+            Stop-Job $monitor
+            Receive-Job $monitor
+            Remove-Job $monitor
+          }

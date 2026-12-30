@@ -4,6 +4,7 @@ Set AUDIT_UI_SCREENSHOTS to save actual browser frames. Uses disposable profile.
 """
 import http.server,os,sys,threading
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -15,13 +16,14 @@ engine=sys.argv[1] if len(sys.argv)>1 else 'webkit'
 out=os.environ.get('AUDIT_UI_SCREENSHOTS')
 if out:Path(out).mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
- b=getattr(pw,engine).launch()
+ opts={'executable_path':os.environ['CHROMIUM_PATH'],'args':['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']} if engine=='chromium' and os.environ.get('CHROMIUM_PATH') else {}
+ b=getattr(pw,engine).launch(**opts)
  for width,height,touch in [(1366,768,False),(852,393,True)]:
   context=b.new_context(viewport={'width':width,'height':height},has_touch=touch,is_mobile=touch)
   t=context.new_page();t.set_default_timeout(60000);errors=[]
   t.on('pageerror',lambda e:errors.append(str(e)))
   t.goto('http://127.0.0.1:%s/'%s.server_port)
-  t.click('#start');t.locator('.flag').first.click()
+  start_campaign(t);t.locator('.flag').first.click()
   if t.is_visible('#awakening'):t.click('#awakening .omit')
   t.locator('.pin.active').click()
   if t.is_visible('#awakening'):t.locator('#awakening .omit').click()

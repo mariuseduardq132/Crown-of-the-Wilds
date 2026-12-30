@@ -173,6 +173,35 @@ function paintedRoadJunctions(){
   for(const [,v] of seg.cuts.sort((a,b)=>a[0]-b[0])){edge(at,v);at=v}
   edge(at,seg.v)
  }
+ // Painted bends can overlap without their mathematical centre-lines crossing.
+ // Link only nearby actual road centres with continuous dry pavement, away
+ // from settlement driveways. Keep the closest connection per neighbouring lane.
+ const mergeBuckets=new Map(),mergePoints=[],mergeCell=8,mergeRadius=7
+ const mergeKey=(x,y)=>Math.floor(x/mergeCell)+128*Math.floor(y/mergeCell)
+ for(const [l,lane] of lanes.entries())for(let k=lane.start;k<=lane.end;k++){
+  const p=lane[k]
+  if(!p||blocked[indexAt(p)]||inStream(p.x,p.y)||!onRoadAt(p.x,p.y)||nodes.some(n=>dist(n,p)<(n.castle?18:13)))continue
+  const q={p,l,id:refs.get(p)}
+  if(q.id==null)continue
+  mergePoints.push(q);const key=mergeKey(p.x,p.y),items=mergeBuckets.get(key)||[];items.push(q);mergeBuckets.set(key,items)
+ }
+ const merged=new Set()
+ for(const q of mergePoints){
+  const closest=new Map(),key=mergeKey(q.p.x,q.p.y)
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const v of mergeBuckets.get(key+dx+128*dy)||[]){
+   if(v.l===q.l||v.id===q.id)continue
+   const d=dist(q.p,v.p)
+   if(d>mergeRadius||d>=(closest.get(v.l)?.d??Infinity)||!straight(q.p,v.p)||!exactPavedLine(q.p,v.p))continue
+   let wet=false
+   for(let i=1,n=Math.ceil(d*2);i<n;i++)if(inStream(q.p.x+(v.p.x-q.p.x)*i/n,q.p.y+(v.p.y-q.p.y)*i/n)){wet=true;break}
+   if(!wet)closest.set(v.l,{v,d})
+  }
+  for(const {v} of closest.values()){
+   const pair=Math.min(q.id,v.id)*points.length+Math.max(q.id,v.id)
+   if(merged.has(pair))continue
+   merged.add(pair);edge(q.id,v.id);joins++
+  }
+ }
  return roadJunctionGraph={lanes,blocked,points,adj,refs,joins,routes:new Map(),fieldRoutes:new Map()}
 }
 function junctionDistances(g,start,cache,limit=Infinity){
@@ -318,9 +347,13 @@ function sight(){
  if(lastSight>=0&&time-lastSight<.2)return
  lastSight=time
  lights=[...nodes,...field].filter(a=>a.o==1)
+ if(state?.challenge?.kind==='escort'){
+  const q=state.challenge
+  lights.push(escortPosition(q),escortPosition({route:q.route,progress:q.route.at(-1).s*.65}))
+ }
 
 }
-function seen(a){return a.castle!=null||!fog.checked||a.o==1||lights?.some(v=>dist(a,v)<(v.castle?99:state.tech>=3?90:74))}
+function seen(a){return a.castle!=null||!fog.checked||a.o==1||lights?.some(v=>{const radius=v.castle?99:state.tech>=3?90:74;return (a.x-v.x)**2+(a.y-v.y)**2<radius*radius})}
 function veilMap(){
  c.save()
  const night=sceneLighting(time,pilotMotion()).dusk*.18
@@ -390,5 +423,5 @@ function trackPoint(track,s,side){
  const t=clamp((s-a.s)/d,0,1)
  const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t
  const p={x:x-(b.y-a.y)*side/d,y:y+(b.x-a.x)*side/d}
- return blocked[indexAt(p)]||inStream(p.x,p.y)?{x,y}:p
+ return blocked[indexAt(p)]||inStream(p.x,p.y)||onRoadAt(x,y)&&!onRoadAt(p.x,p.y)?{x,y}:p
 }

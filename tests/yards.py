@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -14,7 +15,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  t.add_script_tag(path='tests/base-fixture.js')
- t.click('#start');t.locator('.flag').first.click()
+ start_campaign(t);t.locator('.flag').first.click()
  t.click('.pin.active')
  t.wait_for_function('()=>ground&&worksite.naturalWidth&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
  t.evaluate('()=>{faction=1;showWorld(0);battle(0);fixtureBase("Mage Tower");draw()}')

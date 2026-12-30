@@ -8,8 +8,7 @@ test('all 192 existing fields preserve authored geometry; base campaigns start i
   revised.setup(faction,level);const after=revised.snapshot()
   for(const key of ['geometry','links','lanes','deadline','origin','forts','enemyForts'])assert.deepEqual(after[key],before[key],base+' '+key)
   assert.equal(after.owners[after.origin][0],1,base);assert(after.income>0,base)
-  if(faction>=4||level>=12||level<2)assert.equal(after.wallet,before.wallet,base)
-  else assert(after.wallet>=before.wallet&&after.wallet-before.wallet<=55,base+' bounded supply')
+  assert.equal(after.wallet,100,base+' starting wallet');assert.equal(before.wallet,100,base+' base wallet')
   const changed=after.owners.map((a,i)=>a[0]!==before.owners[i][0]?i:-1).filter(i=>i>=0)
   if(faction<4&&level<12){
    assert(after.player>=1&&after.player<=((after.geometry.length>=11&&(level===8||faction===1&&level===5))?3:2),base)
@@ -36,4 +35,17 @@ test('all 192 existing fields preserve authored geometry; base campaigns start i
 test('six royal finales have one castle and a single opposing nation with a larger starting territory',()=>{
  const h=makeHarness()
  for(const [f,j,e,count] of [[0,11,3,2],[1,11,3,1],[2,11,3,1],[3,9,0,1],[3,10,1,2],[3,11,2,2]]){h.setup(f,j);const a=h.snapshot();assert.equal(a.player,count);assert.equal(a.forts,1);assert.equal(a.enemyForts,1);assert(a.enemy>a.player);assert(a.owners.every(([side,nation])=>side===1&&nation===f||side===2&&nation===e),[f,j])}
+})
+
+test('Dawn Ridge Easy allows a first levy without changing gold or the raid clock',()=>{
+ const h=makeHarness()
+ for(const [f,j] of [[6,2],[6,1],[6,3],[4,2],[5,2],[7,2]]){
+  for(const [d,scale] of [.72,1,1.18,1.37,1.62].entries()){
+   h.setup(f,j,d)
+   const s=h.snapshot(),key=JSON.stringify([f,j,d])
+   assert.equal(s.wallet,100,key)
+   assert.equal(s.firstRaid,Math.max(38,65/scale-j),key)
+   assert.equal(s.firstDecision,f===6&&j===2&&d===0?42/scale:12,key)
+  }
+ }
 })

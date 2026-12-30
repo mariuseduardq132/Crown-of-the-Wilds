@@ -11,7 +11,7 @@ function nativeReliefPixels(realm,size,dark,light){
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const u=x*8/size,v=y*8/size,k=(y*size+x)*4
   const shade=sample(u+.10,v+.13)-sample(u-.10,v-.13)+.17*(nativeSoilNoise(realm,y*size+x,1)-.5),lit=shade>0?l:d
-  out[k]=lit[0];out[k+1]=lit[1];out[k+2]=lit[2];out[k+3]=Math.min(67,Math.round(Math.abs(shade)*230+5))
+  out[k]=lit[0];out[k+1]=lit[1];out[k+2]=lit[2];out[k+3]=Math.min(70,Math.round(Math.abs(shade)*285+6))
  }
  return out
 }
@@ -21,7 +21,7 @@ function nativeSoilFrame(realm){
  const g=tile.getContext('2d'),[ground,shadow,light,fern,tip]=geology[realm],grass=[0,5].includes(realm),ice=[1,7].includes(realm),sand=realm===2,marsh=realm===3,volcanic=[4,6].includes(realm)
  const img=g.createImageData(nativeSoilSize,nativeSoilSize);img.data.set(nativeReliefPixels(realm,nativeSoilSize,shadow,light));g.putImageData(img,0,0)
  for(let j=0;j<1750;j++){
-  const x=nativeSoilNoise(realm,j,1)*512,y=nativeSoilNoise(realm,j,2)*512,a=nativeSoilNoise(realm,j,3)*Math.PI*2,len=1.5+nativeSoilNoise(realm,j,4)*5.4,w=.48+nativeSoilNoise(realm,j,5)*1.25
+  const x=nativeSoilNoise(realm,j,1)*512,y=nativeSoilNoise(realm,j,2)*512,a=nativeSoilNoise(realm,j,3)*Math.PI*2,len=2+nativeSoilNoise(realm,j,4)*6.3,w=.62+nativeSoilNoise(realm,j,5)*1.36
   g.save();g.translate(x,y);g.rotate(a)
   if(grass||marsh&&j%3===0){
    g.fillStyle=shadow+'7a';g.beginPath();g.moveTo(-w*.8,0);g.quadraticCurveTo(-w*.7,-len*.55,w*.56,-len);g.quadraticCurveTo(w*.4,-len*.55,w*.67,0);g.closePath();g.fill()

@@ -203,14 +203,26 @@ function paintLands(g){
   g.save();g.resetTransform();g.globalAlpha=ownerMaterialOpacity(r,base);g.drawImage(layer,0,0);g.restore()
  }
 }
+let captureLandJob=null
 function refreshLands(){
- if(!ground)paintedBaseBiome=dominantTerrainBiome()
+ if(!ground){paintedBaseBiome=dominantTerrainBiome();captureLandJob=null}
  const key=nodes.map(a=>[architecture(a),visualBiomeOf(a),a.finalBiome??'',siteName(a),a.o===1?'yards':''].join(':')).join('-')
- if(ground&&landKey===key)return
+ if(ground&&landKey===key){captureLandJob=null;return}
  const kinds=new Set([paintedBaseBiome,...nodes.map(visualBiomeOf)])
  for(const r of kinds)loadLand(r)
  const nextBiomes=nodes.map(visualBiomeOf),oldBiomes=lastPaintedBiomes
- const next=landscape()
+ // Captures are the only live key changes; keep the existing complete map
+ // on screen while the expensive paint work advances at most once per draw.
+ // Restart obsolete work when another flag changes or the source map resets.
+ const staged=ground&&landKey&&time>0&&run&&!paused&&!end&&!options.open&&!book.open&&ground.bakedQuality===quality.value
+ let next
+ if(staged){
+  if(!captureLandJob||captureLandJob.key!==key||captureLandJob.ground!==ground)captureLandJob={key,ground,job:makeLandscapeJob()}
+  const saved=seed;let done
+  try{done=captureLandJob.job.step()}finally{seed=saved}
+  if(!done)return
+  next=captureLandJob.job.finish();captureLandJob=null
+ }else{captureLandJob=null;next=landscape()}
  decorate(next.getContext('2d'))
  fadingGround=ground&&landKey&&time>0?ground:null
  previousPaintedBiomes=fadingGround&&oldBiomes.length===nextBiomes.length?oldBiomes:null

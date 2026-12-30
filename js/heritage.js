@@ -51,7 +51,7 @@ function chapterQuest(){
  state.variant=i
  }
  if(journal[level-1]?.choice==1){state.rep=1;stock[1]+=12}
- if(journal[level-1]?.choice==2){state.rep=-1;stock[0]+=20}
+ if(journal[level-1]?.choice==2){state.rep=-1;state.journeyReward=true}
 }
 function activeSkill(){
  let u=selected

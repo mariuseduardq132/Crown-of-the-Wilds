@@ -2,7 +2,10 @@ const baseSites=j=>[4,6,8,9,9,11,7,8,9,9,10,11,12,13,8,8,9,9,10,10,11,12,12,13][
 const keyOf=s=>'wilds.v5.'+s
 function capture(){
  const ref=v=>v==null?null:nodes.includes(v)?{node:nodes.indexOf(v)}:team.includes(v)?{unit:team.indexOf(v)}:{x:v.x,y:v.y,roadStop:v.roadStop}
- return {version:7,atlas:region.legacy?1:region.oldBorders?2:3,roads:lanes.some(l=>l.start!=null)?6:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,sideMission,route,progress,learn,journal,stock,state,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
+ // Persist a directed road ID, never accept arbitrary waypoint geometry.
+ const convoy=state.challenge?.kind==='escort'?state.challenge:null
+ const savedState=convoy?{...state,challenge:{...convoy,route:[convoy.keep,convoy.dest]}}:state
+ return {version:7,atlas:region.legacy?1:region.oldBorders?2:3,roads:lanes.some(l=>l.start!=null)?6:5,worldWidth:640,medals,serial,company,formations:[...formations],picked:[...picked],date:new Date().toLocaleString(),session,custom,faction,enemy,level,sideMission,route,progress,learn,journal,stock,state:savedState,time,ai,held,readyAt,run,sel,visited,view,nodes,ratings:difficulty.selectedIndex,
  team:team.map(({path,dest,home,...u})=>({...u,path:path.map(ref),dest:ref(dest),home:ref(home)})),
  records:factions.map((_,i)=>['quest','skills','notes'].map(k=>campaignStore.getItem('wilds.'+k+i)))}
 }
@@ -33,10 +36,31 @@ function validateSaveBounds(d){
   !d.state.gear.every(v=>typeof v==='boolean'||bounded(v,0,100))||!optional(d.state.origin,v=>index(v,d.nodes.length))||
   !optional(d.state.foeMana,money)||!optional(d.state.nationalReadyAt,v=>bounded(v,0,1e9+60))||!optional(d.state.tech,v=>bounded(v,0,100))||
   !optional(d.state.deadline,v=>bounded(v,0,1e9)))throw Error('Invalid battle state')
+ if(!optional(d.state.treasuryReward,v=>typeof v==='boolean'))throw Error('Invalid treasury reward')
+ if(!optional(d.state.journeyReward,v=>typeof v==='boolean'))throw Error('Invalid journey reward')
  if(!optional(d.state.crownSupply,v=>typeof v==='boolean'))throw Error('Invalid crown supply')
  if(d.state.royal!=null){const r=d.state.royal;if(!record(r)||r.nation!==royalOpponent(d.level,d.faction)||d.session!=='Story'||(d.sideMission??-1)>=0||!index(r.status,3)||!index(r.anchor,d.nodes.length)||r.status===1&&(!integer(r.id,1,1e9)||!d.team.some(u=>u.id===r.id&&u.royalBoss===true&&u.boss===true&&u.nation===r.nation&&u.o===2)))throw Error('Invalid royal encounter')}
  if(!record(d.custom)||!optional(d.custom.rich,v=>bounded(v,.1,100))||
   !optional(d.custom.count,v=>integer(v,1,16))||!bounded(d.state.rep,-1000,1000))throw Error('Invalid mission setup')
+ if(d.custom.challenge==='escort'||d.custom.challenge==='ember'){
+  const q=d.state.challenge
+  // Atlas 3, skirmish layout 2. Pin the road and terminal coordinates so
+  // corrupted imports cannot redirect the convoy or skip the delivery.
+  const layout=[[1,7,64,92,329,77,187.09480641],[4,7,592,77,306,77,206.49700663],[2,1,83,273,61,89,113.15822578],[5,6,564,289,465,182,73.42240638]][d.faction]
+  if(!layout||d.version!==7||d.atlas!==3||d.roads!==5||d.worldWidth!==640||d.session!=='Skirmish'||d.level!==2||(d.sideMission??-1)!==-1||d.custom.land!==d.faction||d.enemy!==campaignEnemy(2,d.faction)||!record(q)||q.kind!==d.custom.challenge)throw Error('Invalid escort setup')
+  const [from,to,x,y,tx,ty,length]=layout,a=d.nodes[from],b=d.nodes[to]
+  if(!a?.castle||!b||b.castle||a.o!==1||b.o!==1||a.ruin||b.ruin||a.n<=0||b.n<=0||Math.round(a.x)!==x||Math.round(a.y)!==y||Math.round(b.x)!==tx||Math.round(b.y)!==ty||d.state.origin!==from||q.keep!==from||q.dest!==to||q.kind==='escort'&&(!Array.isArray(q.route)||q.route.length!==2||q.route[0]!==from||q.route[1]!==to))throw Error('Invalid escort road')
+  if(q.kind==='ember'){
+   const easy=d.ratings===0,span=easy?8:6,cast=q.phase===4?span-2:span,rest=q.phase===3,warning=q.phase===2||q.phase===4&&q.round===2
+   if(q.until!==90||!bounded(d.time,0,90)||d.time>=90||!integer(q.phase,1,4)||!integer(q.round,0,3)||!integer(q.boon,0,2)||!integer(q.seals,1,easy?3:2)||!bounded(q.hp,0,90)||!q.hp||!integer(q.shield,-1,1)||!integer(q.target,-1,1))throw Error('Invalid Titan')
+   if(warning?q.target<0:q.target!==-1||q.shield!==-1)throw Error('Invalid mark')
+   if(warning||rest){
+    if(!bounded(q.due,d.time,d.time+(rest?4:cast)+.00001)||q.due<=d.time||q.due+1e-6<q.round*span+(rest?4:cast)+(q.phase===4?4:0))throw Error('Invalid cast')
+   }else if(q.due!==0)throw Error('Invalid cooldown')
+   if(q.seals<(easy?3:2)-q.round||q.phase===4&&q.round===2&&q.hp+1e-6<30-(cast-q.due+d.time)*(q.boon===2?6:3))throw Error('Invalid seal history')
+   if(q.phase===1&&(q.round||q.hp!==90)||q.phase===2&&(q.round>1||q.hp!==60-15*q.round)||q.phase<3&&q.boon||rest&&(q.round!==2||q.hp!==30)||q.phase===4&&(!q.boon||q.round<2||q.hp>30||q.target===0||d.time<2*span+4||q.round===3&&d.time<3*span+2))throw Error('Invalid phase')
+  }else if(q.max!==64||!bounded(q.hp,0,64)||q.hp===0||q.until!==150||!bounded(d.time,0,150)||d.time>=150||!bounded(q.progress,0,Math.min(length,11*d.time+.00001))||q.progress>=length||!['waiting','moving','contested'].includes(q.status))throw Error('Invalid convoy')
+ }else if(d.custom.challenge!=null||d.state.challenge!=null){const q=d.state.challenge;if(d.version!==7||d.session!=='Skirmish'||d.faction>=4||d.level!==2||(d.sideMission??-1)!==-1||d.custom.challenge!=='defense'||!record(q)||q.kind!=='defense'||!index(q.keep,d.nodes.length)||q.keep!==d.state.origin||!d.nodes[q.keep].castle||q.until!==120)throw Error('Invalid defense challenge')}
  if(d.state.realms!=null&&(!record(d.state.realms)||Object.entries(d.state.realms).some(([key,b])=>
   ![2,4,8,16,32,64,128].includes(+key)||String(+key)!==key||!record(b)||!index(b.nation,8)||
   !optional(b.foe,money)||!optional(b.foeMana,money)||!optional(b.nationalReadyAt,v=>bounded(v,0,1e9+60))||!optional(b.enemyMorale,v=>bounded(v,0,1000)))))throw Error('Invalid realm state')
@@ -127,6 +151,11 @@ function restore(raw){
  legacyFull=side<0&&d.nodes.length>5&&compactMissions.includes(d.level)
  legacyAtlas=!(d.atlas>=2);oldBorders=!(d.atlas>=3)
  legacyRoads=d.roads!==6;oldLayout=d.nodes.length===(side<0?baseSites(d.level):sideFields[side].length);try{battle(d.level,side,true)}finally{oldBorders=false;legacyAtlas=false;oldLayout=false;legacyFull=false;legacyRoads=false}
+ if(d.state?.challenge?.kind==='escort'){
+  const q=d.state.challenge,road=escortChoice(q.keep)
+  if(!road||road.dest!==q.dest||q.progress>=road.route.at(-1).s)throw Error('Incompatible convoy route')
+  d.state={...d.state,challenge:{...q,route:road.route}}
+ }
  d.nodes.forEach((v,i)=>Object.assign(nodes[i],Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__'))))
  for(const a of nodes){
  a.tier=clamp(a.tier,1,3)

@@ -1,3 +1,4 @@
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import http.server,threading,os
@@ -12,7 +13,7 @@ with sync_playwright() as pw:
  t=b.new_page(viewport=dict(width=1440,height=900))
  errors=[]
  t.on('pageerror',lambda e:print(e) or errors.append(str(e)))
- t.goto(url);t.click('#start');t.locator('.flag').first.click();t.click('.active')
+ t.goto(url);start_campaign(t);t.locator('.flag').first.click();t.click('.active')
  t.wait_for_function('ground&&keeps.naturalWidth')
  t.evaluate('draw()')
  t.locator('#game').screenshot(path='/tmp/realm12.png')
@@ -30,13 +31,13 @@ with sync_playwright() as pw:
  restore(save);dispatchClick(nodes[1])
  return inspectedSite===nodes[1]&&Math.abs(nodes[1].x-old)<.001&&balance(0)===3&&journal[0].stars===3
  }""")
- t.reload();t.click('#start');t.locator('.flag').first.click()
+ t.reload();start_campaign(t);t.locator('.flag').first.click()
  assert t.locator('.pin em').first.inner_text()=='★★★'
  t.click('#openGuildBtn')
  t.screenshot(path='/tmp/guild12.png')
  t.locator('#guildList button').nth(2).click()
  assert t.evaluate('balance(0)===1&&licensed(0,2)&&!licensed(1,2)')
- t.reload();t.click('#start');t.locator('.flag').first.click();t.click('.active')
+ t.reload();start_campaign(t);t.locator('.flag').first.click();t.click('.active')
  t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Crown Wolf")')
  assert t.evaluate("balance(0)===1&&team.length===squadCaps[2]&&team[0].nation===0")

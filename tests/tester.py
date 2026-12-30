@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -22,7 +23,7 @@ with sync_playwright() as pw:
  t.fill('#expansionDialog textarea',receipt)
  t.click('#expansionDialog form:first-of-type button')
  t.wait_for_function('expansion.testing()')
- t.click('#start')
+ start_campaign(t)
  assert t.evaluate("""()=>{
  for(faction=0;faction<8;faction++){
  for(let i=0;i<7;i++)if(!licensed(faction,i))return false

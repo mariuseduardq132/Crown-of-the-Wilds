@@ -4,6 +4,7 @@ normal render and pointer dispatch, no fabricated achievement or game result.
 """
 import os,http.server,threading,functools
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -17,8 +18,7 @@ with sync_playwright() as pw:
  for W,H,mobile in [(1366,768,False),(852,393,True),(393,852,True)]:
   ctx=b.new_context(viewport={'width':W,'height':H},is_mobile=mobile,has_touch=mobile,service_workers='block',reduced_motion='no-preference');p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.goto(url)
   p.wait_for_function('()=>typeof rememberDragonPaint==="function"')
-  if p.locator('#playerWelcome').is_visible():p.locator('#playerSkipName').click()
-  p.locator('#start').click();p.locator('.flag').first.click()
+  start_campaign(p);p.locator('.flag').first.click()
   if p.locator('#awakening').is_visible():p.locator('#awakening .omit').click()
   p.locator('.pin.active').click()
   if p.locator('#awakening').is_visible():p.locator('#awakening .omit').click()

@@ -40,9 +40,9 @@ function attackIndicator(a,w){
  c.save();c.translate(a.x,a.y+1);c.lineCap='round'
  for(const angle of [0,Math.PI]){
   const start=angle-.49,end=angle+.49
-  c.strokeStyle='#271f1bc2';c.lineWidth=2.15;c.beginPath();c.ellipse(0,0,r,ry,0,start,end);c.stroke()
+  c.strokeStyle='#302b28b0';c.lineWidth=1.65;c.beginPath();c.ellipse(0,0,r,ry,0,start,end);c.stroke()
   if(ratio>0){
-   c.strokeStyle='#ffc38de0';c.lineWidth=1.05;c.beginPath()
+   c.strokeStyle=['#d1ad78','#a7c1ca','#e0b77b','#bca1aa','#bea58a','#b3c9bb','#c8a187','#b4b5d6'][architecture(a)]+'d8';c.lineWidth=.82;c.beginPath()
    // The two arcs fill symmetrically toward their midpoints.
    const first=angle===0?end-.98*ratio:start,last=angle===0?end:start+.98*ratio
    c.ellipse(0,0,r,ry,0,first,last);c.stroke()
@@ -59,6 +59,26 @@ function lineageKeepFrame(house){
  const ink=frame.getContext('2d');castleArt(ink,28,28,424)
  settlementContour(ink,frame);lineageKeepFrames.set(house,frame)
  return frame
+}
+// Small cached masonry fragments keep a damaged settlement grounded without
+// stamping rectangular battlements across the foreground. Three variants
+// per nation, bounded to 24 miniature canvases and no per-frame baking.
+const settlementRubbleFrames=new Map()
+function settlementRubbleFrame(realm,variant){
+ const key=realm*3+variant
+ if(settlementRubbleFrames.has(key))return settlementRubbleFrames.get(key)
+ const tile=document.createElement('canvas');tile.width=48;tile.height=38
+ const g=tile.getContext('2d');g.translate(24,20)
+ const palette=[['#594e3d','#9a8a6f','#c4b49a'],['#526473','#9aabb8','#d8edf1'],['#955d3b','#c08a50','#e0ba83'],['#51434f','#8d7387','#b9a0aa'],['#535450','#898d85','#bcc1b6'],['#536653','#8b9e84','#c2c8a3'],['#634544','#9e6252','#c88a72'],['#4e4e70','#8688a7','#bdc5db']][realm]
+ g.fillStyle='#201c2165';g.beginPath();g.ellipse(1,8,20,7,0,0,Math.PI*2);g.fill()
+ for(let j=0;j<3;j++){
+  const x=(j-1)*11+2*Math.sin(variant*2+j),y=4+2*Math.cos(j+variant*2),r=5+(j+variant)%3*1.7
+  g.fillStyle=palette[0];g.beginPath();g.moveTo(x-r,y);g.lineTo(x-r*.65,y-r*.8);g.lineTo(x+r*.26,y-r);g.lineTo(x+r,y-r*.25);g.lineTo(x+r*.65,y+r*.42);g.lineTo(x-r*.3,y+r*.52);g.closePath();g.fill()
+  g.fillStyle=palette[1];g.beginPath();g.moveTo(x-r*.65,y-r*.8);g.lineTo(x+r*.26,y-r);g.lineTo(x+r,y-r*.25);g.lineTo(x+r*.1,y-r*.02);g.lineTo(x-r*.62,y-r*.08);g.closePath();g.fill()
+  g.fillStyle=palette[2];g.beginPath();g.moveTo(x-r*.65,y-r*.8);g.lineTo(x+r*.26,y-r);g.lineTo(x+r*.63,y-r*.43);g.lineTo(x-r*.21,y-r*.37);g.closePath();g.fill()
+  if(realm===1||realm===7){g.fillStyle='#e7f0f0b6';g.beginPath();g.moveTo(x-r*.55,y-r*.8);g.lineTo(x+r*.26,y-r);g.lineTo(x+r*.48,y-r*.62);g.lineTo(x-r*.2,y-r*.5);g.closePath();g.fill()}
+ }
+ settlementRubbleFrames.set(key,tile);return tile
 }
 function drawSettlement(a,i,light=sceneLighting(typeof ambientClock==='function'?ambientClock():time,quality.value!=='Low'&&pilotMotion())){
  const {x,y,o,castle,tower}=a,nation=architecture(a),motion=pilotMotion()
@@ -133,10 +153,10 @@ function drawSettlement(a,i,light=sceneLighting(typeof ambientClock==='function'
  if(a.rebuilding||a.mending)scaffolding(a,w,h)
  if(damage>.12){
  c.save();c.translate(x,y)
- for(let j=0;j<damage*28;j++){
- const dx=Math.cos(47*j)*w*.45,dy=Math.sin(j*3)*w*.09
- c.fillStyle='#42342cca';c.fillRect(dx,dy,2.6,1.9)
- c.fillStyle='#b8a382';c.fillRect(dx,dy-.4,2,1)
+ for(let j=0;j<damage*16;j++){
+ const sign=j%2?-1:1,dx=sign*w*(.24+.24*Math.abs(Math.cos(j*47))),dy=w*(.035+.13*Math.sin(j*3)**2)
+ const scale=3.3+1.2*Math.sin(j*7.3)**2
+ c.drawImage(settlementRubbleFrame(nation,j%3),dx-scale*.5,dy-scale*.45,scale,scale*38/48)
  }
  if(time-a.hitAt<1.6){
  for(let j=0;j<3;j++){
@@ -238,20 +258,129 @@ function coastalTreeAlpha(species,x,y,r,g,b,a){
 function trimCoastalTree(g,w,h,species){
  try{const img=g.getImageData(0,0,w,h),d=img.data;for(let y=Math.floor(h*.65);y<h;y++)for(let x=Math.floor(w*.33);x<w;x++){const k=(y*w+x)*4;d[k+3]=coastalTreeAlpha(species,x/w,y/h,d[k],d[k+1],d[k+2],d[k+3])}g.putImageData(img,0,0)}catch(e){if(e.name!=='SecurityError')throw e}
 }
+// The exact atlas species determine the base of their crown. Only the
+// branches above that line flex, not any of the trunk, rocks or root mat.
+// Palms, thin exposed snowy trunks and deadwood have extra pinned corridors.
+const treeCanopyLimits=[.53,.61,.53,.49,.59,.63,.57,.53,.36,.38,.53,.48,.56,.52,.52,.53]
+const treeTrunkPins={0:[[.56,.36,.065]],2:[[.52,.34,.06]],3:[[.56,.32,.06]],6:[[.49,.20,.035]],7:[[.65,.26,.045]],8:[[.32,.21,.062],[.56,.27,.055],[.76,.39,.045]],9:[[.41,.20,.065],[.61,.28,.05]],10:[[.39,.33,.06],[.72,.35,.05]],11:[[.48,.29,.07]],13:[[.56,.34,.07],[.28,.39,.05]],14:[[.46,.22,.07],[.68,.29,.05]],15:[[.48,.36,.06],[.72,.32,.06]]}
+function treeCanopyWeight(species,x,y){
+ const edge=treeCanopyLimits[species]??.52
+ if(y>=edge)return 0
+ const t=Math.max(0,Math.min(1,(edge-y)/(.55*edge))),smooth=t*t*(3-2*t)
+ // The tips and outer branches bend at different amplitudes across the
+ // canopy; a broad crown is not a rigid parallelogram or a moving trunk.
+ let local=.76+.20*Math.sin(x*8.6+species*.77)+.04*Math.cos(y*13+x*5)
+ for(const [center,from,radius] of treeTrunkPins[species]||[]){
+  if(y<=from||Math.abs(x-center)>=radius*2)continue
+  const across=Math.max(0,Math.min(1,(Math.abs(x-center)-radius)/radius)),down=Math.max(0,Math.min(1,(y-from)/.075))
+  local*=1-down*down*(3-2*down)*(1-across*across*(3-2*across))
+ }
+ return smooth*local
+}
+// Preserve alpha and the original authored palette; accent *local* material
+// edges rather than filtering the whole tree. Bark has longitudinal ridges,
+// foliage small directional highlights, and stones/soil are unchanged.
+function treeMaterialPixels(d,w,h,species){
+ const original=new Uint8ClampedArray(d),cut=treeCanopyLimits[species]??.52
+ const lum=k=>(original[k]*3+original[k+1]*5+original[k+2]*2)*.1
+ for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+  const k=(y*w+x)*4,r=original[k],g=original[k+1],b=original[k+2],yn=y/h
+  if(original[k+3]<180||original[k-4+3]<180||original[k+4+3]<180)continue
+  const leaf=yn<cut+.14&&(g>r+6&&g>b+6||r>g+8&&b>g+4||r>g+19&&g>b+9)
+  const bark=!leaf&&yn<.83&&r>g*.91&&g>b*1.04&&r-b<90&&Math.max(r,g,b)<175
+  if(!leaf&&!bark)continue
+  const edge=(lum(k-4)-lum(k+4))*(bark?.13:.10)+(lum(k-w*4)-lum(k+w*4))*(bark?.035:.09)
+  const fine=lum(k)-(lum(k-4)+lum(k+4)+lum(k-w*4)+lum(k+w*4))*.25
+  const lift=Math.max(-7,Math.min(7,edge+fine*(bark?.23:.14)))
+  d[k]=r+lift;d[k+1]=g+lift*(leaf?.92:.82);d[k+2]=b+lift*.70
+ }
+}
+function finishTreeMaterial(g,w,h,species){
+ if(coastalTreeCuts[species])trimCoastalTree(g,w,h,species)
+ try{const im=g.getImageData(0,0,w,h);treeMaterialPixels(im.data,w,h,species);g.putImageData(im,0,0)}catch(e){if(e.name!=='SecurityError'&&e.name!=='InvalidStateError')throw e}
+}
+// Cold-cache deformation of native RGBA. Alpha-weighted interpolation avoids
+// pale fringe; pinned rows and trunk corridors are copied exactly. No pixels
+// are examined during warm scene frames, and the original frame stays intact.
+function treeWindPixels(data,w,h,pad,species,phase,weights=null){
+ const stride=w+pad*2,out=new Uint8ClampedArray(stride*h*4),amount=phase*w*.007
+ const limit=Math.ceil((treeCanopyLimits[species]??.52)*h)
+ for(let y=0;y<h;y++){
+  const row=y*w*4,to=(y*stride+pad)*4
+  if(y>=limit||phase===0){out.set(data.subarray(row,row+w*4),to);continue}
+  for(let px=0;px<stride;px++){
+   const x=px-pad,n=Math.max(0,Math.min(w-1,x)),f=weights?weights[y*w+n]/255:treeCanopyWeight(species,n/w,y/h),src=x-amount*f
+   const left=Math.floor(src),t=src-left,a=left>=0&&left<w?row+left*4:-1,b=left+1>=0&&left+1<w?row+(left+1)*4:-1,ix=(y*stride+px)*4
+   if(t===0&&a>=0){out[ix]=data[a];out[ix+1]=data[a+1];out[ix+2]=data[a+2];out[ix+3]=data[a+3];continue}
+   const aa=a<0?0:data[a+3]*(1-t),bb=b<0?0:data[b+3]*t,total=aa+bb
+   if(total<=0)continue
+   for(let c=0;c<3;c++)out[ix+c]=((a<0?0:aa*data[a+c])+(b<0?0:bb*data[b+c]))/total
+   out[ix+3]=total
+  }
+ }
+ return out
+}
+const treeWindSources=new WeakMap(),treeWindFrames=new Map(),treeWindBudget=12*1024*1024
+let treeWindBytes=0,treeWindId=0
+function treeWindSource(source,species){
+ let info=treeWindSources.get(source)
+ if(info)return info
+ const w=source.width,h=source.height
+ info={id:++treeWindId,pixels:null,weights:null}
+ try{
+  info.pixels=source.getContext('2d').getImageData(0,0,w,h).data
+  info.weights=new Uint8Array(w*h)
+  for(let y=0;y<Math.ceil((treeCanopyLimits[species]??.52)*h);y++)for(let x=0;x<w;x++)info.weights[y*w+x]=Math.round(255*treeCanopyWeight(species,x/w,y/h))
+ }catch(e){if(e.name!=='SecurityError'&&e.name!=='InvalidStateError')throw e}
+ treeWindSources.set(source,info);return info
+}
+// file:// may deny pixel readback. A few continuous canvas-strip shears are
+// baked at cold cache time, with the exposed trunk and root rows still fixed.
+function treeWindFallback(g,source,species,phase,pad){
+ const w=source.width,h=source.height
+ // Without pixel access, restrict the deformation above the first exposed
+ // trunk corridor: never guess across a visible bark segment.
+ const edge=Math.min(treeCanopyLimits[species]??.52,...(treeTrunkPins[species]||[]).map(pin=>pin[1]+.025))
+ const limit=Math.ceil(edge*h),shift=y=>{const t=Math.max(0,Math.min(1,(limit-y)/Math.max(1,limit*.55)));return phase*w*.007*t*t*(3-2*t)}
+ for(let i=0;i<8;i++){
+  const y=Math.round(limit*i/8),end=Math.round(limit*(i+1)/8),a=shift(y),b=shift(end),slope=(b-a)/Math.max(1,end-y)
+  g.setTransform(1,0,slope,1,pad+a-y*slope,0);g.drawImage(source,0,y,w,end-y,0,y,w,end-y)
+ }
+ g.setTransform(1,0,0,1,0,0);g.drawImage(source,0,limit,w,h-limit,pad,limit,w,h-limit)
+}
+function treeWindFrame(source,species,phase){
+ if(!phase)return source
+ const info=treeWindSource(source,species),key=info.id+':'+phase
+ if(treeWindFrames.has(key)){const hit=treeWindFrames.get(key);treeWindFrames.delete(key);treeWindFrames.set(key,hit);return hit}
+ const frame=document.createElement('canvas'),w=source.width,h=source.height,pad=Math.ceil(w*.047)
+ frame.width=w+pad*2;frame.height=h;frame.treePad=pad
+ const g=frame.getContext('2d')
+ if(info.pixels&&typeof g.createImageData==='function'){
+  const out=g.createImageData(frame.width,h);out.data.set(treeWindPixels(info.pixels,w,h,pad,species,phase,info.weights));g.putImageData(out,0,0)
+ }else treeWindFallback(g,source,species,phase,pad)
+ const bytes=frame.width*h*4;treeWindFrames.set(key,frame);treeWindBytes+=bytes
+ while(treeWindBytes>treeWindBudget&&treeWindFrames.size>1){const oldest=treeWindFrames.keys().next().value,im=treeWindFrames.get(oldest);treeWindFrames.delete(oldest);treeWindBytes-=im.width*im.height*4}
+ return frame
+}
+function treeWindPhase(x,y,moving){return Math.max(-6,Math.min(6,Math.round(treeSway(x,y,moving)/.0064)))}
+function paintTreeWind(g,tree,species,left,top,w,phase){
+ const frame=treeWindFrame(tree,species,phase),pad=(frame.treePad||0)*w/tree.width
+ g.drawImage(frame,left-pad,top,w+pad*2,w)
+}
 function treeFrame(p){
  const {x,y}=p,biome=p.biome??subduedBiomeAt(x,y+p.w*.33),species=flora[biome]
  const i=species[Math.floor(x*19+y*23+10000)%species.length],unit=woodland.width/4
  if(!unit)return null
  const light=[1,7].includes(biome)?'#deefff1c':'#ffeab21f'
  const groundColour=geology[biome][biome===0||biome===5?3:0]
- return sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.80,coastalTreeCuts[i]?(g,w,h)=>trimCoastalTree(g,w,h,i):null)
+ return sceneryFrame(woodland,i+':'+biome,(i%4)*unit+5,Math.floor(i/4)*unit+3,unit-10,unit-10,light,'#14231e28',groundColour,.80,(g,w,h)=>finishTreeMaterial(g,w,h,i))
 }
-function treeArt(g,p,animated=false){
+function treeArt(g,p,animated=false,wind=0){
  const {x,y,w}=p,biome=p.biome??subduedBiomeAt(x,y+w*.33)
  const left=animated?-w/2:x-w/2,top=animated?-w*.98:y-w*.62
  const tree=treeFrame(p)
  if(biome===7){g.save();g.filter='hue-rotate(135deg) saturate(.8) brightness(1.37)'}
- if(tree)g.drawImage(tree,left,top,w,w)
+ if(tree){const row=flora[biome],species=row[Math.floor(x*19+y*23+10000)%row.length];paintTreeWind(g,tree,species,left,top,w,wind)}
  if(biome===7)g.restore()
 }
 const stoneBridge=new Image()
@@ -280,7 +409,11 @@ function bridgeMasonryPixel(r,g,b,x,y,a,z){
  if(r>165&&r-g>30&&g-b>35)return [r,g,b] // amber light
  const t=Math.max(0,Math.min(1,(y-.32)/.36)),f=t*t*(3-2*t),p=bridgeMaterials[a],q=bridgeMaterials[z],m=(i,key)=>p[key][i]*(1-f)+q[key][i]*f
  const edge=Math.max(0,Math.min(1,(Math.abs(x-.5)-.12)/.28)),grain=.65+.35*Math.sin(x*109+y*113)**2,amount=(p.amount*(1-f)+q.amount*f)*(.16+.48*edge)*grain
- return [r,g,b].map((v,i)=>Math.max(0,Math.min(255,Math.round((v+m(i,'shift'))*(1-amount)+m(i,'edge')*amount))))
+ // Broken mineral deposits collect on parapets, away from the wheel path.
+ const lip=Math.max(0,1-Math.abs(Math.abs(x-.5)-.163)*25)
+ const speckle=.5+.24*Math.sin(x*174+y*57)+.16*Math.cos(y*253-x*107)+.1*Math.sin(y*531+x*621)
+ const patina=Math.min(.83,amount+lip*speckle*(p.amount*(1-f)+q.amount*f))
+ return [r,g,b].map((v,i)=>Math.max(0,Math.min(255,Math.round((v+m(i,'shift'))*(1-patina)+m(i,'edge')*patina))))
 }
 function biomeBridgeDeck(a,z){
  const size=quality.value==='High'?768:quality.value==='Medium'?512:384,key=[a,z,size].join(':');if(bridgeDeckVariants.has(key))return bridgeDeckVariants.get(key)

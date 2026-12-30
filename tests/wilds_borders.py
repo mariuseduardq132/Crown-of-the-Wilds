@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -14,7 +15,7 @@ with sync_playwright() as pw:
   t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
   t.set_default_timeout(16000)
   t.goto('http://127.0.0.1:%s/'%s.server_port)
-  t.click('#start')
+  start_campaign(t)
   print(t.evaluate("""()=>{
    const out=[]
    for(const [f,node,expected] of [[0,9,'023'],[0,3,'013'],[1,1,'013'],[1,9,'123'],[2,1,'023'],[2,3,'123']]){

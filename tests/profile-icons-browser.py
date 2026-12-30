@@ -14,10 +14,10 @@ with sync_playwright() as pw:
  for W,H,mobile in [(1366,768,False),(852,393,True),(393,852,True)]:
   ctx=browser.new_context(viewport={'width':W,'height':H},is_mobile=mobile,has_touch=mobile,service_workers='block',reduced_motion='reduce');p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.goto(url)
   p.wait_for_function('()=>typeof playerProfile!=="undefined"&&typeof troopSeal==="function"')
-  assert p.locator('#playerWelcome').is_visible();assert p.evaluate('/^Player-\\d{4}$/.test(playerProfile.name) && playerProfile.ms===0')
-  p.locator('#playerChooseName').click();p.wait_for_selector('#options[open]');p.locator('#playerName').fill('Erou de Test');p.locator('#playerNameSave').click();assert p.evaluate('playerProfile.name==="Erou de Test" && playerProfile.welcomed && playerWelcome.hidden')
+  assert p.locator('#playerWelcome').is_hidden();assert p.evaluate('/^Player-\\d{4}$/.test(playerProfile.name) && playerProfile.ms===0')
+  p.locator('[data-action=a1]').click();p.wait_for_selector('#options[open]');p.locator('#playerName').fill('Erou de Test');p.locator('#playerNameSave').click();assert p.evaluate('playerProfile.name==="Erou de Test" && playerProfile.welcomed && !playerWelcome.open')
   p.screenshot(path=str(shots/f'settings-{W}x{H}.png'))
-  p.locator('[data-action=a6]').click();p.reload();assert p.evaluate('playerProfile.name==="Erou de Test"&&playerWelcome.hidden')
+  p.locator('[data-action=a6]').click();p.reload();assert p.evaluate('playerProfile.name==="Erou de Test"&&!playerWelcome.open')
   p.locator('#start').click();p.locator('.flag').first.click()
   if p.locator('#awakening').is_visible():p.locator('#awakening .omit').click()
   p.locator('.pin.active').click()

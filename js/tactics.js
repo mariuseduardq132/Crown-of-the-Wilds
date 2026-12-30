@@ -71,6 +71,8 @@ function captureBonus(a,side){
  if(!a.rewarded)a.rewarded=0
  if(a.rewarded&side)return
  a.rewarded|=side
+ if(side===1&&state.treasuryReward===true){stock[0]+=60;state.treasuryReward=false}
+ if(side===1&&state.journeyReward===true){stock[0]+=20;state.journeyReward=false}
  for(const u of field)if(u.o===side&&dist(u,a)<48&&u.hp>0){
  experience(u,5)
  if(a.tower)u.protect=time+10

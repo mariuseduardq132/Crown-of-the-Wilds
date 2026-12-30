@@ -1,3 +1,4 @@
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import http.server,threading,os
@@ -12,7 +13,7 @@ with sync_playwright() as pw:
  t=b.new_page(viewport=dict(width=1440,height=900))
  errors=[]
  t.on('pageerror',lambda e:print(e) or errors.append(str(e)))
- t.goto(url);t.click('#start');t.locator('.flag').first.click();t.click('.active')
+ t.goto(url);start_campaign(t);t.locator('.flag').first.click();t.click('.active')
  t.add_script_tag(path='tests/base-fixture.js')
  t.wait_for_function('hamlets.naturalWidth&&keeps.naturalWidth&&ground')
  t.evaluate("session='Sandbox';fog.checked=false;custom={rich:1,land:0,count:1,house:0};battle(0);draw()")

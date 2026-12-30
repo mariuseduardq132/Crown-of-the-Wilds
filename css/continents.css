@@ -7,3 +7,15 @@
 #campaigns,#world{width:min(97vw,136dvh)}
 #objective{position:absolute;top:1%;left:50%;transform:translateX(-50%);background:#130e19df;border:1px solid #b69458;border-radius:20px;padding:.3cqw 1.3cqw;color:#ffdf92;pointer-events:none;white-space:nowrap;font:bold 1.23cqw Georgia}
 @media(max-width:750px) and (orientation:portrait) and (pointer:fine){#chapters button,#continents button{font-size:3.4vw;padding:2vw}#objective{font-size:2.4vw}}
+
+/* Named encounter health uses the map's own warm gilt HUD, not a foreign
+   game's assets. This cannot block map taps, dragging or combat controls. */
+#game #bossHealth{position:absolute;top:calc(1% + clamp(24px,2.7cqw,41px));left:50%;transform:translateX(-50%);width:clamp(160px,34cqw,410px);max-width:calc(100% - 24px);z-index:3;pointer-events:none!important;user-select:none;color:#ffe6a6;font:bold clamp(10px,1.12cqw,15px)/1.08 Georgia,serif;text-shadow:0 1px 2px #120c12;box-sizing:border-box;padding:3px 7px 5px;border:1px solid #b59558;border-radius:7px;background:linear-gradient(#31232deb,#17111be8);box-shadow:0 2px 5px #110e18a6}
+#game #bossHealth *{pointer-events:none!important}
+#bossHealth .bossHealthLabel{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bossHealthName{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#bossHealthValue{flex:none;color:#f7ddba;font-size:.88em}
+#bossHealthTrack{height:clamp(6px,.75cqw,10px);border:1px solid #b59558;border-radius:4px;background:#21191b;overflow:hidden;box-shadow:inset 0 1px 3px #09070a}
+#bossHealthFill{display:block;width:100%;height:100%;transform-origin:left center;background:linear-gradient(180deg,#f09b65 0%,#c14b42 34%,#922b35 68%,#6c1728 100%);box-shadow:inset 0 1px 1px #ffcf92aa,inset 0 -1px 1px #63202b}
+#bossHealth[hidden],body:has(dialog[open]) #game #bossHealth{display:none!important}
+@media(max-width:750px){#game #bossHealth{top:calc(1% + 22px);width:clamp(150px,38cqw,280px);padding:2px 5px 4px}}

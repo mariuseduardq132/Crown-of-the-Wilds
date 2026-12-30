@@ -1,3 +1,4 @@
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import http.server,threading,os
@@ -26,7 +27,7 @@ with sync_playwright() as p:
    t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
    touch('#shop button')
    assert not t.locator("#manageBtn").count()
-   touch('[data-action=a9]');touch('#back');touch('#start');touch('.flag');touch('.active')
+   touch('[data-action=a9]');touch('#back');start_campaign(t, touch=mobile);touch('.flag');touch('.active')
    t.wait_for_timeout(450)
    t.screenshot(path='/tmp/alpha5'+str(mobile)+'.png')
    if not mobile:

@@ -88,9 +88,38 @@ test('a rare flight selects 16 articulated poses and matching shadow cells',()=>
  const ctx=helpers(),calls=[]
  ctx.c={save(){},restore(){},translate(){},scale(){},drawImage(img,x,y,w,h){calls.push([img.kind,x,y,w,h])}}
  ctx.view={x:0,y:0,z:1}
- vm.runInContext("level=2;faction=0;skyDrake.src='ready';skyShade={kind:'shadow'};skyFlight={kind:'body'};for(let i=0;i<16;i++){time=35+(i+.3)/(.94*16);skyPass()}time=52;skyPass()",ctx)
+ vm.runInContext("level=2;faction=0;skyDrake.src='ready';skyShade={kind:'shadow'};skyFlight={kind:'body'};for(let i=0;i<16;i++){time=35+(i+.3)/(.94*16);skyBodyPass(skyPass())}time=52;skyBodyPass(skyPass())",ctx)
  assert.equal(calls.length,32)
  const unique=new Set()
  for(let i=0;i<32;i+=2){assert.equal(calls[i][0],'shadow');assert.equal(calls[i+1][0],'body');assert.deepEqual(calls[i].slice(1),calls[i+1].slice(1));unique.add(calls[i].slice(1).join(','))}
  assert.equal(unique.size,16)
+})
+
+test('sky shadow is painted before scene roofs and body after scene art, before atmosphere',()=>{const t=src('terrain');assert.match(t,/const skyPose=skyPass\(\);tactics\(\);destinationArt\(\);drawPlots/);assert.match(t,/sceneArt\(\);skyBodyPass\(skyPose\);wildlifeArt\(\);atmosphere/);})
+test('shallow shelves vary by bank, fade at pools and bridges and leave the deep lane clear',()=>{
+ const ctx=helpers()
+ ctx.crossings=[{x:100}]
+ const sample=(x,s)=>ctx.bankShelfDepth(x,s)
+ for(let x=0;x<=640;x++){
+  for(const s of [-1,1]){
+   const d=sample(x,s)
+   assert.ok(d>=0&&d<=2.8)
+   if(Math.abs(x-100)<=16||ctx.lakeWidth(x)>5)assert.equal(d,0)
+  }
+ }
+ const a=Array.from({length:80},(_,x)=>sample(x,1))
+ assert.ok(Math.max(...a)-Math.min(...a)>1)
+ assert.notDeepEqual(a,a.map((_,x)=>sample(x,-1)))
+ assert.equal(ctx.seed,1984)
+})
+test('cloud gradient sampling stays local to both soft layers and preserves world filtering',()=>{
+ const ctx=helpers(),t=src('terrain'),stack=[],samples=[]
+ Object.assign(ctx,{session:'Story',level:2,view:{x:0,y:0,z:1},time:20,propFrame:key=>key})
+ vm.runInContext(t.slice(t.indexOf('// A single cached, feathered silhouette')),ctx)
+ ctx.c={imageSmoothingQuality:'high',save(){stack.push(this.imageSmoothingQuality)},restore(){this.imageSmoothingQuality=stack.pop()},drawImage(key){samples.push([key,this.imageSmoothingQuality])}}
+ vm.runInContext('cloudPass()',ctx)
+ assert.deepEqual([...new Set(samples.map(s=>s[0]))],['cloud-shadow','cloud-light'])
+ assert.ok(samples.every(s=>s[1]==='medium'))
+ assert.equal(ctx.c.imageSmoothingQuality,'high')
+ assert.equal(stack.length,0)
 })

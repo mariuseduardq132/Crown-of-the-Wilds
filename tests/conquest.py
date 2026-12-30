@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -13,7 +14,7 @@ with sync_playwright() as pw:
  errors=[]
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
  t.goto('http://127.0.0.1:%s/'%s.server_port)
- t.click('#start');t.locator('.flag').first.click()
+ start_campaign(t);t.locator('.flag').first.click()
  t.click('#journalBtn');assert t.locator('.record').count()==24
  t.keyboard.press('Escape');t.click('.pin.active')
  t.wait_for_function('()=>ground&&keeps.naturalWidth&&art[0].naturalWidth&&woodland.naturalWidth')
@@ -37,7 +38,7 @@ with sync_playwright() as pw:
  check(progress[0]===1&&medals[0].scores[0]===3,'progress')
  return true
  }""")
- t.reload();t.click('#start');t.locator('.flag').first.click();t.click('#journalBtn')
+ t.reload();start_campaign(t);t.locator('.flag').first.click();t.click('#journalBtn')
  assert '★★★' in t.locator('.record').first.inner_text()
  assert not errors,errors
  print('PASS: campaign journal, restart, victory, time limits, persistence')

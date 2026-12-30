@@ -1,6 +1,7 @@
 """Check the actual campaign picker with a clean browser profile."""
 import http.server,threading,sys
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -13,7 +14,7 @@ with sync_playwright() as pw:
  for w,h in [(320,720),(390,844),(844,390),(1366,768)]:
   page=browser.new_page(viewport={'width':w,'height':h},is_mobile=w<1000,has_touch=w<1000,service_workers='block',reduced_motion='reduce')
   page.goto(f'http://127.0.0.1:{server.server_port}/')
-  page.click('#start')
+  start_campaign(page)
   page.locator('.flag').first.wait_for()
   page.evaluate('document.fonts.ready')
   for phase in ['after','before']:

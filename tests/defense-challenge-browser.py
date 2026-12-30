@@ -1,0 +1,18 @@
+"""Campaign-map optional defense challenge: actual UI entry, passive enemy pressure, independent saves and victory."""
+from pathlib import Path
+import http.server, threading, functools, os
+from campaign_entry import start_campaign
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1]
+class Quiet(http.server.SimpleHTTPRequestHandler):
+ def log_message(self,*a):pass
+s=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root)));threading.Thread(target=s.serve_forever,daemon=True).start()
+with sync_playwright() as pw:
+ opts={'executable_path':os.environ['CHROMIUM_PATH'],'args':['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']} if os.environ.get('CHROMIUM_PATH') else {}
+ b=pw.chromium.launch(**opts);p=b.new_page(viewport={'width':1366,'height':768},service_workers='block');errors=[];p.on('pageerror',lambda e: errors.append(str(e)));p.goto(f'http://127.0.0.1:{s.server_port}/');start_campaign(p);p.locator('.flag').first.click();p.locator('#defenseChallengeBtn').click();p.wait_for_function('ground&&keeps.naturalWidth');assert 'Defend the keep' in p.locator('#objective').inner_text()
+ result=p.evaluate('''()=>{const check=(x,m)=>{if(!x)throw Error(m)};run=false;let r=state.challenge;check(r?.kind==='defense'&&r.keep===state.origin&&r.until===120&&stock[0]>=100&&state.foe>=100,'setup');const start=JSON.stringify(progress),medal=JSON.stringify(medals),score=JSON.stringify(sideScores(faction));const initial=JSON.stringify(capture());restore(JSON.parse(initial));run=false;check(state.challenge.kind==='defense','restore');let bad=JSON.parse(initial);bad.state.challenge.keep=999;let denied=false;try{validateSave(bad)}catch(e){denied=true}check(denied,'bad keep');let sent=null;for(let i=0;i<1800&&!end;i++){tick(.05);if(!sent&&team.some(u=>u.o>1&&u.dest===nodes[state.origin]&&!sheltered(u)))sent=time}check(sent!==null,'enemy never attacked');restore(JSON.parse(initial));run=false;for(const a of nodes)a.o=1;tick(.05);check(!end,'capture should not end defense early');time=119.98;tick(.05);check(end&&victory,'survival victory');check(start===JSON.stringify(progress)&&medal===JSON.stringify(medals)&&score===JSON.stringify(sideScores(faction)),'progress changed');go.click();check(!world.hidden&&session==='Story','return to campaign');check(campaignStore.getItem('wilds.challenge.defense.'+faction)==='1','independent completion not recorded');check(document.getElementById('defenseChallengeBtn').textContent.includes('✓'),'challenge completion not shown');startDefenseChallenge();run=false;nodes[state.origin].ruin=true;tick(.05);check(end&&!victory,'destroyed protected keep should fail');go.click();check(!end&&state.challenge.kind==='defense','retry defense');run=false;return {sent:Math.round(sent),objective:objective.textContent,progressPreserved:true}}''');print(result,flush=True)
+ if os.environ.get('DEFENSE_PROOF'):p.screenshot(path=os.environ['DEFENSE_PROOF'])
+ assert not errors,errors
+ for W,H in [(852,393),(393,852)]:
+  phone=b.new_page(viewport={'width':W,'height':H},has_touch=True,is_mobile=True,service_workers='block');phone.add_init_script("localStorage.setItem('wilds.lang','ro')");phone.on('pageerror',lambda e: errors.append(str(e)));phone.goto(f'http://127.0.0.1:{s.server_port}/');start_campaign(phone, touch=True);phone.locator('.flag').first.tap();phone.locator('#defenseChallengeBtn').tap();phone.wait_for_function('ground&&keeps.naturalWidth');assert 'Apără cetatea' in phone.locator('#objective').inner_text();assert phone.evaluate('state.challenge.keep===state.origin&&run&&!game.hidden');phone.close();print('PASS defense mobile',W,H,flush=True)
+ assert not errors,errors;b.close()

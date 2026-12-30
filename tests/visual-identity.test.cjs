@@ -65,8 +65,8 @@ test('west art mirroring reuses the same east-side joint plan without separate u
 test('attack indicator is two rounded, bounded ground accents, separate from objective progress rings',()=>{
  const s=read('settlements'),ellipses=[],strokes=[],state={}
  const c=new Proxy({ellipse(...args){ellipses.push(args)},stroke(){strokes.push({width:state.lineWidth,style:state.strokeStyle,cap:state.lineCap})}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(state[k]=v,true)})
- const cx=vm.createContext({c,Math,clamp:(x,a,b)=>Math.max(a,Math.min(x,b))})
- vm.runInContext(part(s,'function objectiveRing','function drawSettlement'),cx)
+ const cx=vm.createContext({c,Math,faction:0,enemy:3,scene:1,clamp:(x,a,b)=>Math.max(a,Math.min(x,b))})
+ vm.runInContext(s.match(/const architecture=.*$/m)[0]+'\n'+part(s,'function objectiveRing','function drawSettlement'),cx)
  cx.attackIndicator({x:10,y:15,n:25,cap:50},54)
  assert(ellipses.length>=2&&ellipses.length<=4)
  for(const a of ellipses){assert(Math.abs(a[6]-a[5])<Math.PI*.65);assert(a[2]<35&&a[3]<18)}

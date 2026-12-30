@@ -6,6 +6,7 @@ DLC checkout use disposable local test fixtures, never a real payment/save.
 """
 import base64,http.server,json,os,subprocess,sys,threading
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -30,7 +31,7 @@ with sync_playwright() as pw:
   t=context.new_page();t.set_default_timeout(60000);errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
   t.route('**/expansion-config.js',lambda r:r.fulfill(body='const expansionConfig='+json.dumps(dict(publicKey=receipt['publicKey'],checkout='https://example.invalid')),content_type='application/javascript'))
   t.add_init_script("localStorage.setItem('wilds.chapter2.receipt',"+json.dumps(receipt['code'])+")")
-  t.goto(url);t.wait_for_function('expansion.owned()');t.click('#start');t.locator('.flag').first.click()
+  t.goto(url);t.wait_for_function('expansion.owned()');start_campaign(t);t.locator('.flag').first.click()
   if t.is_visible('#awakening'):t.click('#awakening .omit')
   t.locator('.pin.active').click()
   if t.is_visible('#awakening'):t.locator('#awakening .omit').click()

@@ -338,10 +338,15 @@ function cutJoints(img,plan,face){
  return entry
 }
 function jointBoot(sheet,s,x,w,y,swing,lift){
- // Affine bend below the hip. Both halves share the exact top seam.
- c.save();c.translate(x,y)
- c.transform(1,0,swing,1-lift,0,0)
- c.drawImage(sheet,x*s,(y-1)*s,w*s,(151-y)*s,0,-1,w,151-y)
+ // Rigid upper/lower leg pieces with overlapping hip and knee pivots.
+ // A planted leg draws its original pixels at the original scale.
+ const len=150-y
+ if(lift<.015||len<6){c.drawImage(sheet,x*s,(y-1)*s,w*s,(151-y)*s,x,y-1,w,151-y);return}
+ const knee=len*.48,shift=Math.max(-.32,Math.min(.32,swing))
+ c.save();c.translate(x+w*.5,y);c.rotate(-shift*.65)
+ c.drawImage(sheet,x*s,(y-1)*s,w*s,(knee+3)*s,-w*.5,-1,w,knee+3)
+ c.translate(0,knee);c.rotate(shift*.48+Math.min(.23,lift*.5))
+ c.drawImage(sheet,x*s,(y+knee-2)*s,w*s,(len-knee+2)*s,-w*.5,-2,w,len-knee+2)
  c.restore()
 }
 function jointWheel(sheet,s,ax,ay,rx,ry,spin,index,face){
@@ -354,7 +359,7 @@ function jointWheel(sheet,s,ax,ay,rx,ry,spin,index,face){
 // Visual weight transfer from the existing envelope, not a second clock or
 // a gameplay change. Interleave only the lower texture at a shared hip seam;
 // preparation and release oppose each other, then return to neutral.
-function footedActor(u){return !u.engine&&(u.guard?u.skin!==26:![0,2,6].includes(u.i))}
+function footedActor(u){return !u.engine&&(!!(typeof bossVisual==='function'&&bossVisual(u))||!!(typeof scorpionVisual==='function'&&scorpionVisual(u))||(u.guard?u.skin!==26:![0,2,6].includes(u.i)))}
 function attackFootAccent(type,wind,hit){
  const gain={blade:.19,hammer:.21,pike:.155,shield:.13}[type]||0
  return gain*(Math.max(0,Math.min(1,hit))-.65*Math.max(0,Math.min(1,wind)))
@@ -379,13 +384,9 @@ function upperOffset(rig,y){
 }
 function jointUpper(sheet,s,hip,rig){
  if(!rig){c.drawImage(sheet,0,0,150*s,hip*s,0,0,150,hip);return}
- for(let i=1;i<rig.length;i++){
-  const [a,x]=rig[i-1],[b,z]=rig[i],h=b-a
-  c.save();c.translate(x,a);c.transform(1,0,(z-x)/h,1,0,0)
-  // Adjacent bands meet at the same transformed edge, not independent
-  // floating rectangles. Image pixels and alpha remain the original art.
-  c.drawImage(sheet,0,a*s,150*s,h*s,0,0,150,h);c.restore()
- }
+ const seam=Math.min(48,hip-4),tilt=Math.max(-.075,Math.min(.075,rig[0][1]/65))
+ c.drawImage(sheet,0,(seam-2)*s,150*s,(hip-seam+2)*s,0,seam-2,150,hip-seam+2)
+ c.save();c.translate(75,seam);c.rotate(tilt);c.drawImage(sheet,0,0,150*s,(seam+1)*s,-75,-seam,150,seam+1);c.restore()
 }
 function axialStep(img,z,h,p,u,pace,run,attack=0,vertical=true,wind=0,hit=0){
  const size=img.width,s=size/150,amount=p.blend*pace
@@ -421,14 +422,126 @@ function drawJoints(img,plan,u,z,h,p,pace,run,wind,hit){
   jointBoot(sheet,s,x,150-x,y,-arc,Math.max(0,Math.min(.42,-face*lift)))
  }else c.drawImage(sheet,0,0,size,size,0,0,150,150)
  const ax=face<0?150-arm[0]:arm[0],ay=arm[1]
- c.translate(ax+upperOffset(upper,ay),ay)
+ c.translate(ax,ay)
  c.rotate(face*jointAngle(plan.type,step,wind,hit,idle))
  if(wing)c.scale(1,1+step*.24+idle*.08)
  c.drawImage(sheet,size,0,size,size,-ax,-ay,150,150)
  c.restore()
  return true
 }
+// Hoof and tail boundaries measured on the 228px specialist miniatures.
+// Entries: diagonal (0 = tail, 2 = head), pivot, then clockwise contour. The body
+// retains a small cap at each pivot. No pose is baked into the unit or save.
+function horseActor(u){
+ return !!u.guard&&!u.engine&&!u.boss&&u.role===2&&
+  ((u.nation===0&&u.skin===20)||(u.nation===3&&u.skin===29))
+}
+const horseCuts={
+ 20:[
+  [[1,69,174,61,175,76,166,88,212,64,212,60,181],
+   [-1,157,172,153,168,165,168,173,213,156,213,149,188],
+   [-1,56,171,46,169,64,166,61,175,60,181,64,212,66,222,38,222],
+   [1,146,172,137,169,153,168,149,188,156,213,156,221,127,222],
+   [0,44,139,14,132,55,115,51,158,44,173,43,198,14,199],
+   [2,176,88,169,73,205,56,212,127,178,121,178,106,168,94]],
+  [[-1,91,182,83,175,96,180,90,213,78,207],
+   [1,101,190,95,183,108,188,112,222,90,222],
+   [-1,126,189,118,188,134,181,139,222,115,222]],
+  [[1,94,177,85,168,110,171,110,224,80,224],
+   [-1,133,179,124,174,144,168,147,223,121,223]]
+ ],
+ 29:[
+  [[1,94,181,89,185,107,185,109,198,121,218,94,219],
+   [-1,146,180,136,181,153,181,153,218,130,218],
+   [-1,80,183,66,185,87,180,84,223,57,223,65,201],
+   [1,157,180,153,179,165,179,178,223,153,223],
+   [0,65,166,36,180,60,169,73,162,66,184,59,198,42,208],
+   [2,174,117,170,103,210,93,207,154,182,148,167,124]],
+  [[-1,114,184,107,180,121,182,121,210,107,210],
+   [1,120,190,115,185,126,188,131,222,115,222],
+   [-1,143,189,137,187,151,181,152,222,133,222]],
+  [[1,98,183,89,181,105,181,112,222,88,222],
+   [-1,123,185,118,180,130,181,138,219,115,219]]
+ ]
+}
+const horseLayers=new Map()
+let horseBytes=0
+function horseLift(phase){const s=Math.max(0,Math.sin(phase));return s*s}
+function horseSheet(img,skin,axis){
+ const hit=horseLayers.get(img)
+ if(hit)return hit
+ const s=img.width/228,mirror=axis===0
+ function canvas(w,h){const a=document.createElement('canvas');a.width=w;a.height=h;return a}
+ const body=canvas(img.width,img.height),bg=body.getContext('2d'),parts=[]
+ bg.drawImage(img,0,0)
+ let bytes=4*body.width*body.height
+ for(const points of horseCuts[skin][Math.max(0,axis-1)]){
+  const path=new Path2D()
+  let l=228,r=0,t=228,b=0
+  for(let j=3;j<points.length;j+=2){
+   const x=mirror?228-points[j]:points[j],y=points[j+1]
+   l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+   if(j===3)path.moveTo(x,y);else path.lineTo(x,y)
+  }
+  path.closePath()
+  const x=mirror?228-points[1]:points[1],y=points[2]
+  // Pixel-aligned offscreen crops, created once per source, never per frame.
+  const left=Math.floor(l*s),top=Math.floor(t*s)
+  const piece=canvas(Math.ceil(r*s)-left,Math.ceil(b*s)-top),g=piece.getContext('2d')
+  g.setTransform(s,0,0,s,-left,-top);g.clip(path);g.drawImage(img,0,0,228,228)
+  bg.save();bg.scale(s,s);bg.clip(path)
+  bg.beginPath();bg.rect(0,0,228,228);bg.moveTo(x+6,y);bg.arc(x,y,6,0,Math.PI*2)
+  bg.clip('evenodd');bg.clearRect(0,0,228,228);bg.restore()
+  parts.push({piece,x,y,near:axis<2&&parts.length>=2,dx:left/s-x,dy:top/s-y,w:piece.width/s,h:piece.height/s,sign:points[0]})
+  bytes+=4*piece.width*piece.height
+ }
+ // Below the side-view hocks every painted pixel belongs to a limb
+ // or the tail. Remove residual antialiasing along shared cut edges.
+ if(axis<2)bg.clearRect(0,Math.ceil((skin===20?188:200)*s),img.width,img.height)
+ const sheet={body,parts,bytes}
+ horseLayers.set(img,sheet);horseBytes+=bytes
+ while(horseBytes>3*1024*1024||horseLayers.size>24){
+  const first=horseLayers.keys().next().value
+  horseBytes-=horseLayers.get(first).bytes;horseLayers.delete(first)
+ }
+ return sheet
+}
+function drawHorse(u,img,x,y,z,pose,pace,wind,thrust,nativeArt){
+ const axis=u.heading==='north'?2:u.heading==='south'?3:Number(u.face>0)
+ const face=axis===0?-1:1,anchor=img.footAnchor??1
+ const stride=pose.blend*pace,attack=thrust-wind*.55
+ const active=nativeArt&&!pose.quiet&&pose.layers!==false&&quality.value!=='Low'&&!(u.frozen>time)
+ c.save();c.translate(x-z*.5,y-z*anchor);c.scale(z/228,z/228)
+ if(!active||(!stride&&!attack&&axis>=2))c.drawImage(img,0,0,228,228)
+ else{
+  const sheet=horseSheet(img,u.skin,axis)
+  for(const part of sheet.parts){
+   const phase=pose.beat+(part.sign<0?Math.PI:0)
+   // Opposite diagonals exchange support. The free leg folds forward
+   // through the swing, then sweeps back as the other pair lifts.
+   const lift=horseLift(phase)*stride
+   const angle=part.sign===2?
+    .065*Math.sin(pose.beat*2-.5)*stride+.035*pose.idle+.19*attack:
+    part.sign===0?
+    .15*Math.sin(pose.beat-.7)*stride+.052*pose.idle-.14*attack:
+    axis>=2?part.sign*.17*lift:
+     ((part.near ? .22 : -.28)+.14*Math.cos(phase))*lift+.11*attack*((part.x>114)===(axis===1)?1:0)
+   // Keep the edge under the saddle. A short rigid rise at the
+   // socket compensates for the rearward rake of the skeletal legs.
+   const rise=Math.abs(part.sign)===1?lift*(axis>=2?5:u.skin===29?6:4):0
+   c.save();c.translate(part.x,part.y-rise);c.rotate(face*angle)
+   c.drawImage(part.piece,part.dx,part.dy,part.w,part.h);c.restore()
+  }
+  c.drawImage(sheet.body,0,0,228,228)
+ }
+ c.restore()
+ if(u.veterancy){c.fillStyle=u.veterancy===3?'#ffcd47':'#fae7ad';c.fillRect(x-1,y-z*anchor-1,2,.52)}
+}
 function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,nativeArt=typeof hasWildsArt==='function'&&hasWildsArt(u)){
+ if(typeof bossVisual==='function'&&bossVisual(u)&&typeof paintNamedBossPose==='function'){paintNamedBossPose(c,u,img,x,y,z,pose,walk,pace,wind,thrust);return}
+ if(typeof scorpionVisual==='function'&&scorpionVisual(u)&&typeof paintNamedBossPose==='function'){paintNamedBossPose(c,u,img,x,y,z,pose,walk,pace,wind,thrust,scorpionVisual(u));return}
+ if(horseActor(u)&&typeof wildsNative==='function'&&wildsNative(u))return drawHorse(u,img,x,y,z,pose,pace,wind,thrust,nativeArt)
+ if(typeof paintAuthoredTroopPose==='function'&&paintAuthoredTroopPose(c,u,x,y,z,pose,walk,pace,wind,thrust))return
  const stride=pose.stride,swing=pose.swing,hit=u.hit>0,defend=hit||u.protect>time
  const detailed=!pose.quiet&&quality.value!=='Low'
  if(detailed)rankAccent(pose,u,role,pace,run,wind,thrust)
@@ -436,18 +549,18 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
  const motion=u.engine||pose.quiet?0:pose.idle*.016*(1-pose.blend)+pace*(stride*.045+(run?.13:.052))*pose.blend
  const lean=pose.quiet?0:motion+(thrust-wind*.65)*[.25,-.14,.28,-.1,.19,-.22,.13,-.15][role]-clamp(u.hit/.15,0,1)*.16
  const breathe=u.engine||pose.quiet?0:(.009+.015*pose.blend)*swing
- const h=z*(1+breathe+(detailed?pose.stretch:0)-(defend&&!pose.quiet?.045:0)-wind*.05)
+ const h=footedActor(u)?z:z*(1+breathe+(detailed?pose.stretch:0)-(defend&&!pose.quiet?.045:0)-wind*.05)
  // Transparent bottom padding is not a foot: align the cached original
  // boot contact plane exactly to the world-space unit anchor.
  c.save();c.translate(x,y+(footedActor(u)?h*(1-(img.footAnchor??1)):0))
  // Two offset support phases keep one boot planted under the hips.
  const vertical=u.heading==='north'||u.heading==='south'
- const rig=jointPlan(u),plan=detailed&&(!vertical||u.engine)&&pose.layers!==false?rig:null
+ const namedBoss=typeof bossVisual==='function'&&bossVisual(u),rig=namedBoss?null:jointPlan(u),plan=detailed&&(!vertical||u.engine)&&pose.layers!==false?rig:null
  const footed=footedActor(u)
  const stance=!pose.quiet&&footed&&!(u.range>22)?attackFootAccent(rig?.type||'blade',wind,thrust):0
  // On Low or a crowded view this is only three existing-image draws during
  // the short active attack. No new frame allocations or texture readbacks.
- const axial=!plan&&footed&&!pose.quiet&&((vertical&&detailed&&pose.layers!==false&&(walk||pose.head))||Math.abs(stance)>.001)
+ const axial=!namedBoss&&!plan&&footed&&!pose.quiet&&((vertical&&detailed&&pose.layers!==false&&(walk||pose.head))||Math.abs(stance)>.001)
  const legs=!plan&&!axial&&!nativeArt&&!u.engine&&footed
  if(walk&&legs&&detailed){
  const support=Math.cos(beat)
@@ -469,7 +582,7 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
  c.lineTo(u.face*(foot+z*.075),rise-lift-.28);c.stroke()
  }
  }
- if(detailed&&!(footed&&(plan||axial)&&pose.head)){
+ if(detailed&&!footed){
   // Shear from ground contact, so feet do not orbit the torso.
   const direction=vertical?0:u.face
   c.transform(1-pose.stretch*.32,0,-direction*pose.pitch,1+(vertical?pose.pitch*.32:0),0,0)

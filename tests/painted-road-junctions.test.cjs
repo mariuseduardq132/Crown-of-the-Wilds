@@ -134,7 +134,28 @@ function gateJourney(){
  marchUnits(list,a);const reverse=advance(true)
  return {before,after,forward,reverse,gate:nodes.indexOf(a),point:b}
 }
-return {audit,example,journey,optionalAndLegacy,explicitExample,explicitAudit,thinGap,gateJourney}
+function frostford(){
+ setup(0,4)
+ const a=movementTarget({x:93.4,y:130.9}),b=movementTarget({x:185.5,y:206.3}),fork=movementTarget({x:118.77,y:118.32})
+ if(!a||!b||!fork)throw Error('Marked points missing')
+ const paths=[astar(a,b),astar(b,a),astar(fork,nodes[0]),astar(nodes[0],fork)]
+ const safe=paths.slice(0,2).every((r,i)=>r.every((q,j)=>!blocked[indexAt(q)]&&!inStream(q.x,q.y)&&exactPavedLine(j?r[j-1]:i?b:a,q)))
+ return {bankForward:length(a,paths[0]),bankReverse:length(b,paths[1]),forkForward:length(fork,paths[2]),forkReverse:length(nodes[0],paths[3]),safe}
+}
+function rejectedWaypoint(){
+ setup(0,4);team=[];resetArmy();time=0
+ const p=movementTarget({x:93.4,y:130.9}),friend={...nodes[0],o:1},enemy={...nodes[0],o:2}
+ const u=spawn(friend,1),v=spawn(enemy,1)
+ const prior=astar(p,movementTarget({x:185.5,y:206.3}))[0]
+ const d=dist(prior,p),start={x:p.x+(prior.x-p.x)/d*.8,y:p.y+(prior.y-p.y)/d*.8}
+ Object.assign(u,start,{dest:p,path:[p],company:0,inside:-1,safeX:start.x,safeY:start.y});Object.assign(v,p,{inside:-1,safeX:p.x,safeY:p.y})
+ field=team;time+=.05;soldierStep(u,.05);separate(.05)
+ const rejected=dist(u,p)>.1&&u.path.length===1
+ team=[u];field=[u];u.safeX=u.x;u.safeY=u.y;time+=.05;soldierStep(u,.05);separate(.05)
+ const recovered=dist(u,p)<.1&&u.path.length===0
+ return {rejected,recovered}
+}
+return {audit,example,journey,optionalAndLegacy,explicitExample,explicitAudit,thinGap,gateJourney,frostford,rejectedWaypoint}
 `
 const h=new Function(src)()
 test('genuine painted crossings shorten many existing journeys across the 192 campaign layouts, without altering geometry or direct roads',()=>{
@@ -170,3 +191,8 @@ test('actual castle departure and return reach gate without an unnecessary detou
  const r=h.gateJourney();console.log('Real castle gate journey',r)
  assert(r.before-r.after>100);assert.equal(r.forward.arrived,9);assert.equal(r.reverse.arrived,9);assert.equal(r.forward.stray+r.reverse.stray,0)
 })
+
+test('marked Frostford bank turns and north fork use direct painted routes in both directions',()=>{
+ const r=h.frostford();console.log('Frostford',r);assert(r.bankForward<165&&r.bankReverse<165&&r.forkForward<225&&r.forkReverse<225&&r.safe)
+})
+test('collision rejected destination does not consume the waypoint',()=>{assert.deepEqual(h.rejectedWaypoint(),{rejected:true,recovered:true})})

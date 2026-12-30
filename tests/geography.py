@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -14,7 +15,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  assert not t.locator('#musicBar,#library,#adaptive,[data-action=a2],#windowsDownloads').count()
- t.click('#start')
+ start_campaign(t)
  t.wait_for_function('!player.paused')
  t.evaluate('player.playbackRate=12')
  t.wait_for_function('song===1 && !player.paused',timeout=20000)

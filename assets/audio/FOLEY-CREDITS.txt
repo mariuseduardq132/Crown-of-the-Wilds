@@ -1,0 +1,125 @@
+Medieval Foley Sound Effects — Crown of the Wilds
+
+Source: Kenney, Impact Sounds https://kenney.nl/assets/impact-sounds
+Source: Kenney Vleugels, RPG Audio https://kenney.nl/assets/rpg-audio
+Both downloaded from official free CC0 pages; license https://creativecommons.org/publicdomain/zero/1.0/
+The original acoustic source sounds were trimmed, layered, filtered, resampled, given short reflections and rendered into mono PCM one-shots. No music is included.
+
+Source files used:
+impact/Audio/footstep_grass_000.ogg
+impact/Audio/footstep_grass_001.ogg
+impact/Audio/footstep_grass_002.ogg
+impact/Audio/footstep_grass_003.ogg
+impact/Audio/impactBell_heavy_000.ogg
+impact/Audio/impactBell_heavy_001.ogg
+impact/Audio/impactBell_heavy_002.ogg
+impact/Audio/impactBell_heavy_003.ogg
+impact/Audio/impactBell_heavy_004.ogg
+impact/Audio/impactGlass_medium_000.ogg
+impact/Audio/impactGlass_medium_001.ogg
+impact/Audio/impactGlass_medium_002.ogg
+impact/Audio/impactGlass_medium_003.ogg
+impact/Audio/impactMetal_heavy_000.ogg
+impact/Audio/impactMetal_heavy_001.ogg
+impact/Audio/impactMetal_heavy_002.ogg
+impact/Audio/impactMetal_heavy_003.ogg
+impact/Audio/impactMetal_medium_000.ogg
+impact/Audio/impactMetal_medium_001.ogg
+impact/Audio/impactMetal_medium_002.ogg
+impact/Audio/impactMetal_medium_003.ogg
+impact/Audio/impactMetal_medium_004.ogg
+impact/Audio/impactMining_000.ogg
+impact/Audio/impactMining_001.ogg
+impact/Audio/impactMining_002.ogg
+impact/Audio/impactMining_003.ogg
+impact/Audio/impactMining_004.ogg
+impact/Audio/impactPlank_medium_000.ogg
+impact/Audio/impactPlank_medium_001.ogg
+impact/Audio/impactPlank_medium_002.ogg
+impact/Audio/impactPlank_medium_003.ogg
+impact/Audio/impactPlate_heavy_000.ogg
+impact/Audio/impactPlate_heavy_001.ogg
+impact/Audio/impactPlate_heavy_002.ogg
+impact/Audio/impactPlate_heavy_003.ogg
+impact/Audio/impactPlate_heavy_004.ogg
+impact/Audio/impactSoft_heavy_000.ogg
+impact/Audio/impactSoft_heavy_001.ogg
+impact/Audio/impactSoft_heavy_002.ogg
+impact/Audio/impactSoft_heavy_003.ogg
+impact/Audio/impactSoft_heavy_004.ogg
+impact/Audio/impactSoft_medium_000.ogg
+impact/Audio/impactSoft_medium_001.ogg
+impact/Audio/impactSoft_medium_002.ogg
+impact/Audio/impactSoft_medium_003.ogg
+impact/Audio/impactWood_heavy_000.ogg
+impact/Audio/impactWood_heavy_001.ogg
+impact/Audio/impactWood_heavy_002.ogg
+impact/Audio/impactWood_heavy_003.ogg
+impact/Audio/impactWood_heavy_004.ogg
+impact/Audio/impactWood_light_000.ogg
+impact/Audio/impactWood_light_001.ogg
+impact/Audio/impactWood_light_002.ogg
+impact/Audio/impactWood_light_003.ogg
+rpg/Audio/beltHandle1.ogg
+rpg/Audio/beltHandle2.ogg
+rpg/Audio/bookPlace1.ogg
+rpg/Audio/bookPlace2.ogg
+rpg/Audio/bookPlace3.ogg
+rpg/Audio/chop.ogg
+rpg/Audio/cloth1.ogg
+rpg/Audio/cloth2.ogg
+rpg/Audio/cloth3.ogg
+rpg/Audio/cloth4.ogg
+rpg/Audio/drawKnife1.ogg
+rpg/Audio/drawKnife2.ogg
+rpg/Audio/drawKnife3.ogg
+rpg/Audio/handleSmallLeather.ogg
+rpg/Audio/handleSmallLeather2.ogg
+rpg/Audio/metalLatch.ogg
+
+Original included license texts:
+	
+
+	Impact Sounds (1.0)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 19-12-2019
+
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	This content is free to use in personal, educational and commercial projects.
+
+	Support us by crediting Kenney or www.kenney.nl (this is not mandatory)
+
+			------------------------------
+
+	Donate:   http://support.kenney.nl
+	Request:  http://request.kenney.nl
+	Patreon:  http://patreon.com/kenney/
+
+	Follow on Twitter for updates:
+	http://twitter.com/KenneyNL
+	
+
+	RPG Audio
+
+	by  Kenney Vleugels (Kenney.nl)
+
+			------------------------------
+
+	License (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You may use these assets in personal and commercial projects.
+	Credit (Kenney or www.kenney.nl) would be nice but is not mandatory.
+
+			------------------------------
+
+	Donate:   http://support.kenney.nl
+	Request:  http://request.kenney.nl
+
+	Follow on Twitter for updates:
+	@KenneyNL

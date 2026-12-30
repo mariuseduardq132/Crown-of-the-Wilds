@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1]/'mobile-dist')
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -21,7 +22,7 @@ with sync_playwright() as pw:
  t.tap('nav [data-action=a1]')
  snap(1)
  t.evaluate('options.close()')
- t.tap('#start');snap(2)
+ start_campaign(t, touch=True);snap(2)
  t.locator('.flag').first.tap();snap(3)
  t.tap('.pin.active');t.wait_for_function('()=>ground&&woodland.naturalWidth&&keeps.naturalWidth',timeout=20000);snap(4)
  r=t.locator('#map').bounding_box()

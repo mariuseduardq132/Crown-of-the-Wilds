@@ -4,6 +4,7 @@ Set STORY_QA_SCREENSHOTS to an output directory for stable transition frames.
 """
 from pathlib import Path
 import http.server, os, sys, threading
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +27,7 @@ with sync_playwright() as pw:
         page.on('pageerror',lambda e: errors.append(str(e)))
         page.goto('http://127.0.0.1:%s/'%server.server_port)
         page.evaluate("menuMotion.value='on'")
-        page.click('#start')
+        start_campaign(page)
         page.locator('.flag').first.click()
         page.evaluate('wildChronicle.open(0,showWorld,true)')
         page.wait_for_selector('#awakening:not([hidden]) .scene img')

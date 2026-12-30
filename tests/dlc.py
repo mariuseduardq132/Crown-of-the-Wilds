@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -28,7 +29,7 @@ with sync_playwright() as pw:
   t.route('**/expansion-config.js',lambda route:route.fulfill(path=root/'js/expansion-config.js',content_type='application/javascript'))
   t.set_default_timeout(5000)
   t.goto('http://127.0.0.1:%s/'%s.server_port)
-  t.click('#start')
+  start_campaign(t)
   t.click('[data-action=a18]')
   assert t.is_visible('#expansionDialog')
   t.context.route('https://buy.stripe.com/**',lambda r:r.fulfill(body='Offline checkout test'))
@@ -50,7 +51,7 @@ with sync_playwright() as pw:
   t.wait_for_function('chapter===1')
   t.reload()
   t.wait_for_function('expansion.owned()')
-  t.click('#start')
+  start_campaign(t)
   t.click('[data-action=a18]')
   assert t.evaluate('pageRealm===1')
   t.locator('.flag').first.click()

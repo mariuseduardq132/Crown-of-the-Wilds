@@ -1,3 +1,4 @@
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import threading,http.server,os
@@ -23,7 +24,7 @@ with sync_playwright() as pw:
  })))""",files)
  assert not any(bad),bad
  print('assets OK')
- t.click('#start');t.locator('.flag').first.click();t.click('#courtBtn');t.click('#court form button');t.click('.active')
+ start_campaign(t);t.locator('.flag').first.click();t.click('#courtBtn');t.click('#court form button');t.click('.active')
  t.wait_for_function('ground&&keeps.naturalWidth')
  t.evaluate('()=>{if(!marketSite)dispatchClick(nodes[state.origin])}')
  t.click('#tabs button:text-is("Recruit")');t.click('#shop button:has-text("Goblin")')

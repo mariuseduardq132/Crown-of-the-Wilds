@@ -1,6 +1,7 @@
 """Smoke the merged Recruit roster and scrolling in Chromium/WebKit CI."""
 import functools,http.server,threading,sys
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -14,7 +15,7 @@ with sync_playwright() as p:
         ctx=b.new_context(viewport={'width':w,'height':h},is_mobile=touch,has_touch=touch)
         t=ctx.new_page()
         t.goto(url,wait_until='domcontentloaded')
-        t.locator('#start').click();t.locator('.flag').first.click()
+        start_campaign(t);t.locator('.flag').first.click()
         if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
         t.locator('.pin.active').click()
         if t.is_visible('#awakening'):t.locator('#awakening .omit').click()

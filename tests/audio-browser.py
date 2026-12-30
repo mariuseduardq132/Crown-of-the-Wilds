@@ -1,6 +1,7 @@
 """Real browser audio lifecycle, in an isolated disposable game profile."""
 import http.server, threading, sys
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -18,7 +19,7 @@ with sync_playwright() as pw:
  # Real input gesture exercises browser autoplay behavior. Keep the existing
  # soundtrack explicitly muted; no need to play it for testing effect audio.
  t.add_init_script("localStorage.setItem('wilds.volume','0');localStorage.setItem('wilds.effects','50')")
- t.goto(url,wait_until='domcontentloaded');t.locator('#start').click()
+ t.goto(url,wait_until='domcontentloaded');start_campaign(t)
  assert t.evaluate('player.muted===true&&effectUnlocked')
  t.locator('.flag').first.click()
  if t.is_visible('#awakening'):t.locator('#awakening .omit').click()

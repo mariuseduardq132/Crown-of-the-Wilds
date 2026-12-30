@@ -71,3 +71,44 @@ test('guardian shoulder settles past rest after the initial strike',()=>{
  assert(at(1).rightArm>0)
  assert(at(.16).rightArm<at(0).rightArm)
 })
+
+test('wolf paw baselines use the cached directional sprite anchor, including unavailable-readback fallback, with no vertical hover',()=>{
+ const h=harness(),shadows=[]
+ h.ctx.contactShadow=(_c,...args)=>shadows.push(args)
+ const im={footAnchor:.83};h.ctx.miniature=()=>im
+ h.state.guardian={...h.state.guardian,nation:3,approach:{x:110,y:100},pack:[{x:100,y:100,hx:100,hy:100,hp:27}]}
+ const before=JSON.stringify(h.state.guardian)
+ for(const t of [1,1.3,1.7]){
+  h.draws.length=shadows.length=0;h.run(`time=${t};guardianArt()`)
+  const [,x,y,w,height]=h.draws.find(d=>d[0]===im)
+  assert.equal(x+w/2,100)
+  assert(Math.abs(y+height*im.footAnchor-100)<.01,'opaque paw baseline stays on the ground')
+  assert(shadows.some(([x,y,w,r])=>Math.abs(x-100)<4&&Math.abs(y-100)<.5&&r<=1.5),'tight paw contact shadows meet the sprite baseline')
+ }
+ delete im.footAnchor;h.draws.length=0;h.run("quality.value='Low';guardianArt()")
+ const [,x,y,w,height]=h.draws.find(d=>d[0]===im)
+ assert(Math.abs(y+height*(63/76)-100)<.01,'the restricted readback fallback is registered for the purple side sprite')
+ assert.equal(JSON.stringify(h.state.guardian),before)
+})
+
+test('closed and open chest have distinct cached single-pass silhouettes registered to the same grounded footprint',()=>{
+ const h=harness()
+ const closed=h.run('guardianChestShadow(false)'),open=h.run('guardianChestShadow(true)')
+ assert.notEqual(closed,open)
+ assert.equal(h.run('guardianChestShadow(false)'),closed)
+ assert.equal(h.run('guardianChestShadow(true)'),open)
+ const before=JSON.stringify(h.state.guardian)
+ h.draws.length=0;h.run('guardianArt()')
+ const shadow=h.draws.find(d=>d[0]===closed),art=h.run('guardianChestArt(false)')
+ assert.deepEqual(shadow.slice(1),[118-16,105-6,40,20])
+ assert(h.draws.findIndex(d=>d[0]===closed)<h.draws.findIndex(d=>d[0]===art))
+ const count=h.created();h.run('guardianArt()');assert.equal(h.created(),count)
+ assert.equal(JSON.stringify(h.state.guardian),before)
+ for(const q of ['Low','Medium','High']){
+  h.draws.length=0;h.run(`quality.value='${q}';guardianArt()`)
+  assert.equal(h.draws.filter(d=>d[0]===closed).length,1)
+ }
+ h.state.guardian.claimed=true;h.draws.length=0;h.run('guardianArt()')
+ assert.equal(h.draws.filter(d=>d[0]===open).length,1)
+ assert.equal(h.draws.filter(d=>d[0]===closed).length,0)
+})

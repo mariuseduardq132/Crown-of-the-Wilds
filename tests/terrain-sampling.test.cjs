@@ -59,7 +59,7 @@ test('terrain luminance finishing uses untransformed pixel coordinates even at c
 })
 
 test('canonical underlay includes the baked roads and fine soil detail, not the overlying scenery',()=>{
- const s=src('terrain'),a=s.indexOf('function landscape(){'),b=s.indexOf('// A world-space pigment',a),events=[]
+ const s=src('terrain'),a=s.indexOf('function makeLandscapeJob(){'),b=s.indexOf('// A world-space pigment',a),events=[]
  let canvasId=0
  const make=()=>{const id=++canvasId;return{getContext:()=>({scale(){},drawImage(img){events.push(['snapshot',img.id])}}),id}}
  const context=vm.createContext({quality:{value:'High'},pilot:()=>false,screenRatio:()=>4,detailTile:null,lastCamera:'',groundBase:null,propCache:new Map(),document:{createElement:make},paintLands(){events.push('biome')},prepareSites(){events.push('sites')},soilRelief(){events.push('relief')},terrainFinish(_,detail){events.push(['grain',detail])},roadPaint(){events.push('roads')},guardianTrailArt(){events.push('guardian')}})
