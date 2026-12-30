@@ -27,6 +27,14 @@ jobs:
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
       - run: node tests/check-032.cjs --installer
+      - name: Load frame-safe smoke assertions after the verified installer is built
+        shell: bash
+        run: |
+          set -e
+          test "$(git rev-parse HEAD^{tree})" = "2928686ab09895d131d9b3cc3a8b05c54fa092bc"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git diff --exit-code HEAD "$GITHUB_SHA" -- . ':!tests/electron.cjs' ':!.github/workflows/codita-release-0.33.35.yml'
+          git checkout "$GITHUB_SHA" -- tests/electron.cjs
       - name: Exercise installed Windows game
         shell: pwsh
         run: |
