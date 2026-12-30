@@ -100,12 +100,19 @@ const assert=require('node:assert')
  // The new icon keeps the actual spell action, tap-to-target and cancel.
  assert.equal(await w.locator('#magic svg').count(),1)
  assert((await w.locator('#magic').getAttribute('aria-label')).includes('18'))
- const manaBefore=await w.evaluate(()=>stock[1])
+ await w.evaluate(()=>{
+  // Sample both sides of each actual click in the same task. Mana regenerates between frames.
+  window.qaManaCosts=[]
+  let prior
+  magic.addEventListener('click',()=>{prior=stock[1]},true)
+  magic.addEventListener('click',()=>window.qaManaCosts.push(prior-stock[1]))
+ })
  await w.click('#magic')
  assert.equal(await w.locator('#magic').getAttribute('aria-pressed'),'true')
  await w.click('#magic')
  assert.equal(await w.locator('#magic').getAttribute('aria-pressed'),'false')
- assert.equal(await w.evaluate(()=>stock[1]),manaBefore)
+ assert.deepEqual(await w.evaluate(()=>window.qaManaCosts),[0,0])
+ console.log('PASS targeting and cancellation cost exactly zero mana')
  const startPoint=await w.evaluate(()=>{const a=nodes[sel],r=map.getBoundingClientRect();return [r.x+r.width*a.x/640,r.y+r.height*(a.y-8)/332]})
  await w.mouse.click(...startPoint)
  assert(!(await w.isVisible('#dock')))
@@ -133,8 +140,17 @@ const assert=require('node:assert')
  await w.click('#journalBtn')
  assert.equal(await w.locator('.record').count(),24)
  await w.keyboard.press('Escape')
+ // Record initial state synchronously on battle entry before the first simulation frame.
+ await w.evaluate(()=>{
+  const startBattle=begin
+  begin=(saved=false)=>{
+   startBattle(saved)
+   window.qaFreshEntry=[time,team.length,localStorage.getItem(keyOf('auto')),run]
+   begin=startBattle
+  }
+ })
  await w.click('.pin.active');if(await w.isVisible('#awakening'))await w.click('#awakening .omit')
- assert(await w.evaluate(()=>time===0&&!team.length&&!localStorage.getItem(keyOf('auto'))))
+ assert.deepEqual(await w.evaluate(()=>window.qaFreshEntry),[0,0,null,true])
  await w.screenshot({path:'desktop-test.png'})
  // Optional neutral encounter is a real interactive route, not a victory node.
  await w.evaluate(()=>{battle(4);fog.checked=false;quality.value='High'})
