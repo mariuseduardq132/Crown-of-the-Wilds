@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1]/'mobile-dist')
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -17,7 +18,7 @@ with sync_playwright() as pw:
  t.wait_for_function('()=>navigator.serviceWorker.controller&&document.body.innerText.includes("Offline ready")')
  ctx.set_offline(True)
  t.reload()
- t.tap('#start');t.locator('.flag').first.tap()
+ start_campaign(t, touch=True);t.locator('.flag').first.tap()
  t.screenshot(path='/tmp/phone29.png')
  t.set_viewport_size(dict(width=874,height=402))
  t.tap('.pin.active')

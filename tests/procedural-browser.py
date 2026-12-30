@@ -1,6 +1,7 @@
 """Exercise actual Canvas material integration; isolated browser profiles only."""
 import http.server,os,sys,threading
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -18,7 +19,7 @@ with sync_playwright() as pw:
  for width,height,touch in [(1366,768,False),(852,393,True)]:
   ctx=browser.new_context(viewport={'width':width,'height':height},has_touch=touch,is_mobile=touch,device_scale_factor=2 if touch else 1)
   t=ctx.new_page();t.set_default_timeout(60000);errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
-  t.goto(f'http://127.0.0.1:{s.server_port}/');t.locator('#start').click();t.locator('.flag').first.click()
+  t.goto(f'http://127.0.0.1:{s.server_port}/');start_campaign(t);t.locator('.flag').first.click()
   if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
   t.locator('.pin.active').click()
   if t.is_visible('#awakening'):t.locator('#awakening .omit').click()

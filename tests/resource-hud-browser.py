@@ -5,6 +5,7 @@ No physical iPhone or FPS claim; tests CSS layout at representative viewports.
 """
 import functools, http.server, os, sys, tempfile, threading
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -33,7 +34,7 @@ with sync_playwright() as p:
         ctx=browser.new_context(viewport={'width':w,'height':h},has_touch=touch,is_mobile=touch,reduced_motion='reduce')
         t=ctx.new_page()
         t.goto(url,wait_until='domcontentloaded')
-        t.locator('#start').click()
+        start_campaign(t)
         t.locator('.flag').first.click()
         if t.is_visible('#awakening'):t.locator('#awakening .omit').click()
         t.locator('.pin.active').click()

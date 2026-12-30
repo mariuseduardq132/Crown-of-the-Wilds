@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -15,7 +16,7 @@ with sync_playwright() as pw:
   t.add_init_script("localStorage.setItem('wilds.quality','Ultra')")
   t.goto('http://127.0.0.1:%s/'%s.server_port)
   assert t.evaluate("quality.value==='High'&&localStorage.getItem('wilds.quality')==='High'")
-  t.click('#start');t.locator('.flag').first.click()
+  start_campaign(t);t.locator('.flag').first.click()
   t.evaluate("()=>{battle(4);paused=true;fog.checked=false}")
   t.wait_for_function('()=>ground&&pendingArt.length===0&&marchArt.every(i=>i.naturalWidth)')
   t.evaluate("""()=>{

@@ -4,6 +4,7 @@ no installer or personal browser profile is used. Windows installer QA is separa
 """
 import http.server, os, sys, threading
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -53,7 +54,7 @@ with sync_playwright() as pw:
  ready(t);assert not visible(t);t.wait_for_selector('#options',state='visible');t.click('[data-action="a6"]');ready(t,'0.33.36');t.wait_for_selector('#updater',state='visible');ticks(t,15);assert auto(t)==[{'action':'autoInstall','value':'0.33.36'}];c.close()
  # A download completed during a real battle does not open a modal nor
  # restart. Return to the main menu using the normal game controls.
- c,t=load();t.click('#start');t.locator('.flag').first.click()
+ c,t=load();start_campaign(t);t.locator('.flag').first.click()
  if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.locator('.pin.active').first.click()
  if t.is_visible('#awakening'):t.click('#awakening .omit')

@@ -16,8 +16,9 @@ const battleSaves=document.getElementById('battleSaves')
 battleSaves.onclick=()=>{options.close();showBook('Saves')}
 options.addEventListener('beforetoggle',()=>{
  battleSaves.hidden=session==='Tutorial'||end
- back.hidden=session!=='Story'
- if(!game.hidden)missionName.textContent=[game.querySelector('strong').textContent,game.querySelector('strong').title].filter(Boolean).join(' · ')+' · '+(session==='Story'?battleStarDetails(end,victory):session)
+ back.hidden=session!=='Story'&&!['defense','escort','ember'].includes(state?.challenge?.kind)
+ if(!game.hidden&&['defense','escort','ember'].includes(state?.challenge?.kind))missionName.textContent=objective.textContent
+ else if(!game.hidden)missionName.textContent=[game.querySelector('strong').textContent,game.querySelector('strong').title].filter(Boolean).join(' · ')+' · '+(session==='Story'?battleStarDetails(end,victory):session)
 })
 for(const id of ['reset'])document.getElementById(id).addEventListener('click',()=>options.close(),true)
 
@@ -26,3 +27,8 @@ clockBar.onclick=()=>{if(session==='Story'&&!end)options.showModal()}
 clockBar.onkeydown=e=>{
  if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();clockBar.click()}
 }
+for(const [i,id] of ['emberSend','emberLeft','emberRight'].entries()){
+ document.getElementById(id).onclick=()=>emberOrder(i===0?-1:state.challenge?.phase===3?i:i-1)
+}
+document.getElementById('escortOrder').onclick=()=>sendConvoyGuard()
+document.getElementById('escortCover').onclick=()=>sendConvoyCover()

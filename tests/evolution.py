@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -13,7 +14,7 @@ with sync_playwright() as pw:
  errors=[]
  t.on('pageerror',lambda e: errors.append(str(e)) or print(e,flush=True))
  t.goto('http://127.0.0.1:%s/'%s.server_port)
- t.click('#start');t.locator('.flag').first.click()
+ start_campaign(t);t.locator('.flag').first.click()
  if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.wait_for_function('atlasLayer?.surface.dataset.ready==="true"',timeout=120000)
  t.evaluate("""()=>{
@@ -51,7 +52,7 @@ with sync_playwright() as pw:
   return [progress[0],atlasLayer.count,atlasLayer.masks.reduce((s,m)=>s+m.alpha.byteLength,0)]
  }"""),flush=True)
  t.locator('#atlas').screenshot(path='/tmp/completed338.png')
- t.reload();t.click('#start');t.locator('.flag').first.click()
+ t.reload();start_campaign(t);t.locator('.flag').first.click()
  if t.is_visible('#awakening'):t.click('#awakening .omit')
  t.wait_for_function('atlasLayer?.count===12',timeout=120000)
  assert not t.locator('.provinceReveal').count()

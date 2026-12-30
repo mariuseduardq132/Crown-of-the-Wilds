@@ -58,7 +58,7 @@ test('renderer reuses layers, bypasses them on Low, quiet and crowded views and 
  h.quality.value='Low';assert.equal(draw(false,true),1)
  assert.equal(created,0)
  h.quality.value='Medium';draw(false,true)
- assert.equal(draw(false,true),4)
+ assert.equal(draw(false,true),5) // rigid moving leg has separate hip + knee blits
  assert.equal(created,1)
  for(let i=0;i<130;i++)draw(false,true,{width:228,height:228})
  assert(vm.runInContext('jointSheets.size<=96&&jointBytes<=12*1024*1024',h))
@@ -71,4 +71,12 @@ test('original atlas alpha contact excludes transparent padding and isolated ext
  for(let y=11;y<=16;y++)for(let x=7;x<12;x++)h.rgba[(y*20+x)*4+3]=255
  h.rgba[(19*20+1)*4+3]=255
  assert.equal(vm.runInContext('spriteGroundAnchor(rgba,20,20)',h),17/20)
+})
+test('High uses richer ordinary troop head and joint layers at overview within larger but bounded budgets',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');const s=fs.readFileSync(__dirname+'/../js/legions.js','utf8'),start=s.indexOf('function troopMotionBudget'),end=s.indexOf('function drawRanks',start);assert(start>=0&&end>start);const c=vm.createContext({});vm.runInContext(s.slice(start,end),c);
+ const at=(quality,count,zoom,mobile)=>vm.runInContext(`troopMotionBudget('${quality}',${count},${zoom},${mobile})`,c)
+ assert.equal(at('High',60,1,false).head,true);assert.equal(at('High',36,1,true).head,true);assert.equal(at('High',150,1,false).layers,true);assert.equal(at('High',250,1,false).layers,false);assert.equal(at('Medium',60,1,false).head,false);assert.equal(at('Low',10,1,false).layers,false)
+})
+test('ordinary boot gait hinges at hip and knee with unchanged segment scale, planted support has no rotation',()=>{
+ const h=harness(),calls=[];h.c={save(){},restore(){},translate(...v){calls.push(['translate',...v])},rotate(v){calls.push(['rotate',v])},drawImage(...v){calls.push(['draw',...v])},transform(...v){calls.push(['transform',...v])}};h.sheet={};vm.runInContext('jointBoot(sheet,1,0,75,105,.25,.3)',h);assert(calls.filter(v=>v[0]==='rotate').length>=2);assert(!calls.some(v=>v[0]==='transform'));calls.length=0;vm.runInContext('jointBoot(sheet,1,0,75,105,0,0)',h);assert(!calls.some(v=>v[0]==='rotate'&&v[1]!==0))
 })

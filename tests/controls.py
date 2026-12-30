@@ -1,3 +1,4 @@
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import http.server,threading,os
@@ -14,7 +15,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e:errors.append(str(e)))
  t.goto(url+'index.html')
  t.add_script_tag(path='tests/base-fixture.js')
- t.click('#start');t.locator('.flag').first.click();t.click('.active')
+ start_campaign(t);t.locator('.flag').first.click();t.click('.active')
  t.wait_for_timeout(650)
  t.evaluate("fixtureBase('Mage Tower')")
  assert t.locator('#shop button:has-text("Mage")').count()==1

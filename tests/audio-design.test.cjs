@@ -11,7 +11,7 @@ function harness(unsupported=false){
 }
 test('all original effect families have bounded unique short waveforms and click-free endpoints',()=>{
  const h=harness(),families=h.run('Object.keys(effectSpecs)')
- assert.deepEqual([...families].sort(),['arrow','build','click','guardian','melee','order','recruit','siege','spell','spell-hit','upgrade'])
+ assert.deepEqual([...families].sort(),['arrow','build','click','guardian','heavy-clash','melee','order','recruit','royal-charge','royal-impact','royal-phase','shield-clash','siege','spell','spell-hit','upgrade'])
  for(const key of families){
   const a=h.run('synthesizeEffect('+JSON.stringify(key)+',0,48000)'),b=h.run('synthesizeEffect('+JSON.stringify(key)+',1,48000)')
   assert(a.length>=960&&a.length<=48000,key);assert.notDeepEqual(a,b,key)
@@ -41,7 +41,7 @@ test('unsupported Web Audio falls back to existing local clips, and ambient foll
  h.ctx.effects.value='0';h.run('syncGameAudio()');assert(h.media.every(a=>a.paused))
 })
 test('existing successful gameplay events route to distinct cues, not per-soldier recruit/order spam',()=>{
- assert.match(read('battle'),/cue\(u\.engine\?'siege'/)
+ assert.match(read('battle'),/combatCueFamily\(u,t,role/);assert.match(read('battle'),/cue\(impactStyle\)/)
  assert.match(read('army'),/cue\('recruit'\)/);assert.match(read('army'),/cue\('order'\)/)
  assert.match(read('tiers'),/cue\(3\)/)
  assert.match(read('music'),/syncGameAudio/)
@@ -149,4 +149,17 @@ test('fallback uses CSP-compatible blob WAV when available and revokes replaced 
  a.onended();assert.deepEqual(revoked,['blob:test-1','blob:test-2'])
  h.advance(500);h.run("troopCue('spawn',{i:0,o:1,hp:3})")
  assert(h.media.some(a=>a.src==='blob:test-3'))
+})
+
+test('fantasy battle impacts distinguish heavy, shield and royal telegraph cues without changing combat state',()=>{
+ const h=harness();h.run('unlockGameAudio()')
+ for(const [u,t,role,defense,want] of [[{range:16},{hp:10},0,0,'melee'],[{range:17,boss:true},{hp:10},0,0,'heavy-clash'],[{range:20},{hp:10},4,0,'heavy-clash'],[{range:16},{hp:10},0,3,'shield-clash'],[{range:50},{hp:10},1,0,'arrow'],[{range:54},{hp:10},5,0,'spell-hit'],[{engine:true,range:50},{},6,0,'siege']]){
+  h.ctx.u=u;h.ctx.t=t;assert.equal(h.run(`combatCueFamily(u,t,${role},${defense})`),want)
+ }
+ for(const k of ['heavy-clash','shield-clash','royal-charge','royal-impact','royal-phase']){
+  const pcm=h.run(`synthesizeEffect('${k}',0,48000)`),other=h.run(`synthesizeEffect('${k}',1,48000)`)
+  assert.notDeepEqual(pcm,other);assert(pcm.length>=960&&pcm.length<48000);assert(Math.abs(pcm[0])<.001&&Math.abs(pcm.at(-1))<.001)
+  h.advance(900);h.run(`cue('${k}')`);assert(h.run(`effectBuffers.has('${k}:0')`))
+ }
+ h.ctx.effects.value='0';h.run('syncGameAudio()');assert.equal(h.run('effectVoices.size'),0)
 })

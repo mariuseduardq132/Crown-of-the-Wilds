@@ -74,7 +74,23 @@ function wolves(){
  }
  return {packs,mixed}
 }
-return {sweep,combat,wolves}
+function pursuit(){
+ const results=[]
+ for(let f=0;f<8;f++)for(let j of guardianLevels){
+  setup(f,j);spawnGuardian();const g=state.guardian,home={...g.home},d=dist(g,g.approach),dir={x:(g.approach.x-g.x)/d,y:(g.approach.y-g.y)/d}
+  const u={x:home.x+dir.x*32,y:home.y+dir.y*32,o:1,hp:500,inside:-1,range:43,atk:1,cd:1,dest:{...g.approach}}
+  const passer={...u,dest:null};field=[u,passer];guardianTick(.05)
+  if(dist(g,home)>.001||g.hp!==190)throw Error('proactive guardian')
+  u.cd=0;guardianTick(.05);for(let i=0;i<60;i++){time+=.05;u.cd=1;guardianTick(.05)}
+  const moved=dist(g,home),hp=g.hp,saved=JSON.parse(JSON.stringify(g));if(moved<6||!validGuardian(saved)||!guardianPlacementSafe(saved)||!g.provoked||passer.hp!==500)throw Error('chase '+[f,j,moved])
+  state.guardian=saved;u.hp=0;for(let i=0;i<160;i++){time+=.05;guardianTick(.05)}
+  if(dist(saved,home)>.001||saved.provoked||saved.hp!==hp||passer.hp!==500)throw Error('return '+[f,j])
+  if(validGuardian({...saved,x:home.x+100}))throw Error('invalid leash accepted')
+  results.push([f,j,moved])
+ }
+ return results
+}
+return {sweep,combat,wolves,pursuit}
 `
 test('optional neutral guardians are deterministic, route separately, preserve every real campaign map',()=>{
  assert.ok(exists,'Guardian feature absent')
@@ -97,3 +113,5 @@ test('only explicit player orders trigger a tough guardian, then reward is grant
 test('26 compact wolf encounters preserve real layouts and claims, two mixed independent camps',()=>{
  const r=new Function(source)().wolves();assert.equal(r.packs.length,26);assert.equal(r.mixed.length,2)
 })
+
+test("attacked golems pursue and walk exactly home across all 24 maps, including serialized mid-pursuit",()=>{const r=new Function(source)().pursuit();assert.equal(r.length,24);assert(r.every(x=>x[2]>6))})

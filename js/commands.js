@@ -87,6 +87,33 @@ function updateBattleClock(){
  if(clockBar.title!==title)clockBar.title=title
  if(clockBar.getAttribute('aria-label')!==accessible)clockBar.setAttribute('aria-label',accessible)
 }
+// Deterministic visible champion only. A royal challenger takes priority;
+// otherwise keep the lowest persistent id. Hidden enemies never reveal HP.
+function bossHudCandidate(list,visible,blocked=false){
+ if(blocked)return null
+ let active=null
+ for(const u of list){
+  if(u.boss!==true||u.o<=1||!(u.hp>0)||!(u.max>0)||!Number.isFinite(u.hp)||!Number.isFinite(u.max)||sheltered(u)||!visible(u))continue
+  if(!active||Number(!!u.royalBoss)>Number(!!active.royalBoss)||(!!u.royalBoss===!!active.royalBoss&&u.id<active.id))active=u
+ }
+ return active
+}
+let bossHudLast=''
+function updateBossHud(visible=seen){
+ const box=document.getElementById('bossHealth');if(!box)return null
+ const blocked=game.hidden||game.inert||document.hidden||end||options.open||book.open||!veil.hidden||document.querySelector('dialog[open]')!==null
+ const u=bossHudCandidate(team,visible,blocked)
+ if(!u){if(!box.hidden)box.hidden=true;bossHudLast='';return null}
+ const hp=Math.max(0,Math.min(u.max,u.hp)),label=u.title||troopTitle(u),key=[u.id,label,hp,u.max].join(':')
+ if(key!==bossHudLast){
+  document.getElementById('bossHealthName').textContent=label
+  document.getElementById('bossHealthValue').textContent=Math.ceil(hp)+' / '+Math.ceil(u.max)+' HP'
+  const track=document.getElementById('bossHealthTrack');track.setAttribute('aria-label',label+' health');track.setAttribute('aria-valuemax',String(Math.ceil(u.max)));track.setAttribute('aria-valuenow',String(Math.ceil(hp)))
+  document.getElementById('bossHealthFill').style.transform='scaleX('+(hp/u.max)+')';bossHudLast=key
+ }
+ if(box.hidden)box.hidden=false
+ return u.id
+}
 function ui(){
  stampUI=time;goalText()
  score.textContent='Squads '+squadCount()+'/'+squadLimit()+' · Morale '+Math.floor(state.morale)+'%'
@@ -102,6 +129,7 @@ function ui(){
  squadUI();updateInspector(a);spellUI();if(a?.rebuilding)hint.textContent=!defenders(a).length?'Station troops here to resume repairs.':'Rebuilding '+siteName(a)+' · '+Math.floor(100*a.repair)+'%'
  updateBattleClock()
  if(mode==='Recruit'&&marketSite&&!blood()&&!selected&&!casting&&!a?.rebuilding)hint.textContent=factions[faction]+' · '+nationTraits[faction]
+ if(state.challenge?.kind==='defense'&&!selected&&!marketSite)hint.textContent='Recruit and defend your castle until the timer ends. If its walls fall, you lose.'
  if(state.until>time)hint.textContent=state.alert
  hint.classList.toggle("notice",!!(casting||a?.rebuilding||state.until>time));objective.title=hint.textContent
  if(waveMode())objective.textContent='Wave '+state.wave+' · Next raid in '+Math.ceil(state.nextWave-time)+'s'
@@ -110,7 +138,7 @@ function ui(){
  if(session==='Story'&&faction<4&&level<12&&difficulty.selectedIndex>0)objective.textContent+=' · Foe +'+[0,3,6,10,14][difficulty.selectedIndex]+'%'
  if(typeof crownRelief==='function'&&crownRelief())hint.textContent+=' · Crown supply +'+crownRelief()+' gold/s'
  if(state.royal?.status===0)objective.textContent+=' · Royal champion at the last enemy site'
- if(team.some(v=>v.boss))objective.textContent+=' · '+team.find(v=>v.boss).title+ ' '+Math.ceil(team.find(v=>v.boss).hp)+' HP'
+ updateBossHud()
 }
 for(let b of tabs.querySelectorAll('button'))b.onclick=()=>{
  if(b==musterBtn){closeMarket();muster();return}

@@ -3,11 +3,12 @@ function councilAI(){
  const bases=nodes.filter(n=>n.o==2&&n.command)
  const rivals=owned()
  if(!bases.length){developRealm(enemy);commander();return}
+ const contacts=strategyContacts(2)
  for(let base of bases){
  if(!operational(base)||team.length>=285)continue
  developRealm(base.realm,base,'wallet')
  const target=nodes.filter(n=>!n.o&&!n.ruin).concat(rivals).sort((a,b)=>
- dist(a,base)/10+a.n+enemyPriority(base.realm,a,team)-dist(b,base)/10-b.n-enemyPriority(base.realm,b,team))[0]
+ dist(a,base)/10+a.n+enemyPriority(base.realm,a,contacts)-dist(b,base)/10-b.n-enemyPriority(base.realm,b,contacts))[0]
  if(!target)continue
  if(readyCompanies(base).length<2)raiseReserve(base,base.realm,0,base,'wallet')
  const company=readyCompanies(base)[0]

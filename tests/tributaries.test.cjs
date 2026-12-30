@@ -3,12 +3,13 @@ const read=n=>fs.readFileSync(path.join(__dirname,'../js/'+n+'.js'),'utf8')
 const part=(n,start,end)=>{const t=read(n),a=t.indexOf(start);return t.slice(a,end?t.indexOf(end,a):undefined)}
 const helpers=()=>{
  const t=read('terrain');assert.ok(t.includes('function surveyTributaries'),'Tributary visual planner absent')
- return new Function(`const ROAD=22,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));`+part('terrain','// Visual tributaries','function landscape')+`\nreturn {surveyTributaries,tributaryDistance,tributarySample,tributaryCurrents}`)()
+ return new Function(`const ROAD=22,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));`+part('terrain','// Visual tributaries','function landscape')+`\nreturn {surveyTributaries,tributaryDistance,tributarySample,tributaryCurrents,tributaryReliefClear,fitTributaryRelief,tributaryCurve,tributaryClearance}`)()
 }
 const open=()=>({flow:1,water:x=>150+8*Math.sin(x/90),lake:()=>0,lanes:[],nodes:[],lots:[],crossings:[],trees:[],landmarks:[],seed:123})
 function segmentDistance(p,a,b){const x=b.x-a.x,y=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*x+(p.y-a.y)*y)/Math.max(.00001,x*x+y*y)));return Math.hypot(p.x-a.x-t*x,p.y-a.y-t*y)}
 function boxDistance(p,box){return Math.hypot(Math.max(box.left-p.x,p.x-box.right,0),Math.max(box.top-p.y,p.y-box.bottom,0))}
 function assertClear(plan,opts){
+ const H=helpers()
  assert.ok(plan.length<=2)
  for(const branch of plan){
   assert.ok(branch.points.length>12&&branch.length>=42&&branch.length<170)
@@ -16,6 +17,7 @@ function assertClear(plan,opts){
   assert.ok(p0.w<2&&branch.points[Math.floor(branch.points.length*.64)].w>2.3)
   for(let i=0;i<branch.points.length;i++){const p=branch.points[i],margin=p.w+4.5
    assert.ok(Number.isFinite(p.x+p.y+p.w)&&p.x>=8&&p.x<=632&&p.y>=8&&p.y<=324)
+   assert.ok(H.tributaryReliefClear(p),'authored relief intersects branch or shoulder')
    if(i)assert.ok(Math.hypot(p.x-branch.points[i-1].x,p.y-branch.points[i-1].y)<4.5,'dense sampling')
    for(const lane of opts.lanes)for(let j=1;j<lane.length;j++)assert.ok(segmentDistance(p,lane[j-1],lane[j])>=15+margin-.01,'road shoulder intersects')
    for(const q of opts.lots)assert.ok(boxDistance(p,{left:q.x-14,right:q.x+14,top:q.y-22,bottom:q.y+6})>=margin-.01,'parcel intersects')
@@ -37,3 +39,18 @@ test('visible current fragments follow the branch direction, are capped and cull
 test('field renderer skips tributary motion on Low or reduced-motion preferences',()=>{const call=new Function(`let called=0;const c={beginPath(){},moveTo(){},lineTo(){},stroke(){},ellipse(){},fill(){}},region={flow:1},waterY=x=>160,lakeWidth=()=>0,crossings=[],view={x:0,y:0,z:1},time=2,touchPlots={matches:false},quality={value:'High'},pilot=()=>false,lightVisible=()=>true;let motion=true;const terrainMotion=()=>motion,terrainAmbientTime=()=>time,lakeGlints=()=>{},floatingLogArt=()=>{},tributaryPlan=[],tributaryCurrents=()=>called++;`+part('terrain','function currentArt(','// A single cached, feathered silhouette')+`return (q,m)=>{quality.value=q;motion=m;called=0;currentArt();return called}`)();assert.equal(call('High',true),1);assert.equal(call('Medium',true),1);assert.equal(call('Low',true),0);assert.equal(call('High',false),0)})
 
 test('optional Wilds rival missions preserve layouts and keep landmark clearings and the guardian route dry',()=>{const fixture=new Function(source)();for(let f=0;f<4;f++)for(let side=0;side<4;side++){const v=fixture.setup(f,[1,4,8,11][side],side);assert.equal(v.before,v.after);assertClear(v.planResult,v.opts);if(!v.opts.flow)assert.equal(v.planResult.length,0)}})
+
+test('rocky foreground headwater bends toward dry interior but preserves safe downstream points and mouth',()=>{
+ const H=helpers(),opts={...open(),flow:-1,water:x=>200+8*Math.sin(x/90)},clear=H.tributaryClearance(opts)
+ const b=H.tributaryCurve(opts,clear,36,1,116,43,14)
+ assert(b&&!H.tributaryReliefClear(b.points[0]))
+ const before=JSON.stringify(b),fitted=H.fitTributaryRelief(b,opts,clear)
+ assert(fitted,'clear spring exists');assert.equal(JSON.stringify(b),before)
+ assert(fitted.points[0].y<b.points[0].y-15)
+ assert(fitted.points[0].x>Math.min(...b.points.slice(0,30).map(p=>p.x)))
+ assert.deepEqual([fitted.mouth,fitted.points.at(-1).x,fitted.points.at(-1).y],[b.mouth,b.points.at(-1).x,b.points.at(-1).y])
+ assert(fitted.points.every(p=>H.tributaryReliefClear(p)&&clear(p)))
+ assert(fitted.length>=42&&fitted.length<b.length)
+ const unchanged=H.fitTributaryRelief(fitted,opts,clear)
+ assert.equal(unchanged,fitted)
+})

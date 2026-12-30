@@ -28,15 +28,21 @@ test('main and tributary gradients share world-space tint at the confluence',()=
  assert.equal(context.seed,311)
 })
 test('irregular branch bank changes only the cached paint, not surveyed points or RNG',()=>{
- const {context,get}=harness(),vertices=[]
- context.g={beginPath(){vertices.length=0},moveTo(x,y){vertices.push([x,y])},lineTo(x,y){vertices.push([x,y])},closePath(){}}
+ const {context,get}=harness(),vertices=[],caps=[]
+ context.g={beginPath(){vertices.length=0;caps.length=0},moveTo(x,y){vertices.push([x,y])},lineTo(x,y){vertices.push([x,y])},quadraticCurveTo(...a){caps.push(a)},closePath(){}}
  get('var b=surveyTributaries({flow:1,water:waterY,lake:lakeWidth,lanes:[],nodes:[],lots:[],crossings:[],trees:[],landmarks:[],seed:123})[0]')
  const snapshot=get('JSON.stringify(b)')
  get('tributaryBand(g,b,1,2.1,true)')
  const points=JSON.parse(snapshot).points
  assert.equal(vertices.length,points.length*2)
- for(let i=0;i<points.length;i++){const p=points[i],a=vertices[i],z=vertices[vertices.length-1-i];assert(Math.hypot(a[0]-p.x,a[1]-p.y)<=p.w+2.4);assert(Math.hypot(z[0]-p.x,z[1]-p.y)<=p.w+2.4)}
+ for(let i=0;i<points.length;i++){const p=points[i],a=vertices[i],z=vertices[vertices.length-1-i];assert(Math.hypot(a[0]-p.x,a[1]-p.y)<=p.w+4.4);assert(Math.hypot(z[0]-p.x,z[1]-p.y)<=p.w+4.4)}
  assert.deepEqual(vertices[points.length-1],vertices[points.length])
+ assert.equal(caps.length,1)
+ const p=points[0], [cx,cy,x,y]=caps[0]
+ assert(Math.hypot(vertices[0][0]-p.x,vertices[0][1]-p.y)>1.5)
+ assert(Math.hypot(cx-p.x,cy-p.y)>3)
+ assert(Math.hypot((cx+p.x)/2-p.x,(cy+p.y)/2-p.y)<=p.w+4.5)
+ assert.deepEqual([x,y],vertices[0])
  assert.equal(get('JSON.stringify(b)'),snapshot);assert.equal(context.seed,311)
 })
 
@@ -65,5 +71,34 @@ test('tributary sediment accents stay within the existing surveyed clearance and
  assert(accents.length>12)
  assert(accents.some(p=>p.grass));assert(accents.some(p=>!p.grass))
  assert(accents.every(a=>a.offset-a.r>=a.width&&a.offset+a.r<a.width+4.5))
+ assert.equal(context.seed,311)
+})
+
+test('rounded painted spring stays in its surveyed clearance and merges back into the original water band',()=>{
+ const {get}=harness()
+ const data=get(`var b=surveyTributaries({flow:1,water:waterY,lake:lakeWidth,lanes:[],nodes:[],lots:[],crossings:[],trees:[],landmarks:[],seed:123})[0];b.points.map(p=>({s:p.s,w:p.w,paint:tributaryPaintWidth(p)}))`)
+ assert(data[0].paint>1.5)
+ assert(data.every(p=>p.paint-p.w<=1.55+1e-8))
+ assert(data.filter(p=>p.s>=24).every(p=>p.paint===p.w))
+})
+test('eroded bank paint is asymmetric, bounded, and fades at the unchanged mouth',()=>{
+ const {get}=harness()
+ const v=get(`var b=surveyTributaries({flow:1,water:waterY,lake:lakeWidth,lanes:[],nodes:[],lots:[],crossings:[],trees:[],landmarks:[],seed:123})[0];b.points.map(p=>({w:p.w,paint:tributaryPaintWidth(p),l:tributaryEdgeWidth(p,-1),r:tributaryEdgeWidth(p,1)}))`)
+ assert(v.some(p=>Math.abs(p.l-p.r)>.2))
+ assert(v.every(p=>Math.abs(p.l-p.paint)<=p.paint*.131&&Math.abs(p.r-p.paint)<=p.paint*.131))
+ assert.equal(v.at(-1).l,v.at(-1).w);assert.equal(v.at(-1).r,v.at(-1).w)
+})
+test('wet soil and translucent shore gradient use the adjacent terrain material without RNG',()=>{
+ const {context,get}=harness(),gradients=[]
+ context.geology=Array.from({length:8},(_,i)=>i===1?['#9caec0','#455869','#c2d7e2']:['#917349','#515045','#b4ac8b'])
+ get("var b=surveyTributaries({flow:1,water:waterY,lake:lakeWidth,lanes:[],nodes:[],lots:[],crossings:[],trees:[],landmarks:[],seed:123})[0]")
+ const threshold=get('(b.points[0].y+b.points.at(-1).y)/2');context.subduedBiomeAt=(x,y)=>y>threshold?1:0
+ context.g={createLinearGradient(){const stops=[];gradients.push(stops);return{addColorStop(t,color){stops.push([t,color])}}}}
+ get('tributarySoilGradient(g,b,1,.3);tributaryShoreGradient(g,b,.25,.4)')
+ const [soil,shore]=gradients
+ assert(soil.length===13&&shore.length===13)
+ assert(soil.some(v=>v[1].startsWith('#455869'))&&soil.some(v=>v[1].startsWith('#515045')))
+ assert(soil.at(-1)[1].endsWith('00'))
+ assert(shore.at(-1)[1].endsWith(',0)'))
  assert.equal(context.seed,311)
 })

@@ -12,7 +12,10 @@ function randomPlayerName(random=Math.random){return 'Player-'+Math.floor(Math.m
 function readPlayerProfile(raw,random=Math.random){
  let value;try{value=JSON.parse(raw)}catch{}
  const name=cleanPlayerName(value?.name)
- return {version:1,name:name||randomPlayerName(random),ms:Number.isSafeInteger(value?.ms)&&value.ms>=0?Math.min(value.ms,maxProfileTime):0,welcomed:!!name&&value?.welcomed===true}
+ // Older named profiles may predate the welcome flag. A fresh, generated
+ // suggestion is explicitly stored as unconfirmed, including after Back.
+ const pending=value?.welcomed===false&&/^Player-\d{4}$/.test(name)
+ return {version:1,name:name||randomPlayerName(random),ms:Number.isSafeInteger(value?.ms)&&value.ms>=0?Math.min(value.ms,maxProfileTime):0,welcomed:!!name&&!pending}
 }
 // Count only consecutive accepted frames in the actual active battlefield.
 // A suspended interval or tab reload cannot contribute a big time jump.
@@ -42,12 +45,12 @@ function renderPlayerProfile(){
  if(profileRenderedSecond!==second){playerTimeOutput.textContent=formatProfileTime(playerProfile.ms);profileRenderedSecond=second}
  const label=profileCanPersist?'Saved on this device only.':'Storage unavailable; progress is session-only.'
  const text=tr(label);if(playerPrivacy.textContent!==text)playerPrivacy.textContent=text
- playerWelcome.hidden=playerProfile.welcomed
 }
 function acceptPlayerName(name){
  const clean=cleanPlayerName(name)
- if(clean)playerProfile.name=clean
- playerProfile.welcomed=true;playerNameInput.value=playerProfile.name;persistPlayerProfile()
+ if(!clean)return false
+ playerProfile.name=clean
+ playerProfile.welcomed=true;playerNameInput.value=playerProfile.name;persistPlayerProfile();return true
 }
 function activePlayerBattle(){return !game.hidden&&!game.inert&&!document.hidden&&run&&!paused&&!end&&!options.open&&!book.open&&!guild.open&&!court.open&&!document.getElementById('expansionDialog').open}
 // Called from the visible battlefield RAF. Never multiply by battle speed.
@@ -60,11 +63,50 @@ playerNameInput.value=playerProfile.name
 playerNameSave.onclick=()=>acceptPlayerName(playerNameInput.value)
 playerNameInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();acceptPlayerName(playerNameInput.value)}})
 document.getElementById('playerRandom').onclick=()=>acceptPlayerName(randomPlayerName())
-document.getElementById('playerChooseName').onclick=()=>{options.showModal();playerNameInput.scrollIntoView({block:'center'});playerNameInput.focus()}
-document.getElementById('playerSkipName').onclick=()=>acceptPlayerName(playerProfile.name)
-// First-run banner is optional and never obstructs starting a game. Selecting
-// a menu entry without editing the name is equivalent to skipping it.
-for(const el of home.querySelectorAll('nav button'))el.addEventListener('click',()=>{if(!playerProfile.welcomed&&el.id!=='playerChooseName'&&el.dataset.action!=='a1')acceptPlayerName(playerProfile.name)},true)
+// A generated suggestion is not a confirmed profile. Only Start Game
+// prompts for it. Closing the native dialog never commits a draft.
+const firstPlayerInput=document.getElementById('firstPlayerName')
+const firstNameError=document.getElementById('firstNameError')
+function resetNameError(){
+ firstNameError.hidden=true
+ firstPlayerInput.removeAttribute('aria-invalid')
+}
+// The next tap in a double tap may hit a newly exposed dialog button.
+let openingTap=null
+playerWelcome.addEventListener('click',e=>{
+ const tap=openingTap
+ openingTap=null
+ if(tap&&e.detail&&e.timeStamp-tap.time<400&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<20){
+  e.preventDefault()
+  e.stopPropagation()
+ }
+},true)
+function requestStoryStart(e){
+ if(playerProfile.welcomed){startStory();return}
+ resetNameError()
+ openingTap=e.detail?{x:e.clientX,y:e.clientY,time:e.timeStamp}:null
+ firstPlayerInput.value=''
+ firstPlayerInput.placeholder=playerProfile.name
+ playerWelcome.showModal()
+}
+function confirmStoryName(value){
+ if(!playerWelcome.open)return
+ if(!acceptPlayerName(value)){
+  firstNameError.hidden=false
+  firstPlayerInput.setAttribute('aria-invalid','true')
+  firstPlayerInput.focus()
+  return
+ }
+ playerWelcome.close()
+ startStory()
+}
+firstPlayerInput.oninput=resetNameError
+document.getElementById('firstPlayerForm').onsubmit=e=>{
+ e.preventDefault()
+ confirmStoryName(firstPlayerInput.value)
+}
+document.getElementById('playerSkipName').onclick=()=>confirmStoryName(playerProfile.name)
+document.getElementById('playerNameBack').onclick=()=>playerWelcome.close()
 options.addEventListener('beforetoggle',()=>{playerClock.reset();persistPlayerProfile();if(!options.open)playerNameInput.value=playerProfile.name})
 for(const el of [book,guild,court,document.getElementById('expansionDialog')])el.addEventListener('beforetoggle',()=>{playerClock.reset();persistPlayerProfile()})
 document.addEventListener('visibilitychange',()=>{playerClock.reset();persistPlayerProfile()})

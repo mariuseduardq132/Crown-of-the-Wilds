@@ -166,7 +166,37 @@ let region={flow:1}
 // Grow the channel into a pool only where the bank has room on both sides.
 function surveyLake(){
  region.pool=null
- if(!region.lake)return
+ if(!region.lake){
+  // A quiet bend can also host a small natural river-fed lake, but only
+  // on an ordinary flowing field with ample room beyond the road network.
+  // Leave legacy/encounter/town layouts and authored crossings alone.
+  if(session!=='Story'||!region.flow||region.town||region.legacy||oldLayout||level<2||
+   typeof sideMission!=='undefined'&&sideMission>=0||
+   typeof guardianLevels!=='undefined'&&guardianLevels.has(level)||
+   typeof wolfLevel==='function'&&wolfLevel(faction,level))return
+  const roadClear=parcelRoads()
+  let best=0
+  for(let x=48;x<=592;x+=12)for(const h of [15,12,9]){
+   const w=h*1.6
+   if(crossings.some(p=>Math.abs(p.x-x)<w+36))continue
+   let clear=true
+   // Check a conservative envelope of the new basin plus gravel/formation
+   // space in short world-space slices; a single sampled road vertex or
+   // horizontal distance cannot protect a curved channel.
+   for(let xx=x-w-3;xx<=x+w+3;xx+=3){
+    const t=clamp((xx-x)/w,-1,1),y=waterY(xx),r=h*(1-t*t)**1.35+13
+    const box={left:xx-3,right:xx+3,top:y-r,bottom:y+r}
+    if(y-r<12||y+r>320||!roadClear(box)||nodes.some(p=>
+     Math.hypot(Math.max(box.left-p.x,p.x-box.right,0),Math.max(box.top-p.y,p.y-box.bottom,0))<86)){
+     clear=false;break
+    }
+   }
+   if(!clear)continue
+   const score=h-Math.abs(x-320)*.007
+   if(score>best){best=score;region.pool={x,h,w}}
+  }
+  return
+ }
  let best=0
  const points=lanes.flat()
  for(let x=48;x<=592;x+=12){

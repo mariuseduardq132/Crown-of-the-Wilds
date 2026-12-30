@@ -1,3 +1,4 @@
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import http.server,threading,os
@@ -14,7 +15,7 @@ with sync_playwright() as pw:
  t.on('pageerror',lambda e:print(e) or errors.append(str(e)))
  t.set_default_timeout(60000)
  t.goto(url+'index.html')
- t.click('#start');t.locator('.flag').first.click()
+ start_campaign(t);t.locator('.flag').first.click()
  t.click('#courtBtn')
  assert t.locator('#courtCards button:enabled').count()==0
  t.click('#court form button')
@@ -28,7 +29,7 @@ with sync_playwright() as pw:
  t.click('#openGuildBtn')
  for i in range(2,7):t.locator('#guildList button').nth(i).click()
  assert t.evaluate('balance(0)===0&&validMedals(medals)')
- t.reload();t.click('#start');t.locator('.flag').first.click()
+ t.reload();start_campaign(t);t.locator('.flag').first.click()
  t.set_viewport_size(dict(width=390,height=844))
  t.click('#courtBtn')
  assert t.evaluate('balance(0)===0&&decree(5)&&court.scrollWidth<=court.clientWidth+1')
@@ -36,7 +37,7 @@ with sync_playwright() as pw:
  t.wait_for_function('ground&&stoneBridge.naturalWidth&&crags.naturalWidth&&keeps.naturalWidth')
  print(t.evaluate("""()=>{
  const ok=(v,k)=>{if(!v)throw Error(k)}
- ok(stock[0]===420,'gold')
+ ok(stock[0]>=100&&stock[0]<160&&state.treasuryReward===true,'gold')
  const base=nodes[0],b=nodes[1],income=yieldAt(base,0)
  recruit(1);run=false;ok(team[0].max===11,'armor')
  const fixed=Math.random;Math.random=()=>.95

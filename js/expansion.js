@@ -10,7 +10,7 @@ const expansion=(()=>{
  const profile=document.createElement('button')
  profile.id='profileAccess'
  profile.textContent='Activate license'
- options.querySelector('h2').after(profile)
+ options.querySelector('#languageSetting').after(profile)
  profile.onclick=()=>{options.close();open(true)}
  options.addEventListener('beforetoggle',()=>{profile.hidden=!game.hidden})
  async function valid(receipt){

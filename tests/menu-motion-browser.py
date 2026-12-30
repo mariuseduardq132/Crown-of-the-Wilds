@@ -22,6 +22,7 @@ with sync_playwright() as p:
   def computed(selector,pseudo=None):
    return page.evaluate("(a)=>{const c=getComputedStyle(document.querySelector(a[0]),a[1]);return [c.animationName,c.opacity,c.pointerEvents]}",[selector,pseudo])
   page.locator('#start').evaluate('(e)=>e.click()')
+  if page.is_visible('#playerWelcome'):page.locator('#playerSkipName').evaluate('(e)=>e.click()')
   assert page.is_visible('#campaigns') and not page.is_visible('#home')
   assert computed('#campaigns','::after')[0]=='menuRadiance'
   assert computed('#campaigns','::after')[2]=='none'

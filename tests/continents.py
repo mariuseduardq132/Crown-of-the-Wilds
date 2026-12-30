@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -19,7 +20,7 @@ with sync_playwright() as pw:
  t.add_init_script("localStorage.setItem('wilds.chapter2.receipt',"+json.dumps(data['code'])+");localStorage.setItem('wilds.quest0','24')")
  t.goto('http://127.0.0.1:%s/'%s.server_port)
  t.wait_for_function('expansion.owned()')
- t.click('#start');t.locator('.flag').first.click()
+ start_campaign(t);t.locator('.flag').first.click()
  if t.is_visible('#awakening'):t.click('#awakening .omit')
  for f in [4,0,1,2,3,5,6,7]:
   t.evaluate("f=>{faction=f;progress[f]=11;showWorld()}",f)

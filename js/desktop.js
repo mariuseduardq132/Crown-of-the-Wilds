@@ -3,7 +3,7 @@ if(window.crownDesktop){
  const div=document.createElement('section')
  div.id='desktopPanel'
  div.innerHTML='<button data-id="fullscreen">Fullscreen · F11</button><button data-id="updates">Updates</button>'
- options.querySelector('h2').after(div)
+ options.querySelector('#languageSetting').after(div)
  const dlg=document.createElement('dialog')
  dlg.id='updater'
  dlg.innerHTML='<h2>Game updates</h2><p></p><section><label>GitHub Releases<input placeholder="owner/repository" maxlength="140"></label><button data-id="source">Save source & restart</button></section><output role="status"></output><progress max="100"></progress><pre></pre><button data-id="check">Check for updates</button><button data-id="install">Update & restart</button><button data-id="restore">Restore backup</button><button data-id="folder">Open profile folder</button><form method="dialog"><button>Close</button></form>'

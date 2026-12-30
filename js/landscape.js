@@ -263,11 +263,11 @@ function treeGroundShadow(g,p,record=false){
  g.globalAlpha=opacity*.36;contactShadow(g,x+w*.12,base-w*.01,w*.60,w*.15)
  g.globalAlpha=opacity*.69;contactShadow(g,x+w*.015,base-w*.025,w*.40,w*.085)
  g.globalAlpha=opacity
- if(typeof treeFrame==='function'){const tree=treeFrame(p);if(tree)groundedContact(g,tree,x,base-w*.035,w*.54,w*.105,.67)}
+ if(typeof treeFrame==='function'){const tree=treeFrame(p);if(tree)groundedContact(g,tree,x,base-w*.035,w*.54,w*.105,.77)}
  g.restore()
 }
-// Shear around the rooted foot, never slide the tree or animate at Low or when
-// reduced motion is requested. Both sorted and cached scenery share this rule.
+// Local gust phase only. Species-specific canopy frames consume the same
+// clock without moving the trunk or roots, including at Low / reduced motion.
 function treeSway(x,y,moving){
  const now=typeof terrainAmbientTime==='function'?terrainAmbientTime():time, motion=typeof terrainMotion==='function'?terrainMotion():pilotMotion()
  return moving&&quality.value!=='Low'&&motion?.027*Math.sin(x*.085+now*1.35+(quality.value==='High'?.48*Math.sin(now*.65+x*.012):0))+.011*Math.cos(now*.7+y):0
@@ -363,7 +363,7 @@ function grassBreeze(){
  }
  c.restore()
 }
-function scatterStone(g,trees,detail){
+function scatterStone(g,trees,detail,obstacles){
  const placed=[]
  for(let j=0;j<(region.ridge?390:225);j++){
  const x=rand()*640,y=rand()*332,v={x,y},p=geology[subduedBiomeAt(x,y)],r=1.5+rand()**3*6
@@ -372,6 +372,7 @@ function scatterStone(g,trees,detail){
  if(Math.abs(y-waterY(x))<12+r+lakeWidth(x)||lots.some(q=>dist(q,v)<17+r)||nodes.some(n=>dist(n,v)<39)||lanes.some(l=>l.some(q=>dist(v,q)<r*1.75+15))||placed.some(q=>dist(q,v)<18))continue
  if(r>4&&subduedBiomeAt(x+r,y)!==subduedBiomeAt(x-r,y))continue
  placed.push(v)
+ if(obstacles)obstacles.push({x,y,r:r*2.2})
  softSpot(g,x,y,r*2,r,p[0]+'bd')
  sceneryRootContact(g,x,y+r*.32,r*3.1,r*1.45,subduedBiomeAt(x,y),!detail)
  if(r>3.1&&crags.naturalWidth){
@@ -542,13 +543,20 @@ function courtyard(g,a){
  else rock(g,dx,dy,.7+rand()*2.2,p)
  }
  if(!tower&&!castle&&![0,1,2,3].some(j=>onPath(xx*(1-.097*j),j*2.33))){
+ // The same two rails and four posts, with a contact shadow and timber
+ // faces; frosty realms receive a restrained cap of snow.
+ g.strokeStyle='#2e27236b';g.lineWidth=1.7;g.beginPath();g.moveTo(xx,3);g.lineTo(xx*.71,10);g.stroke()
  for(let rail of [0,2]){
- g.strokeStyle=rail?'#b08350':'#65462a';g.lineWidth=1.15
+ g.strokeStyle=snow?'#72675b':'#65462a';g.lineWidth=1.25
  g.beginPath();g.moveTo(xx,1-rail);g.lineTo(xx*.71,8-rail);g.stroke()
+ g.strokeStyle=snow?'#d8e2e6a5':'#d2ab798f';g.lineWidth=.38
+ g.beginPath();g.moveTo(xx,0.5-rail);g.lineTo(xx*.71,7.5-rail);g.stroke()
  }
  for(let j=0;j<4;j++){
- g.fillStyle='#583b29';g.fillRect(xx*(1-.097*j),j*2.33-4,1.3,6)
- g.fillStyle='#e3bc80';g.fillRect(xx*(1-.097*j),j*2.33-4,1.25,.85)
+ const px=xx*(1-.097*j),py=j*2.33
+ g.fillStyle='#342c266a';g.beginPath();g.ellipse(px+.7,py+2,1.6,.66,0,0,Math.PI*2);g.fill()
+ g.fillStyle=snow?'#63584c':'#583b29';g.beginPath();g.moveTo(px-.32,py-3.7);g.lineTo(px+.55,py-4.35);g.lineTo(px+1.35,py-3.65);g.lineTo(px+1.25,py+1.65);g.lineTo(px-.25,py+2);g.closePath();g.fill()
+ g.fillStyle=snow?'#e0eaf0b8':'#e3bc80c9';g.beginPath();g.moveTo(px-.32,py-3.7);g.lineTo(px+.55,py-4.35);g.lineTo(px+1.35,py-3.65);g.lineTo(px+.55,py-3.3);g.closePath();g.fill()
  }
  }
  for(let j=0;j<19;j++){
@@ -864,6 +872,14 @@ function skyPass(){
  const lift=Math.sin(beat*2*Math.PI)
  c.globalAlpha=.33-.024*lift
  c.drawImage(skyShade,sx,sy,256,256,dir*8-20,18+lift*.65,40,25)
+ c.restore()
+ return {x,y,dir,sx,sy}
+}
+// Separate the ground shadow from the airborne body; both share the exact pose.
+function skyBodyPass(pose){
+ if(!pose)return
+ const {x,y,dir,sx,sy}=pose
+ c.save();c.translate(x,y);c.scale(dir,1)
  c.globalAlpha=.97
  c.drawImage(skyFlight,sx,sy,256,256,-23,-29,46,46)
  // Optional achievements hook receives the exact actually painted crop.
@@ -948,6 +964,7 @@ function terrainToneDelta(value){
 const terrainToneLUT=Float32Array.from({length:256},(_,i)=>terrainToneDelta(i))
 // Local contrast in luminance only, before roads, sprites or labels are painted.
 // The second, wider sampling radius restores relief on half-size atlas regions.
+let soilLightScratch=null
 function soilRelief(g){
  const {width:w,height:h}=g.canvas
  // Treat the image data as raster pixels, never world coordinates. Resetting
@@ -956,7 +973,8 @@ function soilRelief(g){
  try{
  let frame
  try{frame=g.getImageData(0,0,w,h)}catch(e){if(e.name==='SecurityError')return;throw e}
- const rgba=frame.data,light=new Uint8Array(w*h)
+ if(soilLightScratch?.length!==w*h)soilLightScratch=new Uint8Array(w*h)
+ const rgba=frame.data,light=soilLightScratch
  for(let i=0,k=0;i<light.length;i++,k+=4)light[i]=(rgba[k]+2*rgba[k+1]+rgba[k+2])>>2
  let noise=417
  for(let y=5;y<h-5;y++)for(let i=y*w+5,end=i+w-10;i<end;i++){
@@ -1055,7 +1073,7 @@ function understory(g,trees,record=false){
 }
 
 // Broken gables, exposed rafters and fallen tiles baked into town outskirts.
-function abandonedHomes(g,trees){
+function abandonedHomes(g,trees,obstacles){
  const occupied=[]
  seed=913+level*77+faction
  for(const a of nodes){
@@ -1069,7 +1087,7 @@ function abandonedHomes(g,trees){
     occupied.some(q=>dist(p,q)<26)||nodes.some(q=>dist(p,q)<45)||
     lots.some(q=>dist(p,q)<25)||trees.some(q=>dist(p,q)<q.w*.45+9)||
     lanes.some(l=>l.some(q=>dist(p,q)<ROAD*.5+14)))continue
-   occupied.push(p);left--
+   occupied.push(p);left--;if(obstacles)obstacles.push({x,y,r:15})
    const nation=subduedBiomeAt(x,y),palette=geology[nation]
    sceneryRootContact(g,x,y,19,7,nation,false)
    softSpot(g,x,y,10,4,'#291f18b0')
@@ -1225,7 +1243,7 @@ function farmBreeze(){
 }
 
 // A small roadside homestead, seeded independently of combat and decoration order.
-function roadsideFarm(g,trees,record=false){
+function roadsideFarm(g,trees,record=false,obstacles){
  const candidates=[]
  for(let i=0;i<lanes.length;i++){
   const lane=lanes[i]
@@ -1243,6 +1261,7 @@ function roadsideFarm(g,trees,record=false){
  }
  if(!candidates.length)return
  const {x,y}=candidates[(level*17+faction*7)%candidates.length],n=subduedBiomeAt(x,y)
+ if(obstacles)obstacles.push({x,y,r:33})
  g.save();g.translate(x,y)
  if(level%2)g.scale(-1,1)
  const soil=geology[n],flip=level%2?-1:1

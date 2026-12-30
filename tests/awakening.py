@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -15,7 +16,7 @@ with sync_playwright() as pw:
   t.set_default_timeout(16000)
   t.goto('http://127.0.0.1:%s/'%s.server_port)
   if width!=1280:t.evaluate("gameLocale.value='ro'")
-  t.click('#start');t.locator('.flag').first.click()
+  start_campaign(t);t.locator('.flag').first.click()
   t.wait_for_selector('#awakening img')
   t.click('#awakening img')
   assert t.evaluate("document.querySelector('#awakening p').textContent.length>80")

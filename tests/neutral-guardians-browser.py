@@ -29,6 +29,15 @@ with sync_playwright() as pw:
   assert data=={'wolves':8,'golem':True},data
   page.wait_for_function('()=>ground&&hosts.naturalWidth&&recruitTurns.every(x=>x.naturalWidth)')
   page.evaluate("""()=>{fog.checked=false;const g=state.wolves;view.z=2.8;view.x=clamp(g.x-640/view.z/2,0,640-640/view.z);view.y=clamp(g.y-332/view.z/2,0,332-332/view.z);draw()}""")
+  # Real directional wolf miniatures have different transparent padding.
+  anchors=page.evaluate("""()=>{return Array.from({length:8},(_,nation)=>['north','south','east'].flatMap(heading=>[-1,1].map(face=>{
+   const sprite=miniature({i:2,skin:76+nation*7,nation,o:0,face,heading},76,2,false);
+   return [sprite.footAnchor,wolfFootAnchor({},nation,heading)]
+  }))).flat()}""")
+  assert all(a is not None and abs(a-b)<=1.01/76 for a,b in anchors),anchors
+  shadows=page.evaluate("""()=>{const sample=(im,x,y)=>im.getContext('2d').getImageData(Math.round((x+16)*8),Math.round((y+6)*8),1,1).data[3],a=guardianChestShadow(false),b=guardianChestShadow(true);
+   return {contact:sample(a,0,6),edge:sample(a,0,8),far:sample(a,0,11),right:sample(a,12,4),openFar:sample(b,16,5.5),closedFar:sample(a,16,5.5),same:a===guardianChestShadow(false)} }""")
+  assert shadows['contact']>shadows['edge']>shadows['far']==0 and shadows['right']>0 and shadows['openFar']>shadows['closedFar'] and shadows['same'],shadows
   if out:page.screenshot(path=str(Path(out)/f'wolves-{width}.png'))
   result=page.evaluate("""()=>{const before=JSON.parse(JSON.stringify(capture())),w=state.wolves,g=state.guardian;
    if(!validWolves(w)||!validGuardian(g))throw Error('invalid encounter')
@@ -39,6 +48,26 @@ with sync_playwright() as pw:
    const result={rejects,wolves:validWolves(state.wolves),golem:state.guardian.slamAt===pending.state.guardian.slamAt,homes:JSON.stringify(state.wolves.pack)===JSON.stringify(before.state.wolves.pack)};
    return result}""")
   assert all(result.values()),result
+  movement=page.evaluate("""()=>{let g=state.guardian;delete g.slamAt;g.nextStrike=0;state.peace=0;
+   const home={x:g.x,y:g.y},length=dist(g,g.approach),dir={x:(g.approach.x-g.x)/length,y:(g.approach.y-g.y)/length};
+   const site=nodes[state.origin],attacker=spawn(site,5,500),passer=spawn(site,5,500);
+   for(const u of [attacker,passer])Object.assign(u,{x:home.x+dir.x*32,y:home.y+dir.y*32,inside:-1,home:null,path:[],cd:1});
+   attacker.dest={...g.approach};passer.dest=null;field=[attacker,passer];guardianTick(.05);
+   const passive=dist(g,home)===0&&g.hp===g.max&&passer.hp===500;
+   attacker.cd=0;guardianTick(.05);
+   for(let i=0;i<60;i++){time+=.05;attacker.cd=1;guardianTick(.05)}
+   const moved=dist(g,home),hp=g.hp,id=attacker.id,passerId=passer.id,at={x:g.x,y:g.y};
+   const active=JSON.parse(JSON.stringify(capture()));validateSave(active);restore(active);run=false;
+   g=state.guardian;if(!g)throw Error('pursuing guardian was lost on restore');
+   const resumed=dist(g,at)<.00001&&dist(g.home,home)<.00001&&g.hp===hp&&g.provoked;
+   const a=team.find(u=>u.id===id),b=team.find(u=>u.id===passerId);a.hp=0;field=[a,b];
+   for(let i=0;i<160;i++){time+=.05;guardianTick(.05)}
+   const returned=dist(g,home)<.00001&&g.hp===hp&&!g.claimed&&b.hp===500&&!g.provoked;
+   const invalid=JSON.parse(JSON.stringify(capture()));invalid.state.guardian.x=home.x+100;
+   let rejects=false;try{validateSave(invalid)}catch{rejects=true}
+   draw();ui();return {passive,moved,resumed,returned,rejects};}""")
+  assert movement['moved']>6 and all(movement[k] for k in ['passive','resumed','returned','rejects']),movement
+  print('PASS',width,'golem chase and exact home return after actual version-7 restore',movement,flush=True)
   assert not errors,errors
   print('PASS',width,'mixed actual render, saved wolf homes and pending slam restored, malformed pack rejected',flush=True)
   ctx.close()

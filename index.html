@@ -51,7 +51,7 @@
 <script defer src="js/heritage.js"></script>
 <script defer src="js/coalition.js"></script>
 <script defer src="js/chronicle.js"></script>
-<script defer src="js/sound.js"></script>
+<script defer src="js/foley-bank.js"></script><script defer src="js/sound.js"></script>
 <script defer src="js/council.js"></script>
 <script defer src="js/stars.js"></script>
 <script defer src="js/court.js"></script>
@@ -72,9 +72,20 @@
 <link rel="manifest" href="game.webmanifest"><link rel="apple-touch-icon" href="mobile/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#261c12"><script defer src="mobile/version.js"></script><script defer src="mobile/install.js"></script></head>
 <body>
 <div id=home><div id=brand>♛<h1>CROWN</h1><div>━━ OF THE ━━</div><h1>WILDS</h1></div>
-<aside id=playerWelcome hidden><div>Choose your local player name</div><div class=profileWelcomeActions><button type=button id=playerChooseName>Choose name</button><button type=button id=playerSkipName>Skip</button></div></aside>
 <nav><button id=start>Start Game</button><button id=training hidden>Tutorial</button><button data-action="a1">⚙　Settings</button><button data-action="a3">Saved games</button></nav>
 </div>
+<dialog id=playerWelcome aria-labelledby=firstPlayerTitle>
+<form id=firstPlayerForm>
+<h2 id=firstPlayerTitle>Choose your local player name</h2>
+<input id=firstPlayerName aria-label="Player name" aria-describedby=firstNameError type=text maxlength=48 autocomplete=off spellcheck=false autofocus>
+<p id=firstNameError role=alert hidden>Enter a player name.</p>
+<div class=profileWelcomeActions>
+<button type=submit id=playerChooseName>Save name</button>
+<button type=button id=playerSkipName>Skip</button>
+<button type=button id=playerNameBack>Back</button>
+</div>
+</form>
+</dialog>
 <dialog id="expansionDialog" aria-labelledby="dlcTitle">
 <h2 id="dlcTitle">The Far Shores · DLC</h2>
 <p>Unlock four new nations and the Far Shores map with one purchase. The DLC also includes missions 13–24 on your home continent.</p>
@@ -86,9 +97,9 @@
 <form method="dialog"><button>Back</button></form>
 </dialog>
 <dialog id=options><div class=settingsBody><h2>Settings</h2>
+<label id="languageSetting">Language / Limbă<select id="gameLanguage" aria-label="Language / Limbă"><option value="en">English</option><option value="ro">Română</option></select></label>
 <div id=battleMenu><div id=missionName></div><div class=row><button id=reset>Restart</button><button id=battleSaves>Saved games</button></div><div class=row><button id=back>Back to Map</button><button id=leaveBattle>Back to Main Menu</button></div></div>
 <div id=localPlayerProfile><h3>Local player</h3><label for=playerName>Player name <input id=playerName type=text maxlength=48 autocomplete=off spellcheck=false></label><div class=row><button type=button id=playerNameSave>Save name</button><button type=button id=playerRandom>Random name</button></div><div class=profileTimeLabel>Active playtime <output id=playerTime>0h 0m 00s</output></div><p id=playerPrivacy></p><div id=localAchievements><h4>Achievements</h4><div data-achievement="swift-victory"><span>Swift Victory · Beat the mission time limit</span><output>Locked</output></div><div data-achievement="dragon-spotter"><span>Dragon Spotter · Tap a flying dragon</span><output>Locked</output></div></div></div>
-<label>Language / Limbă<select id="gameLanguage"><option value="en">English</option><option value="ro">Română</option></select></label>
 <label>Music volume <input type=range id=volume value=45><output id=percent></output></label>
 <label>Sound effects <input type=range id=effects value=50><output id=amount></output></label>
 <label>Graphics quality<select id=quality><option>High</option><option>Medium</option><option>Low</option></select></label>
@@ -99,7 +110,7 @@
 <div id=meter hidden></div>
 <main hidden id=game>
 <header><button id=speed title="Battle speed">1×</button><button id=pause title="Pause (Space)">Ⅱ</button><button data-action="a9" title="Settings (Esc)" aria-label="Settings">⚙</button><strong hidden></strong><span id=gold></span></header>
-<article><canvas id=map width=1920 height=996></canvas><span id=score></span><div id=clockBar></div><div id=objective></div><aside hidden id=veil><div id=title></div><button id=go></button></aside></article>
+<article><canvas id=map width=1920 height=996></canvas><span id=score></span><div id=clockBar></div><div id=objective></div><div id=escortActions><button id=emberSend hidden></button><button id=emberLeft hidden></button><button id=emberRight hidden></button><button id=escortOrder hidden></button><button id=escortCover hidden></button></div><div id=bossHealth hidden aria-label="Boss health"><div class=bossHealthLabel><span id=bossHealthName></span><span id=bossHealthValue></span></div><div id=bossHealthTrack role=progressbar aria-valuemin=0 aria-valuemax=100 aria-valuenow=0><span id=bossHealthFill></span></div></div><aside hidden id=veil><div id=title></div><button id=go></button></aside></article>
 
 <div id=orders><span class="orderTip">Click squad · Right-drag for multiple squads</span><span id=troopStatus></span></div>
 <section id=hint></section><div id=fieldTools><button id=radarToggle aria-expanded="false">Minimap</button></div><div id=dock hidden><div id=radar hidden><canvas width=288 height=150 id=mini></canvas><div id=zoom><button data-action="a11">−</button><button data-action="a12">Fit</button><button data-action="a13">+</button></div></div><div id=inspector><div id=siteTitle></div><div id=siteInfo></div><div id=stationed></div><div id=statsLine></div></div><div id=actions><div id=tabs><button>Recruit</button><button>Build</button><button id=clearUnit>Garrison</button><button id=magic></button><button id=musterBtn data-action="a14">All</button></div><div id=shop></div></div></div>

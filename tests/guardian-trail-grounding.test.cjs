@@ -7,7 +7,7 @@ test('guardian trail uses local road pigment, shared grain and dry faceted irreg
  const guardian={x:160,y:120,anchor:{x:100,y:100},chest:{x:175,y:120},approach:{x:145,y:112}}
  const geology=Array.from({length:8},()=>['#917349','#515045','#b4ac8b','#586a26','#bec75e'])
  const c=vm.createContext({Math,g,state:{guardian},seed:739,geology,roadMetals:['#c8a576','#b4cbd7','#dda85e','#9a778e'],landAt:x=>x<138?0:3,onRoadAt:(x,y)=>x<109,waterY:()=>310,lakeWidth:()=>0,surfaceGrain:()=>({grain:true}),groundFleck:(_g,...v)=>flecks.push(v),sceneryPebble:(_g,...v)=>pebbles.push(v)})
- vm.runInContext(src.slice(start,end),c)
+ vm.runInContext(src.match(/function guardianHome\(g\)\{[^\n]*\}/)[0]+'\n'+src.slice(start,end),c)
  const snapshot=JSON.stringify(guardian)
  vm.runInContext('guardianTrailArt(g)',c)
  assert.equal(JSON.stringify(guardian),snapshot);assert.equal(c.seed,739)

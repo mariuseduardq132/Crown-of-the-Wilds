@@ -3,6 +3,7 @@ Run with CHROMIUM_PATH pointing to a local Chromium executable, or use installed
 No external checkout or user profile is accessed."""
 from pathlib import Path
 import http.server, threading, os, subprocess, json
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -22,7 +23,7 @@ with sync_playwright() as pw:
  page.add_init_script('localStorage.setItem("wilds.chapter2.receipt",'+json.dumps(receipt['code'])+'); for(let f=0;f<8;f++)localStorage.setItem("wilds.quest"+f,"24");')
  page.goto('http://127.0.0.1:%s/'%server.server_port)
  page.wait_for_function('expansion.owned()')
- page.click('#start');page.locator('.flag').first.click()
+ start_campaign(page);page.locator('.flag').first.click()
  if page.is_visible('#awakening'): page.locator('#awakening .omit').click()
  comparison=page.evaluate('''()=>{
  const enter=(f,j)=>{seed=12;session='Story';faction=f;route=[f,...Array.from({length:24},(_,n)=>campaignEnemy(n,f))];battle(j);run=false}

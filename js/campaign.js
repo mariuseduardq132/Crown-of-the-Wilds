@@ -33,15 +33,63 @@ function prepareSiege(){
  held=0
  ai=Math.max(5,10-level*.55)
  if(level>=6){
- stock=[155,46]
+ stock[1]=46
  nodes[0].n=38;nodes[1].cap=70;nodes[1].n=32+level
  nodes[4].n=12
  if(level>=10){if(session!=='Story')nodes[3].o=2;nodes[3].n=16}
  }
  goalText()
 }
+function escortObjective(q){
+ const send=document.getElementById('escortOrder'),cover=document.getElementById('escortCover')
+ cover.hidden=q?.kind!=='escort'||end||!convoyGuards(q,true).length
+ if(!cover.hidden){
+  cover.textContent=tr(convoyVanguard(q)?'Hold midpoint':'Send reserve')
+  cover.disabled=paused
+ }
+ send.hidden=q?.kind!=='escort'||end||q.status==='moving'&&team.some(u=>u.o===1&&u.hp>0&&!sheltered(u)&&!(u.guard&&u.role===1))
+ objective.classList.toggle('escort',q?.kind==='escort')
+ if(q?.kind==='escort'){
+  const label={waiting:'Waiting',moving:'Moving',contested:'Blocked'}[q.status]
+  objective.textContent=tr(label)+' · '+Math.ceil(q.hp)+' HP · '+Math.floor(100*q.progress/q.route.at(-1).s)+'% · '+clockText(Math.ceil(Math.max(0,q.until-time)))
+  send.textContent=tr(convoyGuards(q).length?'Send guards':'Hire & send')+(convoyGuards(q).length?'':' · '+priceAt(0,true,nodes[q.keep])+' 🪙')
+  send.disabled=paused
+  return true
+ }
+}
+function emberObjective(q){
+ const [send,left,right]=['emberSend','emberLeft','emberRight'].map(id=>document.getElementById(id))
+ const active=q?.kind==='ember'&&!end
+ send.parentElement.classList.toggle('ember',active)
+ for(const b of [send,left,right]){b.hidden=true;b.disabled=paused}
+ if(!active){
+  if(q?.kind==='ember'){objective.textContent=tr(victory?'Titan banished!':time>=90?'Time expired':q.seals<=0?'Seals broken':'Route lost');return true}
+  return
+ }
+ const rest=q.phase===3,warning=q.target>=0
+ const place=q.target===0?'Shield Keep':'Shield Shrine'
+ const label=q.phase===1?'Break ward':rest?'Recover':warning?place:emberPresent(q)?'Draining':'Reinforce'
+ const seconds=q.due?Math.ceil(Math.max(0,q.due-time))+'s':''
+ objective.classList.add('escort')
+ objective.textContent=['','I','II','✦','III'][q.phase]+' · '+tr(label)+' '+seconds+' · '+Math.ceil(q.hp)+' HP · ◆'+q.seals+' · '+clockText(Math.ceil(90-time))
+ if(q.phase===1||q.phase===4&&!emberPresent(q)){
+  send.hidden=false
+  send.textContent=tr(convoyGuards(q).length?'Send guards':'Hire & send')+(convoyGuards(q).length?'':' · '+priceAt(0,true,nodes[q.keep])+' 🪙')
+ }
+ if(warning||rest){
+  for(const [i,b] of [left,right].entries()){
+   b.hidden=false
+   b.disabled=paused||rest&&!!q.boon
+   b.textContent=((rest?q.boon===i+1:q.shield===i)?'✓ ':'')+tr((rest?['Repair seal','Double drain']:['Keep rune','Shrine'])[i])
+  }
+ }
+ return true
+}
 function goalText(){
- objective.textContent='Capture all sites · '+owned().length+'/'+nodes.length
+ const q=typeof state!=='undefined'?state?.challenge:null,a=q?.kind==='defense'?nodes[q.keep]:null
+ const escort=escortObjective(q)
+ if(emberObjective(q)||escort)return
+ objective.textContent=q?.kind==='defense'?'Defend the keep · '+clockText(Math.max(0,Math.ceil(q.until-time)))+' · '+Math.max(0,Math.ceil(a?.n||0))+'/'+(a?.cap||48):'Capture all sites · '+owned().length+'/'+nodes.length
 }
 // Prefer an already paid, complete company instead of delaying a scheduled
 // Story turn at an empty keep. During an urgent defense, use existing friendly
@@ -66,12 +114,28 @@ function competitiveSource(forts,source,danger,urgency,risk){
  candidates.sort((a,b)=>borderDistance(a)-borderDistance(b))
  return candidates[0]||source
 }
+// Visibility for one decision, independent of the player's fog and research.
+// Only living field units and owned sites report contacts. Garrison rosters
+// are private even when the site itself is visible.
+function strategyContacts(side){
+ const observers=nodes.filter(n=>n.o===side)
+ const visible=[]
+ for(const u of team)if(u.hp>0&&!sheltered(u)){
+  if(u.o===side)observers.push(u)
+  else visible.push(u)
+ }
+ return visible.filter(u=>observers.some(v=>{
+  const radius=v.castle?99:74
+  return (u.x-v.x)**2+(u.y-v.y)**2<radius*radius
+ }))
+}
 function commander(side=2,budget=state){
  ai=time+(state.crownSupply&&owned().length<=3?18:14)
  const forts=nodes.filter(n=>n.o===side)
  if(!forts.length)return
- const pressure=n=>team.reduce((s,u)=>s+(u.o!==side&&(u.dest===n||dist(u,n)<52)?u.hp:0),0)
- const strength=n=>n.n+defenders(n).reduce((s,u)=>s+u.hp,0)
+ const contacts=strategyContacts(side)
+ const pressure=n=>contacts.reduce((s,u)=>s+(u.o!==side&&(u.dest===n||dist(u,n)<52)?u.hp:0),0)
+ const strength=n=>n.n+(n.o===side?defenders(n).reduce((s,u)=>s+u.hp,0):0)
  const risk=n=>pressure(n)-strength(n)
  const danger=forts.slice().sort((a,b)=>risk(b)-risk(a))[0]
  const urgency=risk(danger)>0
@@ -87,10 +151,10 @@ function commander(side=2,budget=state){
  const gate=path.p.find(p=>p.o!=null&&p.o!==side&&nodes.includes(p))
  if(gate)frontier.add(gate)
  }
- const rank=n=>strength(n)+routes[nodes.indexOf(n)].d/9+enemyPriority(plan,n,team,side)
+ const rank=n=>strength(n)+routes[nodes.indexOf(n)].d/9+enemyPriority(plan,n,contacts,side)
  const target=urgency?danger:[...frontier].sort((a,b)=>rank(a)-rank(b))[0]
  if(!target)return
- const ranged=team.filter(u=>u.o!==side&&u.range>22).length
+ const ranged=contacts.filter(u=>u.o!==side&&u.range>22).length
  const nation=architecture(source)
  const ready=readyCompanies(source)
  const openingLimit=state.crownSupply&&owned().length<=2&&time<95?[2,3,3,4,4][difficulty.selectedIndex]:Infinity
@@ -120,6 +184,7 @@ function commander(side=2,budget=state){
  const march=columns.slice(0,count).flat()
  for(const u of march)u.stance=urgency||ranged>=6?1:[1,3,2,2,1,3,2,0][plan]
  marchUnits(march,target)
+ if(state.challenge?.kind==='defense'&&target===nodes[state.challenge.keep]&&!urgency)alertGame('Enemy troops are approaching your keep!')
  if(!urgency)budget.nextRaid=time+Math.max(30,(49-level*.75+(state.crownSupply&&owned().length<=3?10:0))/mod())
 
 }
@@ -661,6 +726,15 @@ function showWorld(){
  shopLink.id='openGuildBtn';shopLink.textContent='Unlock recruits & powers · '+balance(faction)+' ★';shopLink.onclick=openGuild;chapters.append(shopLink)
  const seat=button(chapters,'Council',openCourt);seat.id='courtBtn' 
  button(chapters,'Journal',campaignJournal).id='journalBtn'
+ if(faction<4)button(chapters,'Defend the keep'+(defenseChallengeCompleted()?' ✓':''),startDefenseChallenge).id='defenseChallengeBtn'
+ if(faction<4){
+  let done=false
+  try{done=campaignStore.getItem('wilds.challenge.escort.'+faction)==='1'}catch{}
+  let sealed=false
+  try{sealed=campaignStore.getItem('wilds.challenge.ember.'+faction)==='1'}catch{}
+  button(chapters,'Ash Titan'+(sealed?' ✓':''),()=>startDefenseChallenge('ember')).id='emberChallengeBtn'
+  button(chapters,'Escort convoy'+(done?' ✓':''),()=>startDefenseChallenge('escort')).id='escortChallengeBtn'
+ }
  // The opening story is shown on entering mission one, not on the atlas.
  // Each location exposes its next mission. Earlier victories remain playable in the journal.
  const nums=Array.from({length:12},(_,i)=>unlocked&&done>=12+i?13+i:1+i)
@@ -724,6 +798,18 @@ function expedition(){
  if(d<145||links.filter(e=>e.includes(i)).length<2||links.filter(e=>e.includes(j)).length<2)links.push([i,j])
  }
 }
+// A distinct optional challenge reached from the existing campaign map.
+// Ordinary campaign/side mission progress and medal records are untouched.
+function defenseChallengeCompleted(){try{return campaignStore.getItem('wilds.challenge.defense.'+faction)==='1'}catch{return false}}
+function startDefenseChallenge(kind='defense'){
+ if(faction>=4)return
+ session='Skirmish';custom={land:faction,rich:1,count:1,house:0,challenge:kind==='ember'?'ember':kind==='escort'?'escort':'defense'}
+ const rival=campaignEnemy(2,faction);route=[faction,...Array(24).fill(rival)]
+ battle(2,-1,false,true)
+}
+function returnDefenseCampaign(){
+ session='Story';delete custom.challenge;showWorld()
+}
 function battle(j,side=-1,resumeSaved=false,skipIntro=false){
  if(!skipIntro&&!resumeSaved&&j===0&&side<0&&session==='Story'&&faction<4&&typeof wildChronicle!=='undefined'&&wildChronicle.intro)return wildChronicle.intro(()=>battle(j,side,resumeSaved,true))
  sideMission=side
@@ -736,7 +822,7 @@ function battle(j,side=-1,resumeSaved=false,skipIntro=false){
  const duel=rivalryAt(side,faction)
  enemy=duel?.foe??(side>=0&&sideRealms[side]!==faction?sideRealms[side]:route[j+1])
  colors[1]=tones[faction];colors[2]=tones[enemy]
- game.querySelector("strong").textContent=session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
+ game.querySelector("strong").textContent=session==='Skirmish'&&custom.challenge==='ember'?tr('Ash Titan'):session==='Skirmish'&&custom.challenge==='defense'?'Defend the keep':session==='Skirmish'&&custom.challenge==='escort'?'Escort convoy':session==='Story'?missionLabel(j+1):places[enemy][(j+1)%2]
  score.style.color=tones[faction]
  if(typeof endCampaignGuide==='function')endCampaignGuide(false)
  screenOf(game);init(resumeSaved)
@@ -754,6 +840,18 @@ function finish(won){queueMicrotask(ambience);
  // the terminal count and earned-star label from the just-completed state.
  if(typeof goalText==='function')goalText()
  if(typeof updateBattleClock==='function')updateBattleClock()
+ if(session==='Skirmish'&&state?.challenge?.kind==='ember'){
+  if(won)try{campaignStore.setItem('wilds.challenge.ember.'+faction,'1')}catch{}
+  overlay(tr(won?'Titan banished!':time>=90?'Time expired':state.challenge.seals<=0?'Seals broken':'Route lost'),tr(won?'Campaign Map':'Try Again'))
+  return
+ }
+ if(session==='Skirmish'&&state?.challenge?.kind==='escort'){
+  const q=state.challenge
+  if(won)try{campaignStore.setItem('wilds.challenge.escort.'+faction,'1')}catch{}
+  overlay(tr(won?'Convoy delivered!':q.hp<=0?'Convoy lost':time>=q.until?'Time expired':'Route lost'),tr(won?'Campaign Map':'Try Again'))
+  return
+ }
+ if(session==='Skirmish'&&state?.challenge?.kind==='defense'){if(won)try{campaignStore.setItem('wilds.challenge.defense.'+faction,'1')}catch{};overlay(won?'Keep defended!':'The keep has fallen',won?'Campaign Map':'Try Again');return}
  if(session!='Story'){overlay(won?'Victory!':'Defeat','War Table');return}
  arrival=null
  if(sideMission>=0){
@@ -770,18 +868,21 @@ function finish(won){queueMicrotask(ambience);
  if(won){progress[faction]=Math.max(progress[faction],level+1);try{campaignStore.setItem('wilds.quest'+faction,progress[faction])}catch{}}
  overlay(won?(level==23?'Campaign complete!':level%2?factions[enemy]+' conquered!':'Victory!')+report():'Defeat',won?'Campaign Map':'Try Again')
 }
-start.onclick=()=>{session='Story';selectRealm();if(!started)playMusic()}
+function startStory(){session='Story';delete custom.challenge;selectRealm();if(!started)playMusic()}
+start.onclick=e=>{if(!home.hidden&&!playerWelcome.open)requestStoryStart(e)}
 function exitBattle(toMap){
  if(typeof endCampaignGuide==='function')endCampaignGuide(false)
  run=false;drag=null;closeMarket();options.close()
  if(trainingContext){leaveLesson();screenOf(home);return}
- if(toMap&&session==='Story')showWorld()
- else screenOf(home)
+ if(toMap&&['defense','escort','ember'].includes(state.challenge?.kind))returnDefenseCampaign()
+ else if(toMap&&session==='Story')showWorld()
+ else {if(['defense','escort','ember'].includes(state.challenge?.kind))delete custom.challenge;screenOf(home)}
 }
 back.onclick=()=>exitBattle(true)
 leaveBattle.onclick=()=>exitBattle(false)
 go.onclick=()=>{
  if(!end)return pause.click()
+ if(['defense','escort','ember'].includes(state.challenge?.kind)){if(!victory)return init();return returnDefenseCampaign()}
  if(session!=='Story'){screenOf(home);return showBook('Battle')}
  if(!victory)return init()
  if(sideMission<0&&faction<4&&level===11&&progress[faction]>=12)return wildChronicle.epilogue(showWorld)

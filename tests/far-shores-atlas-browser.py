@@ -5,6 +5,7 @@ All license/progress data is isolated to disposable browser contexts.
 """
 import http.server,json,os,sys,subprocess,threading
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -27,7 +28,7 @@ with sync_playwright() as pw:
   t.route('**/expansion-config.js',lambda r:r.fulfill(body='const expansionConfig='+json.dumps(dict(publicKey=data['publicKey'],checkout='https://example.invalid')),content_type='application/javascript'))
   t.add_init_script("localStorage.setItem('wilds.chapter2.receipt',"+json.dumps(data['code'])+")")
   t.goto(url);t.wait_for_function('expansion.owned()')
-  t.click('#start');t.locator('#continents button').nth(1).click()
+  start_campaign(t);t.locator('#continents button').nth(1).click()
   for f,(x,y) in enumerate(starts,4):
    if f>4:t.locator('#world .bar button').first.click()
    t.locator('.flag').nth(f-4).click()

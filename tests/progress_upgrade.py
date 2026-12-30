@@ -1,5 +1,6 @@
 from pathlib import Path
 import http.server,threading,os
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -23,7 +24,7 @@ with sync_playwright() as pw:
   else:r.continue_()
  t.route('**/*',old)
  t.goto(url)
- t.tap('#start');t.locator('.flag').first.tap();t.tap('.pin.active')
+ start_campaign(t, touch=True);t.locator('.flag').first.tap();t.tap('.pin.active')
  saved=t.evaluate("""()=>{
   finish(true)
   spendStar(2)
@@ -42,7 +43,7 @@ with sync_playwright() as pw:
  assert t.inner_text('#start')=='Începe jocul'
  t.tap('[data-action=a6]');t.reload()
  assert t.inner_text('#start')=='Începe jocul'
- t.tap('#start');t.locator('.flag').first.tap()
+ start_campaign(t, touch=True);t.locator('.flag').first.tap()
  if t.is_visible('#awakening'):t.click('#awakening .omit')
  print(t.evaluate("""()=>{
   battle(1)

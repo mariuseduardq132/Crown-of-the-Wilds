@@ -1,6 +1,7 @@
 """Full mobile release migration, real optional missions and saved-game controls."""
 import http.server, threading, subprocess, re, json, os, sys
 from pathlib import Path
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 old='9ce0da2570154e63f8e1dba04bf316638ecdbad8'
@@ -53,7 +54,7 @@ with sync_playwright() as pw:
  ctx.set_offline(True)
  t.reload(wait_until='domcontentloaded')
  assert new_version in t.locator('#home').inner_text()
- t.locator('#start').click()
+ start_campaign(t)
  assert t.locator('.flag:disabled').count()==3
  assert t.locator('.campaignLockIcon').count()==3
  for predecessor,requirement in enumerate(['Complete 6 Human levels','Complete 6 Ice Elf levels','Complete 6 Scorpion levels']):
@@ -64,7 +65,7 @@ with sync_playwright() as pw:
   t.evaluate("i=>{progress[i]=6;campaignStore.setItem('wilds.quest'+i,6);selectRealm()}",predecessor)
   assert not t.locator('.flag').nth(predecessor+1).is_disabled()
   assert t.locator('.flag:disabled').count()==2-predecessor
- t.reload(wait_until='domcontentloaded');t.locator('#start').click()
+ t.reload(wait_until='domcontentloaded');start_campaign(t)
  assert t.locator('.flag:disabled').count()==0
  # A former Human-12 unlock does not grandfather unused factions, but
  # genuinely started later campaigns retain access with their progress.

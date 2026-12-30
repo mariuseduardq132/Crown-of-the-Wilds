@@ -3,7 +3,8 @@
 // are populated lazily and retained for four variants per family.
 const clips=['assets/audio/effects/strike.mp3','assets/audio/effects/spell.mp3','assets/audio/effects/build.mp3','assets/audio/effects/upgrade.mp3','assets/audio/ambience/battlefield.mp3']
 const effectSpecs={
- melee:[.27,.45,140,0],arrow:[.31,.36,165,0],siege:[.48,.50,380,0],
+ melee:[.27,.45,140,0],'heavy-clash':[.38,.49,220,-1],'shield-clash':[.26,.40,170,-1],
+ 'royal-charge':[.78,.39,700,-1],'royal-impact':[.52,.51,700,-1],'royal-phase':[.66,.44,900,-1],arrow:[.31,.36,165,0],siege:[.48,.50,380,0],
  'spell-hit':[.33,.36,230,1],guardian:[.52,.47,380,0],spell:[.62,.49,320,1],
  build:[.49,.48,290,2],upgrade:[.52,.44,350,3],
  recruit:[.33,.42,230,2],order:[.16,.34,140,2],click:[.085,.23,85,-1]
@@ -15,7 +16,7 @@ let ambientVoice=null,ambientBuffer=null
 // Keys identify stable troop models, not mutable stats, names, IDs or RNG.
 const troopSpawned=new WeakSet(),troopEnded=new WeakSet(),troopCacheKeys=new Set(),troopFallback=new Map()
 // Media fallback retains distinct procedural cues for these otherwise shared or silent families.
-const distinctFallbackKeys=new Set(['arrow','siege','guardian','spell-hit','click','order']),distinctFallback=new Map()
+const distinctFallbackKeys=new Set(['arrow','siege','guardian','spell-hit','click','order','heavy-clash','shield-clash','royal-charge','royal-impact','royal-phase']),distinctFallback=new Map()
 const fallbackObjectURLs=new WeakMap()
 const troopBurst={spawn:-Infinity,death:-Infinity}
 const troopCacheLimit=32
@@ -56,6 +57,17 @@ function troopSpec(key){
  const duration=(spawn?.24:.28)+[.01,.025,.065,.09,.04,.03,.075][material]+id%5*.006
  return [duration,spawn?.36:.29,spawn?310:270,-1,{event:m[1],id,material}]
 }
+// Presentation only: use the existing fantasy unit class/target, not RNG or damage.
+function combatCueFamily(u,t,role,defense){
+ if(u.engine)return 'siege'
+ if(u.range>22)return role===1?'arrow':'spell-hit'
+ if(t.hp!=null&&defense===3&&!u.boss)return 'shield-clash'
+ if(u.boss||role===4||role===6||t.castle!=null)return 'heavy-clash'
+ return 'melee'
+}
+function bossCombatCue(u,key){
+ if(u&&typeof seen==='function'&&seen(u))cue(key)
+}
 function silenceRestoredTroopDeaths(list){for(const u of list)if(u.hp<=0)troopEnded.add(u)}
 function troopCue(event,u){
  if(!u||(event!=='spawn'&&event!=='death'))return
@@ -83,7 +95,10 @@ const battleAudioActive=()=>!document.hidden&&!game.hidden&&!game.inert&&!paused
 // Fixed pseudo-random data per family/variant: independently seeded, never
 // calls game rand() or Math.random(). All sounds have a click-free envelope.
 function synthesizeEffect(key,variant,rate){
- const spec=effectSpecs[key]||troopSpec(key),duration=spec[0],length=Math.ceil(duration*rate),data=new Float32Array(length)
+ const spec=effectSpecs[key]||troopSpec(key),duration=spec[0]
+ const sampled=typeof renderMedievalFoley==='function'?renderMedievalFoley(key,variant,rate,duration):null
+ if(sampled)return sampled
+ const length=Math.ceil(duration*rate),data=new Float32Array(length)
  let seed=(key.split('').reduce((n,v)=>Math.imul(n,31)+v.charCodeAt(0),981)+(variant+1)*7279)>>>0,lo=0,prev=0,metal=0
  const shift=.92+variant*.053,troop=spec[4],birth=troop?.event==='spawn',id=troop?.id||0
  const pitch=.87+(id%23)*.019+(Math.floor(id/23)%7)*.034,decay=birth?27:17
@@ -116,13 +131,18 @@ function synthesizeEffect(key,variant,rate){
    // Different envelopes keep appearance lively and disappearance soft.
    v*=birth?1:.86*(1-t/duration)
   }else switch(key){
+   case 'heavy-clash':v=.41*thump(93,20)+lo*.89*hit(t,0,17)+metal*.55*hit(t,.012,25)+.16*ring(947,24)+.12*ring(1847,33)+lo*.47*hit(t,.081,28);break
+   case 'shield-clash':v=(hi*.19+metal*.56)*hit(t,0,39)+.24*ring(997,22)+.16*ring(1733,31)+.12*thump(169,30)+metal*.27*hit(t,.056,32);break
+   case 'royal-charge':{const rise=Math.sin(Math.PI*Math.min(1,t/duration))**2;v=(lo*.52+metal*.24)*rise+.16*Math.sin(6.2831853*shift*(91*t+83*t*t))*rise+.16*ring(383,6)+.14*metal*hit(t,.56,22);break}
+   case 'royal-impact':v=.48*thump(63,14)+lo*.97*hit(t,0,10)+metal*.47*hit(t,.036,17)+.17*ring(427,14)+lo*.63*hit(t,.22,14)+metal*.21*hit(t,.26,25);break
+   case 'royal-phase':{const rise=Math.sin(Math.PI*t/duration)**2;v=.38*lo*rise+.25*thump(80,9)+.14*ring(487,9)+.12*ring(753,12)+metal*.36*hit(t,.36,20);break}
    case 'melee':v=(hi*.24+metal*.35)*hit(t,0,27)+.17*ring(1387,31)+.11*ring(2371,38)+.26*thump(126,21)+lo*.25*hit(t,.035,16);break
-   case 'arrow':v=(hi*.19+metal*.56)*Math.sin(Math.PI*Math.min(1,t/.18))**2+.12*ring(1971,42)+(lo*.7+n*.12)*hit(t,.20,33);break
+   case 'arrow':v=(hi*.19+metal*.56)*Math.sin(Math.PI*Math.min(1,t/.08))**2+.12*ring(1971,42)+(lo*.7+n*.12)*hit(t,.012,33);break
    case 'guardian':v=.36*thump(78,17)+lo*.89*hit(t,0,13)+metal*.58*hit(t,.018,22)+.12*ring(413,25)+lo*.52*hit(t,.19,21)+metal*.24*hit(t,.23,28);break
-   case 'siege':v=.36*thump(73,17)+lo*.8*hit(t,0,13)+n*.12*hit(t,.025,19)+lo*.65*hit(t,.26,15)+metal*.3*hit(t,.26,27);break
+   case 'siege':v=.36*thump(73,17)+lo*.8*hit(t,0,13)+n*.12*hit(t,.025,19)+lo*.65*hit(t,.015,15)+metal*.3*hit(t,.024,27);break
    case 'spell-hit':case 'spell':{
     const big=key==='spell',sweep=Math.sin(6.2831853*shift*(180*t+540*t*t))
-    v=(metal*.32+sweep*.23)*Math.sin(Math.PI*t/duration)**2+.14*ring(1207,17)+.1*ring(1897,29)+lo*.52*hit(t,big?.31:.16,16)
+    v=(metal*.32+sweep*.23)*Math.sin(Math.PI*t/duration)**2+.14*ring(1207,17)+.1*ring(1897,29)+lo*.52*hit(t,big?.31:.015,16)
     break}
    case 'build':v=(lo*.85+n*.17)*hit(t,.015,31)+.21*thump(110,20)+metal*.65*hit(t,.14,30)+metal*.44*hit(t,.30,34)+.16*ring(721,24);break
    case 'upgrade':v=(metal*.45+hi*.12)*hit(t,.02,21)+.24*ring(1133,16)+.14*ring(1913,24)+.18*thump(160,13)+metal*.47*hit(t,.24,19);break
@@ -181,7 +201,7 @@ function cue(i){
  const key=typeof i==='number'?['melee','spell','build','upgrade'][i]:i,spec=effectSpecs[key]||troopSpec(key)
  if(!spec||!effectUnlocked||!effectLevel()||document.hidden)return
  if(key!=='click'&&!battleAudioActive())return
- const now=performance.now(),combat=['melee','arrow','siege','spell-hit','guardian'].includes(key),troop=spec[4]
+ const now=performance.now(),combat=['melee','heavy-clash','shield-clash','arrow','siege','spell-hit','guardian'].includes(key),troop=spec[4]
  if(now-(effectLast.get(key)??-Infinity)<spec[2]||combat&&now-combatAudioAt<120||troop&&now-troopBurst[troop.event]<troopBurstGap[troop.event])return
  effectLast.set(key,now);if(combat)combatAudioAt=now
  if(troop)troopBurst[troop.event]=now
@@ -211,9 +231,9 @@ function cue(i){
    setFallbackSource(a,synthesizeEffect(key,variant,12000),12000);a.volume=effectLevel()*.22
    startMedia(a)
   }catch{}
- }else if(effectUnavailable&&distinctFallbackKeys.has(key)){
+ }else if(effectUnavailable&&(distinctFallbackKeys.has(key)||typeof renderMedievalFoley==='function')){
   // Bounded one media element per family, no external recordings or extra files.
-  // Existing MP3 fallback stays for the other action effects.
+  // When the medieval bank is available, all action families retain the sampled foley.
   try{
    const variant=(effectVariants.get(key)||0)%4;effectVariants.set(key,variant+1)
    let a=distinctFallback.get(key)
@@ -319,11 +339,11 @@ document.addEventListener('click',e=>{
 new MutationObserver(syncGameAudio).observe(game,{attributes:true,attributeFilter:['hidden','inert']})
 for(const el of [book,options])new MutationObserver(syncGameAudio).observe(el,{attributes:true,attributeFilter:['open']})
 const pool=Array.from({length:110},()=>({ttl:0}))
-function ray(x,y,tx,ty,k,ranged=true,arrow=false,engine=false){let f=pool.find(v=>v.ttl<=0);if(!f)return
+function ray(x,y,tx,ty,k,ranged=true,arrow=false,engine=false,impactStyle='',resolved=false){let f=pool.find(v=>v.ttl<=0);if(!f)return
  const distance=Math.hypot(tx-x,ty-y)
- const flight=!ranged?0:engine?.32:arrow?clamp(distance*.0036,.11,.29):.21
+ const flight=!ranged||resolved?0:engine?.32:arrow?clamp(distance*.0036,.11,.29):.21
  const duration=ranged?flight+.14:.35
- Object.assign(f,{x,y,tx,ty,k,ttl:duration,duration,flight,ranged,arrow,engine:!!engine})
+ Object.assign(f,{x,y,tx,ty,k,ttl:duration,duration,flight,ranged,arrow,engine:!!engine,impactStyle})
  fx.push(f)
 }
 function weather(){

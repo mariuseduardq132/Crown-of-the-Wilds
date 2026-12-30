@@ -43,14 +43,49 @@ jobs:
       - if: matrix.engine == 'chromium'
         run: |
           python tests/retired-guild-browser.py
+          python tests/horse-motion-browser.py
           python tests/neutral-guardians-browser.py
           python tests/explicit-road-orders-browser.py
           python tests/campaign-balance-browser.py
           python tests/royal-finale-browser.py
           python tests/final-hud-browser.py
           python tests/campaign-guide-browser.py
+          python tests/campaign-onboarding-browser.py
+          python tests/localization-browser.py
+          python tests/livestock-relief-browser.py
+          python tests/troop-footprints-browser.py
+          python tests/combat-feedback-browser.py
+          python tests/defense-challenge-browser.py
+          python tests/escort-browser.py
+          python tests/escort-balance-browser.py
+          python tests/ember-browser.py
+          python tests/ember-play-browser.py
+          python tests/defense-balance-browser.py
           python tests/night-terrain-browser.py
           python tests/night-terrain-motion.py
+          python tests/frostford-road-browser.py
+          python tests/dragon-layer-browser.py
+          python tests/settlement-siege-material-browser.py
+          python tests/battle-entry-browser.py
+          python tests/contact-sync-browser.py
+          python tests/tributary-source-browser.py
+          python tests/river-lake-browser.py
+          python tests/lake-natural-browser.py
+          python tests/tree-wind-browser.py
+          python tests/livestock-browser.py
+          python tests/named-boss-visuals-browser.py
+          python tests/boss-followup-browser.py
+          python tests/capture-repaint-browser.py
+          python tests/expanded-motion-browser.py
+          python tests/authored-boss-walk-browser.py
+          python tests/authored-boss-cast-browser.py
+          python tests/authored-leviathan-axial-browser.py
+          python tests/authored-glass-fang-walk-browser.py
+          python tests/authored-scorpion-walk-browser.py
+          python tests/authored-human-swordsman-browser.py
+          python tests/authored-elf-lancer-browser.py
+          python tests/authored-lazy-atlas-browser.py
+          python tests/authored-atlas-capacity-browser.py
   real-windows-updater:
     runs-on: windows-latest
     strategy:

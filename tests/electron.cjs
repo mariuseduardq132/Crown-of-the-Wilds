@@ -80,7 +80,7 @@ const assert=require('node:assert')
  await w.keyboard.press('F11')
  await w.click('#options button:has-text("Done")')
  assert(!(await w.isVisible('#training')),'Standalone tutorial should be hidden')
- await w.click('#start');await w.locator('.flag').first().click();if(await w.isVisible('#awakening'))await w.click('#awakening .omit');await w.click('.active');if(await w.isVisible('#awakening'))await w.click('#awakening .omit');await w.waitForSelector('#lesson');await w.click('#lesson .lessonTop button[aria-label="Exit tutorial"]');assert(await w.isVisible('#game')&&!(await w.isVisible('#lesson')))
+ await w.click('#start');if(await w.isVisible('#playerWelcome[open]'))await w.click('#playerSkipName');await w.locator('.flag').first().click();if(await w.isVisible('#awakening'))await w.click('#awakening .omit');await w.click('.active');if(await w.isVisible('#awakening'))await w.click('#awakening .omit');await w.waitForSelector('#lesson');await w.click('#lesson .lessonTop button[aria-label="Exit tutorial"]');assert(await w.isVisible('#game')&&!(await w.isVisible('#lesson')))
  await w.waitForFunction(()=>ground&&keeps.naturalWidth&&crags.naturalWidth)
  assert(await w.evaluate(()=>{
   const pixels=ground.getContext('2d').getImageData(0,0,1920,996).data

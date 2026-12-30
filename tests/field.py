@@ -1,3 +1,4 @@
+from campaign_entry import start_campaign
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import http.server,threading,os
@@ -12,7 +13,7 @@ with sync_playwright() as p:
  errors=[]
  t=b.new_page(has_touch=True,viewport=dict(width=1440,height=900))
  t.on('pageerror',lambda e:errors.append(str(e)))
- t.goto(url);t.click('#start');t.locator('.flag').first.click();t.click('.active');t.wait_for_timeout(600)
+ t.goto(url);start_campaign(t);t.locator('.flag').first.click();t.click('.active');t.wait_for_timeout(600)
  t.wait_for_function('nationals.naturalWidth && ground')
  t.evaluate('for(let i=0;i<8;i++)loadLand(i)');t.wait_for_function('art.every(a=>a.naturalWidth)&&terrainTwo.naturalWidth')
  print(t.evaluate(Path('tests/nations.js').read_text()))

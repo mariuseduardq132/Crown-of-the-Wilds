@@ -30,7 +30,7 @@ const capacity=()=>1400+owned().length*55+owned().filter(n=>n.extra.includes(4))
 const waveMode=()=>session=='Survival'||session=='Endless'
 function worldStart(resumeSaved=false){
  combatUntil=-1;makeGrid();scene=session=='Story'?enemy:custom.land
- loadLand(scene);stock[0]+=260+(decree(0)?60:0);ai=session==='Story'&&level===0?32/mod():12
+ loadLand(scene);if(session==='Tutorial')stock[0]+=260;ai=session==='Story'&&level===0?50/mod():12
  state={origin:sel,nextRaid:Math.max(38,65/mod()-level),exp:0,foe:100,nextWave:12,wave:0,peace:0,rep:0,morale:80,tech:0,loss:0,gear:[0,0,0,0],trade:false,choice:0,allies:false,scout:0,used:0,alert:'',until:0}
  // Unassigned campaign sites wear the defending realm's colors from turn one.
  if(session==='Story')for(const a of nodes)if(a.o===0&&!a.ruin){a.o=2;a.realm=enemy}
@@ -38,9 +38,19 @@ function worldStart(resumeSaved=false){
  frontierCourts()
  state.deadline=missionDeadline();prepareStarGoals()
  if(!resumeSaved){prepareRoyalFinale();adjustStartingTerritory();
+ if(decree(0))state.treasuryReward=true;
+ // Keep the first levy window viable after reducing the player opening
+ // purse; normal income, recruit pricing, AI choices and raids thereafter remain.
+ // Dawn Ridge Easy uses the early campaign levy window on new starts only.
+ if(faction===6&&level===2&&sideMission<0&&difficulty.selectedIndex===0)ai=42/mod()
+ if(faction<4&&level<12&&sideMission<0){
+  // The first mission recruits early and marches without player input.
+  if(level===0){ai=24/mod();state.nextRaid=48/mod()}
+  else if(level===1&&faction===2)state.nextRaid+=30
+  else if(level>0)ai=(faction===3&&level<=2?65:42)/mod()
+ }
  if(faction<4&&level>=2&&level<12&&(typeof sideMission==='undefined'||sideMission<0)&&owned().length<=3){
   state.crownSupply=true;state.nextRaid+=owned().length===1?22:owned().length===2?14:7
-  stock[0]+=owned().length===1?55:owned().length===2?25:0
   if(state.realms)for(const rival of Object.values(state.realms))rival.nextRaid+=14
  }
  }
@@ -48,14 +58,27 @@ function worldStart(resumeSaved=false){
  for(let a of nodes){a.extra=[];a.heat=0}
  try{journal=JSON.parse(campaignStore.getItem('wilds.notes'+faction))||{}}catch{}
  if(session!='Story'){
- stock=stock.map(n=>n*custom.rich)
+ stock[1]*=custom.rich
+ // Optional resource presets are intentional; both sides receive the same setting.
+ if(session!=='Tutorial'){stock[0]*=custom.rich;state.foe=stock[0]}
+ }
+ if(!resumeSaved&&session==='Skirmish'&&custom.challenge==='defense')prepareDefenseChallenge()
+ if(!resumeSaved&&session==='Skirmish'&&custom.challenge==='ember'){
+  if(!prepareEscortChallenge())throw Error('Missing shrine')
+  state.challenge=newEmber(state.origin,state.challenge.dest)
+  ai=22/mod();state.nextRaid=35/mod()
+  state.alert='Send guards to the shrine to break the ward.'
+ }
+ if(!resumeSaved&&session==='Skirmish'&&custom.challenge==='escort'){
+  if(!prepareEscortChallenge())throw Error('No connected escort road')
+  if(difficulty.selectedIndex>0)stageConvoyPatrol(state.challenge)
  }
  if(session=='Sandbox')stock.fill(9999)
  if(session=='Custom Battle'){
  let candidates=nodes.filter(n=>n.o==2).sort((a,b)=>Number(b.castle)-Number(a.castle))
  for(let i=0;i<custom.count;i++){
  let n=candidates[i]||nodes.find(a=>!a.castle&&!a.tower&&a.o!=2&&a!=nodes[sel]);if(!n)break;n.o=2
- n.command=i+1;n.realm=[enemy,...factions.map((_,j)=>j).filter(j=>j!=enemy&&j!=faction)][i];n.castle=true;n.tower=false;n.plots=Array(parcelCount(n)).fill(-1);n.wallet=150;n.cap=60;n.n=26
+ n.command=i+1;n.realm=[enemy,...factions.map((_,j)=>j).filter(j=>j!=enemy&&j!=faction)][i];n.castle=true;n.tower=false;n.plots=Array(parcelCount(n)).fill(-1);n.wallet=stock[0];n.cap=60;n.n=26
  }
  }
  if(waveMode()){for(let a of nodes)if(a.o==2){a.o=0;a.n=6}}
@@ -71,6 +94,191 @@ function worldStart(resumeSaved=false){
  }
  nameSettlements();visited=nodes.map(a=>a.o===1);chapterQuest();sight()
 }
+// The defender holds the original castle for two minutes. Both sides start
+// at 100 gold; modest support helps a single keep withstand actual raids.
+function prepareDefenseChallenge(){
+ state.challenge={kind:'defense',keep:state.origin,until:120}
+ for(const [i,a] of nodes.entries()){a.o=i===state.origin?1:2;a.realm=i===state.origin?faction:enemy}
+ ai=12/mod();state.nextRaid=28/mod()
+ state.alert='Recruit and defend your castle until the timer ends. If its walls fall, you lose.';state.until=8
+}
+function defenseChallengeOutcome(){
+ const q=state.challenge
+ if(q?.kind!=='defense')return null
+ const keep=nodes[q.keep]
+ if(!keep||keep.o!==1||keep.ruin||keep.n<=0)return false
+ return time>=q.until?true:null
+}
+// Escort trials use the existing road centreline, never a straight-line shortcut.
+// The convoy's progress is distance in world units, independent of lane tessellation.
+function escortTrack(points,startInset=55,endInset=32){
+ const path=[]
+ for(const p of points){
+  const prev=path.at(-1),d=prev?dist(prev,p):0
+  if(prev&&d<.0001)continue
+  path.push({x:p.x,y:p.y,s:prev?prev.s+d:0})
+ }
+ const length=path.at(-1)?.s||0,end=length-endInset
+ if(end-startInset<24)return null
+ const first=escortPosition({route:path,progress:startInset}),last=escortPosition({route:path,progress:end})
+ return [{...first,s:0},...path.filter(p=>p.s>startInset&&p.s<end).map(p=>({...p,s:p.s-startInset})),{...last,s:end-startInset}]
+}
+function escortPosition(q){
+ const route=q.route,d=Math.max(0,Math.min(q.progress,route.at(-1).s))
+ let lo=0,hi=route.length-1
+ while(hi-lo>1){const mid=(lo+hi)>>1;if(route[mid].s<=d)lo=mid;else hi=mid}
+ const a=route[lo],b=route[hi],t=(d-a.s)/(b.s-a.s)
+ return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}
+}
+function escortChoice(keep){
+ const options=[]
+ for(const [k,[a,b]] of links.entries()){
+  if(a!==keep&&b!==keep)continue
+  const dest=a===keep?b:a
+  if(nodes[dest].castle)continue
+  const lane=a===keep?lanes[k]:lanes[k].slice().reverse(),route=escortTrack(lane)
+  if(route)options.push({dest,route})
+ }
+ options.sort((a,b)=>b.route.at(-1).s-a.route.at(-1).s||a.dest-b.dest)
+ return options[0]
+}
+function emberPresent(q){
+ const shrine=nodes[q.dest]
+ return team.some(u=>u.o===1&&u.hp>0&&(sheltered(u)?u.inside===q.dest:dist(u,shrine)<=38))
+}
+function newEmber(keep,dest){
+ return {kind:'ember',keep,dest,until:90,phase:1,hp:90,seals:difficulty.selectedIndex===0?3:2,
+  target:-1,shield:-1,due:0,round:0,boon:0}
+}
+function emberChoice(q,i){
+ if(q.phase===2||q.phase===4&&q.round===2){
+  if(i===0||i===1)q.shield=i
+ }else if(q.phase===3&&!q.boon&&(i===1||i===2))q.boon=i
+}
+function emberTick(q,dt){
+ if(time>=q.until||[q.keep,q.dest].some(i=>nodes[i].o!==1||nodes[i].ruin||nodes[i].n<=0))return false
+ const easy=difficulty.selectedIndex===0
+ if(q.phase===1){
+  if(emberPresent(q)){
+   q.hp=60;q.phase=2;q.target=Math.random()<.5?0:1;q.due=time+(easy?8:6)
+  }
+ }else if(q.phase===3){
+  if(time>=q.due){
+   if(!q.boon)q.boon=1
+   if(q.boon===1)q.seals=Math.min(easy?3:2,q.seals+1)
+   q.phase=4;q.target=1;q.due=time+(easy?6:4)
+  }
+ }else{
+  if(q.phase===4&&emberPresent(q)){
+   q.hp=Math.max(0,q.hp-dt*(q.boon===2?6:3))
+   if(q.hp<1e-7){q.hp=0;return true}
+  }
+  if(q.round<3&&time>=q.due){
+   const site=nodes[q.target?q.dest:q.keep],blocked=q.shield===q.target
+   if(typeof pulse==='function')pulse(site,blocked?'◆':'−'+Math.min(6,Math.max(0,Math.ceil(site.n)-1)),blocked?'#90ffff':'#ff9060')
+   if(!blocked){
+    site.n-=Math.min(6,Math.max(0,site.n-1))
+    if(--q.seals===0)return false
+   }
+   q.shield=-1;q.round++
+   if(q.round===1){q.hp=45;q.target=1-q.target;q.due=time+(easy?8:6)}
+   else if(q.round===2){q.hp=30;q.phase=3;q.target=-1;q.due=time+4}
+   else{q.target=-1;q.due=0}
+  }
+ }
+ return null
+}
+function emberOrder(i){
+ const q=state?.challenge
+ if(q?.kind!=='ember'||end||paused||book.open||options.open)return
+ if(i===-1){
+  if(q.phase===1||q.phase===4)sendConvoyGuard()
+  return
+ }
+ emberChoice(q,i);dirty=true;ui()
+}
+function prepareEscortChallenge(){
+ const keep=state.origin,chosen=escortChoice(keep)
+ if(!chosen)return false
+ state.challenge={kind:'escort',keep,...chosen,until:150,hp:64,max:64,progress:0,status:'waiting'}
+ for(const [i,a] of nodes.entries()){
+  const ally=i===keep||i===chosen.dest;a.o=ally?1:2;a.realm=ally?faction:enemy
+ }
+ ai=7/mod();state.nextRaid=12/mod()
+ state.alert='Send guards from the keep. Stay close and clear enemies before time runs out.';state.until=8
+ return true
+}
+// Two finite starting companies on Normal and above. They use ordinary
+// nation stats, squad slots, orders and combat. A restore loads the survivors.
+function stageConvoyPatrol(q){
+ const keep=nodes[q.keep],base=nodes.find(a=>a.o===2&&a.castle)
+ // On Dawn Normal leave the leading patrol slot empty so relief can reach a stalled convoy.
+ const leadSlot=faction===0&&difficulty.selectedIndex===1?1:0
+ const patrol=Array.from({length:realmCompanySize(enemy,2)-leadSlot},(_,i)=>{
+  const u=enlist(base,enemy,2)
+  const p=escortPosition({route:q.route,progress:q.route.at(-1).s*.65+(i+leadSlot-2)*3})
+  return Object.assign(u,p,{inside:-1,home:null,dest:{...p,roadStop:true},assigned:true})
+ })
+ organise(patrol)
+ const support=Array.from({length:realmCompanySize(faction,1)},()=>enlist(keep,faction,1))
+ organise(support)
+ for(const u of support){u.assigned=true;enter(u,keep)}
+ state.alert='Patrol ahead! Send guards to deliver. The reserve can hold the midpoint or join the guards.'
+}
+function escortChallengeTick(dt){
+ const q=state.challenge
+ if(q?.kind!=='escort')return null
+ const keep=nodes[q.keep],dest=nodes[q.dest]
+ if(!keep||keep.o!==1||keep.ruin||keep.n<=0||!dest||dest.o!==1||dest.ruin||dest.n<=0||q.hp<=0||time>=q.until)return false
+ const p=escortPosition(q)
+ const next=escortPosition({route:q.route,progress:q.progress+1})
+ let escort=0,hostile=0,lead=-34
+ for(const u of team){
+  if(u.hp<=0||sheltered(u))continue
+  const d=dist(u,p)
+  if(u.frozen>time)continue
+  if(u.o===1&&d<=34){
+   escort++
+   lead=Math.max(lead,(u.x-p.x)*(next.x-p.x)+(u.y-p.y)*(next.y-p.y))
+  }
+  else if(u.o>1&&d<=23)hostile++
+ }
+ if(hostile){
+  q.status='contested'
+  q.hp=Math.max(0,q.hp-dt*Math.min(9,hostile*2.2)*(escort?.45:1))
+  if(q.hp<=0)return false
+ }else if(escort){
+  q.status='moving'
+  q.progress=Math.min(q.route.at(-1).s,q.progress+dt*Math.max(3,Math.min(11,8+(lead+14)*.55)))
+ }else q.status='waiting'
+ return q.progress>=q.route.at(-1).s?true:null
+}
+// One standard paid company, or reuse a garrison already at the keep.
+function convoyGuards(q,support=false){
+ return defenders(nodes[q.keep]).filter(u=>u.o===1&&!!(u.guard&&u.role===1)===support)
+}
+function convoyVanguard(q){return q.progress===0&&!team.some(u=>u.o===1&&u.hp>0&&!sheltered(u))}
+function sendConvoyCover(){
+ const q=state.challenge
+ if(q?.kind!=='escort'||paused||end||options.open||book.open||nodes[q.keep].o!==1)return
+ const support=convoyGuards(q,true)
+ if(!support.length)return
+ closeMarket();casting=false;selectUnits([])
+ const target=convoyVanguard(q)?{...escortPosition({route:q.route,progress:q.route.at(-1).s*.48}),roadStop:true}:nodes[q.dest]
+ marchUnits(support.filter(u=>u.squad===support[0].squad),target)
+ dirty=true;ui()
+}
+function sendConvoyGuard(){
+ const q=state.challenge
+ if(!['escort','ember'].includes(q?.kind)||paused||end||options.open||book.open||nodes[q.keep].o!==1)return
+ closeMarket();sel=q.keep;casting=false
+ let guards=convoyGuards(q)
+ if(!guards.length){levy(0);guards=convoyGuards(q)}
+ if(!guards.length){alertGame('Need gold or squad space.');return}
+ selectUnits([])
+ marchUnits(guards.filter(u=>u.squad===guards[0].squad),nodes[q.dest])
+ dirty=true;ui()
+}
 function alertGame(text){state.alert=text;state.until=time+4}
 // Per-second settlement income. Both treasuries use the same rates.
 const mageIncome=a=>operational(a)?2*Number(!!a.tower)+Number(a.extra.includes(5)):0
@@ -81,7 +289,7 @@ function yieldAt(a,i){
  const plots=2*built(a,i===0?0:3)
  const extra=i===0?Number(a.extra.includes(3)):(a.extra.includes(7)?.8:0)
  const multiplier=(i===0&&a.o===1&&decree(2)?1.15:1)*(1+(a.tier-1)*.65)
- return (base+plots+extra)*multiplier+(a===nodes[state.origin]&&a.o===1&&i===0?crownRelief():0)
+ return (base+plots+extra)*multiplier+(a===nodes[state.origin]&&a.o===1&&i===0?crownRelief()+(state.challenge?.kind==='defense'?3:0):0)
 }
 function passiveBonus(i){return i===0?(state.trade?.8:0):((state.trade?.16:0)+(state.branch===2?.5:0))}
 function incomeRate(i){return owned().reduce((sum,a)=>sum+yieldAt(a,i),passiveBonus(i))}
@@ -159,7 +367,8 @@ function strategy(){
 }
 function clockText(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function missionDeadline(){
- return 180+Math.max(0,nodes.length-5)*20+nodes.filter(a=>a.castle&&a.o!==1).length*6+Object.keys(state.realms||{}).length*10
+ const original=180+Math.max(0,nodes.length-5)*20+nodes.filter(a=>a.castle&&a.o!==1).length*6+Object.keys(state.realms||{}).length*10
+ return session==='Story'?Math.ceil(original*1.25/5)*5:original
 }
 // The larger Chapter I Wilds maps allow a limited recovered village breach.
 // Keep older in-progress battles, optional missions and DLC rules unchanged.
@@ -258,9 +467,9 @@ function royalFinaleTick(){
  const u=team.find(v=>v.id===r.id&&v.royalBoss)
  if(!u||u.hp<=0){r.status=2;dirty=true;alertGame(royalBossTitles[r.nation]+' · '+'Defeated');return}
  const phase=u.hp>u.max*.66?1:u.hp>u.max*.33?2:3
- if(phase!==u.royalPhase){u.royalPhase=phase;u.protect=time+1.3;u.ability=Math.min(u.ability,time+2);pulse(u,phase===2?'II':'III',royalBossColors[r.nation]);dirty=true}
+ if(phase!==u.royalPhase){u.royalPhase=phase;u.protect=time+1.3;u.ability=Math.min(u.ability,time+2);pulse(u,phase===2?'II':'III',royalBossColors[r.nation]);if(typeof bossCombatCue==='function')bossCombatCue(u,'royal-phase');dirty=true}
  if(state.peace>time)return
- if(time>=u.ability&&!u.royalCast){u.royalCast=time+1.05;pulse(u,royalBossAttacks[r.nation],royalBossColors[r.nation])}
+ if(time>=u.ability&&!u.royalCast){u.royalCast=time+1.05;pulse(u,royalBossAttacks[r.nation],royalBossColors[r.nation]);if(typeof bossCombatCue==='function')bossCombatCue(u,'royal-charge')}
  if(u.royalCast&&time>=u.royalCast){
   const radius=30+phase*4
   for(const v of team)if(v.o!==u.o&&v.hp>0&&!sheltered(v)&&dist(u,v)<radius){
@@ -269,7 +478,7 @@ function royalFinaleTick(){
    if(r.nation===2)v.poison=Math.max(v.poison||0,1.5)
    if(r.nation===3)u.hp=Math.min(u.max,u.hp+1)
   }
-  u.royalCast=0;u.royalImpact=time+0.7;u.ability=time+Math.max(5,9-phase);pulse(u,royalBossAttacks[r.nation],royalBossColors[r.nation])
+  u.royalCast=0;u.royalImpact=time+0.7;if(typeof bossCombatCue==='function')bossCombatCue(u,'royal-impact');u.ability=time+Math.max(5,9-phase);pulse(u,royalBossAttacks[r.nation],royalBossColors[r.nation])
  }
 }
 // Four reusable washes. Keep the exact outer warning boundary on every tier.

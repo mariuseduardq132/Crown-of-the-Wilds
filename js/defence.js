@@ -49,6 +49,8 @@ function defendPost(u,dt){
  return true
 }
 
+// Visual lead only on the final unobstructed approach. No saved state.
+const contactLead=new WeakMap()
 // Keep firing while stepping behind a nearby melee screen. Never kite alone.
 function fight(u,t,dt){
  // Melee detection starts the charge. Only the front ranks can strike.
@@ -62,7 +64,8 @@ function fight(u,t,dt){
  const step=Math.min(gap,p===t?d-7.1:gap,u.speed*dt*marchRate*(u.slow>0?.48:1)*(u.haste>time?1.55:1)*(u.stance===1?.85:1.16))
  u.x+=(p.x-u.x)*step/gap;u.y+=(p.y-u.y)*step/gap
  }
- u.closingAt=time
+ contactLead.set(u,direct&&u.cd<=.2?Math.max(0,1-(d-reach)/Math.max(1,u.speed*.2)):0)
+ u.closingAt=time+0
  return
  }
  }

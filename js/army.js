@@ -258,6 +258,11 @@ function updateRanks(dt){
  // A brief wait for a marching slot must not brake the whole column.
  if(bonus&&unitsHere.every(riding))speed*=1+bonus/n
  let dz=speed*dt*marchRate*.88*(typeof seasonSpeed==="function"?seasonSpeed():1)
+ // A friendly column ordered to the delivery gate matches the wagon
+ // only while alongside it. Other orders retain ordinary march speed.
+ const convoy=typeof state!=='undefined'&&state?.challenge
+ if(convoy?.kind==='escort'&&f.target===convoy.dest&&unitsHere[0].o===1&&dist(f,escortPosition(convoy))<=36)
+  dz=Math.min(dz,dt*8)
  // A marching squad waits at contact. Soldiers behind it still close ranks.
  if(f.path.length&&unitsHere.length>1&&unitsHere.every(u=>u.squad===unitsHere[0].squad)&&
     unitsHere.some(u=>time-u.lastAttack<.4&&nearest(u,u.range)))dz=0
@@ -368,6 +373,7 @@ function occupyBin(u,x,y){
  if(!bin.length)usedBins.push(bin)
  bin.push(u)
 }
+const attemptedWaypoints=new WeakMap()
 function separate(dt){
  if(!field.length)return
  for(const bin of usedBins)bin.length=0
@@ -398,6 +404,9 @@ function separate(dt){
  }
  }
  }
+ const attempted=attemptedWaypoints.get(u)
+ attemptedWaypoints.delete(u)
+ if(attempted&&u.path===attempted.path&&u.path[0]===attempted.point&&dist(u,attempted.point)<.1)u.path.shift()
  occupyBin(u,u.x,u.y)
  // Drive the gait with accepted movement, so collision stops do not slide.
  const travel=Math.hypot(u.x-u.safeX,u.y-u.safeY)
@@ -410,17 +419,23 @@ function separate(dt){
  }
  u.moving=travel>.015
  if(u.moving&&!(time-u.lastAttack<.22||u.aimTime===time&&u.cd<=.2))faceAlong(u,u.x-u.safeX,u.y-u.safeY,dt)
+ if(u.boss&&typeof noteBossTravel==="function")noteBossTravel(u,travel)
  const stride=u.speed>=40?11:9
  u.gait=((u.gait??u.phase)+travel*2*Math.PI/stride)%(2*Math.PI)
  u.pace=(u.pace||0)+(Math.min(1,travel/(dt*13))-(u.pace||0))*Math.min(1,dt*12)
  }
 }
 function soldierStep(u,dt){
+ attemptedWaypoints.delete(u)
+ if(!u.path.length&&!u.company&&u.post==null&&u.dest&&(u.dest.roadStop||u.dest.castle!=null)&&!(u.frozen>time)&&dist(u,u.dest)>1&&!(u.routeAfter>time)){
+  u.routeAfter=time+.6;u.path=astar(u,u.dest)
+ }
  let p=u.path[0]
- if(!formations.has(u.company)&&u.dest?.castle!=null&&u.detour>time)p=passage(u,u.dest)
+ const temporary=!formations.has(u.company)&&u.dest?.castle!=null&&u.detour>time
+ if(temporary)p=passage(u,u.dest)
  if(!p)return
  let d=dist(u,p)
- if(d<.1){u.path.shift();return}
+ if(d<.1){if(!temporary)u.path.shift();return}
  let t=Math.min(1,u.speed*rideFactor(u)*dt*marchRate*(formations.has(u.company)?1+.28*(u.catchup||0):1)*(typeof seasonSpeed==="function"?seasonSpeed():1)*(u.stance===1?.8:1)*(u.haste>time?1.55:1)*(u.slow>0?.48:1)/d)
  let x=u.x+(p.x-u.x)*t,y=u.y+(p.y-u.y)*t
  if(blocked[indexAt({x,y})]){
@@ -431,7 +446,7 @@ function soldierStep(u,dt){
  }
  return
  }
- u.x=x;u.y=y;if(t==1)u.path.shift()
+ u.x=x;u.y=y;if(t==1&&!temporary)attemptedWaypoints.set(u,{point:p,path:u.path})
 }
 function squadUI(){
  if(selected&&selected.hp<=0)selectUnits(selection().filter(v=>v.hp>0))

@@ -40,3 +40,10 @@ test('legacy battle saves, optional missions, DLC and non-campaign modes keep st
   assert.match(play.guide(),/No village lost/)
  }
 })
+
+test('fresh Story deadlines provide 25 percent more time, saved deadlines and other modes unchanged',()=>{
+ const p=create();for(let f=0;f<8;f++)for(let j=0;j<24;j++)for(const size of [5,8,12]){
+ const original=180+Math.max(0,size-5)*20+6;const story=p.setup(f,j,size);assert.equal(story.deadline,Math.ceil(original*1.25/5)*5);assert.equal(p.score(story.deadline),3);assert.equal(p.score(story.deadline+1),2);
+ assert.equal(p.setup(f,j,size,-1,'Custom Battle').deadline,original);assert.equal(p.setup(f,j,size,-1,'Story',{deadline:original}).deadline,original)
+ }
+})

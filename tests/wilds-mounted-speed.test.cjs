@@ -10,7 +10,7 @@ function marchTest(f,role,tier,side=1){
  setup(f,0);const source=nodes[state.origin], target=nodes.filter(a=>a!==source&&a.o===1).sort((a,b)=>paths[nodes.indexOf(source)][nodes.indexOf(b)].d-paths[nodes.indexOf(source)][nodes.indexOf(a)].d)[0]
  if(!target)throw Error('No allied route')
  const length=paths[nodes.indexOf(source)][nodes.indexOf(target)].d
- source.tier=tier;sel=nodes.indexOf(source);const prior=team.length
+ source.tier=tier;sel=nodes.indexOf(source);stock[0]=priceAt(role,true,source);const prior=team.length
  levy(role);const group=team.slice(prior)
  if(group.length!==realmCompanySize(f,role))throw Error('Recruit failed')
  const speed=group[0].speed
