@@ -1,0 +1,25 @@
+name: Verify published stable 036 assets
+on:
+  push:
+    branches: ['codita/verify-036-release']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check stable release API and updater downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > current.json
+          jq '{id,tag_name,html_url,draft,prerelease,target_commitish,assets:[.assets[]|{name,size,digest}]}' current.json
+          jq -e '.tag_name=="v0.33.36" and (.draft==false) and (.prerelease==false) and (.assets|length==4)' current.json
+          gh release view v0.33.35 -R "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease
+          gh release download v0.33.36 -R "$GITHUB_REPOSITORY"
+          sha512sum --check SHA512SUMS
+          sha256sum *.exe *.blockmap latest.yml SHA512SUMS
+          test "$(openssl dgst -sha512 -binary *.exe | openssl base64 -A)" = "$(sed -n 's/^sha512: //p' latest.yml | tr -d '\r')"
+          test "$(stat -c %s *.exe)" = "$(sed -n 's/^    size: //p' latest.yml | tr -d '\r')"
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.yml" | cmp - latest.yml
