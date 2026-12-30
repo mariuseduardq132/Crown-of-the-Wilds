@@ -506,13 +506,74 @@ function horseSheet(img,skin,axis){
  }
  return sheet
 }
+// Crowds and low-detail mounts share three rigid pieces. The chest covers
+// both sockets, and only the swinging leg leaves its contact line.
+function budgetStep(img,x,y,z,step){
+ const n=img.width
+ for(let i=0;i<2;i++){
+  const lift=Math.max(0,(i?1:-1)*step)**2
+  c.drawImage(img,i*n/2,n*.76,n/2,n*.24,x+i*z/2,y+z*(.76-.084*lift),z/2,z*.24)
+ }
+ c.drawImage(img,0,0,n,n*.78,x,y,z,z*.78)
+}
+// Inner gear edges, hem and free-foot excursion in 96-unit sprite space.
+// Long robes move at the hem. No invented boots or extra texture layers.
+const marchCuts=[
+ [25,70,77,9],[26,70,78,10],null,
+ [26,69,78,6],[26,68,75,10],[24,71,79,8],
+ [25,70,78,9],[28,69,78,8],null,
+ [18,68,74,10],[26,73,77,10],null,
+ [22,74,76,9],[21,75,78,8],[24,72,76,8],
+ [24,70,76,10],[24,71,76,9],[25,71,77,8],
+ [26,69,76,9],[28,67,79,6],[19,77,71,10],
+ [24,71,78,9],[28,67,78,6],[25,71,76,8]
+]
+const forsakenFront=[28,81,74,10]
+const marchDefault=[26,70,76,8]
+function marchBiped(img,u,z,p,pace,run,rig,wind,thrust){
+ const cut=u.guard&&u.skin===27&&u.heading==='south'?forsakenFront:(u.guard?marchCuts[u.skin-18]:null)||marchDefault
+ const [l,r,hip,height]=cut,scale=img.width/96
+ const dir=u.heading==='north'?-1:1,amount=p.blend*pace
+ const lateral=clamp(u.dirX||0,-.72,.72)
+ const swap=dir*Math.sin(p.beat),push=amount*swap
+ const weight=amount*Math.sin(p.beat*2)**2
+ const arm=rig?.type==='bow'?.55:rig?.type==='hammer'?.8:1
+ const lean=arm*(thrust-wind*.55)
+ c.translate(-z*.5,-z*(img.footAnchor??1));c.scale(z/96,z/96)
+ function piece(a,b,w,h,x,y){c.drawImage(img,a*scale,b*scale,w*scale,h*scale,x,y,w,h)}
+ for(let i=0;i<2;i++){
+  const side=i?1:-1,inner=i?48:l,width=i?r-48:48-l
+  const lift=Math.max(0,side*swap)**2*amount
+  c.save()
+  c.translate(inner+width*.5+lift*(side*1.7+dir*lateral*4),hip-height*lift)
+  c.rotate(side*lift*(run?.19:.135))
+  piece(inner,hip-4,width,100-hip,-width*.5,-4)
+  c.restore()
+ }
+ // Counterweight at the shoulder, with overlap inside the armour.
+ c.translate(push*1.35,weight*1.1)
+ const left=rig?.type==='bow'?28:32,right=96-left
+ piece(0,0,96,38,0,0)
+ piece(left-3,36,right-left+6,hip-35,left-3,36)
+ for(let side=-1;side<=1;side+=2){
+  const a=side<0?0:right,shoulder=side<0?left:right
+  c.save()
+  c.translate(shoulder,37+side*(push*1.85*arm+lean*2))
+  c.rotate((push*.075+side*lean*.09)*arm)
+  piece(a,33,left,hip-33,a-shoulder,-4)
+  const outer=side<0?0:r
+  piece(outer,hip-1,side<0?l:96-r,97-hip,outer-shoulder,hip-38)
+  c.restore()
+ }
+}
 function drawHorse(u,img,x,y,z,pose,pace,wind,thrust,nativeArt){
  const axis=u.heading==='north'?2:u.heading==='south'?3:Number(u.face>0)
  const face=axis===0?-1:1,anchor=img.footAnchor??1
  const stride=pose.blend*pace,attack=thrust-wind*.55
  const active=nativeArt&&!pose.quiet&&pose.layers!==false&&quality.value!=='Low'&&!(u.frozen>time)
  c.save();c.translate(x-z*.5,y-z*anchor);c.scale(z/228,z/228)
- if(!active||(!stride&&!attack&&axis>=2))c.drawImage(img,0,0,228,228)
+ if(!active&&nativeArt&&!pose.quiet&&stride&&!(u.frozen>time))budgetStep(img,0,0,228,pose.stride*stride)
+ else if(!active||(!stride&&!attack&&axis>=2))c.drawImage(img,0,0,228,228)
  else{
   const sheet=horseSheet(img,u.skin,axis)
   for(const part of sheet.parts){
@@ -524,11 +585,11 @@ function drawHorse(u,img,x,y,z,pose,pace,wind,thrust,nativeArt){
     .065*Math.sin(pose.beat*2-.5)*stride+.035*pose.idle+.19*attack:
     part.sign===0?
     .15*Math.sin(pose.beat-.7)*stride+.052*pose.idle-.14*attack:
-    axis>=2?part.sign*.17*lift:
+    axis>=2?part.sign*.21*lift:
      ((part.near ? .22 : -.28)+.14*Math.cos(phase))*lift+.11*attack*((part.x>114)===(axis===1)?1:0)
    // Keep the edge under the saddle. A short rigid rise at the
    // socket compensates for the rearward rake of the skeletal legs.
-   const rise=Math.abs(part.sign)===1?lift*(axis>=2?5:u.skin===29?6:4):0
+   const rise=Math.abs(part.sign)===1?lift*(axis>=2?11:u.skin===29?6:4):0
    c.save();c.translate(part.x,part.y-rise);c.rotate(face*angle)
    c.drawImage(part.piece,part.dx,part.dy,part.w,part.h);c.restore()
   }
@@ -542,6 +603,16 @@ function drawFighter(u,img,x,y,z,role,walk,run,beat,thrust,wind,pace,rise,pose,n
  if(typeof scorpionVisual==='function'&&scorpionVisual(u)&&typeof paintNamedBossPose==='function'){paintNamedBossPose(c,u,img,x,y,z,pose,walk,pace,wind,thrust,scorpionVisual(u));return}
  if(horseActor(u)&&typeof wildsNative==='function'&&wildsNative(u))return drawHorse(u,img,x,y,z,pose,pace,wind,thrust,nativeArt)
  if(typeof paintAuthoredTroopPose==='function'&&paintAuthoredTroopPose(c,u,x,y,z,pose,walk,pace,wind,thrust))return
+ if(walk&&!pose.quiet&&!u.engine&&(u.heading==='north'||u.heading==='south')&&Number.isFinite(pose.beat)){
+  if(u.guard&&u.skin===26&&nativeArt){budgetStep(img,x-z/2,y-z,z,pose.stride*pace);return}
+  if(footedActor(u)){
+   c.save();c.translate(x,y)
+   marchBiped(img,u,z,pose,pace,run,jointPlan(u),wind,thrust)
+   c.restore()
+   if(u.veterancy){c.fillStyle=u.veterancy===3?'#ffcd47':'#fae7ad';c.fillRect(x-1,y-z*(img.footAnchor??1)-1,2,.52)}
+   return
+  }
+ }
  const stride=pose.stride,swing=pose.swing,hit=u.hit>0,defend=hit||u.protect>time
  const detailed=!pose.quiet&&quality.value!=='Low'
  if(detailed)rankAccent(pose,u,role,pace,run,wind,thrust)

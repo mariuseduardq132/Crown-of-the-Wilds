@@ -21,8 +21,8 @@ with sync_playwright() as pw:
      quality.value=['High','Medium','Low'].includes(mode)?mode:'High'
      authoredAtlasReady=mode==='fallback'?()=>false:old
      const counts=[]
-     for(const title of Object.keys(bossVisuals)){
-      const u={boss:true,title,heading:'east',face:1,nation:0,i:8,frozen:mode==='frozen'?time+1:0}
+     for(const title of Object.keys(bossVisuals))for(const heading of ['east','west','north','south']){
+      const u={boss:true,title,heading,face:heading==='west'?-1:1,nation:0,i:8,frozen:mode==='frozen'?time+1:0}
       const im=miniature(u,152,2,true),prev=JSON.stringify(u),unique=new Set()
       for(let j=0;j<16;j++){
        g.clearRect(0,0,128,128)
@@ -30,7 +30,7 @@ with sync_playwright() as pw:
        unique.add(out.toDataURL())
       }
       if(JSON.stringify(u)!==prev)throw Error('state')
-      counts.push(unique.size)
+      counts.push([title,heading,unique.size])
      }
      all.push([mode,counts,bossAnimBytes,rigidBossBytes])
     }authoredAtlasReady=old
@@ -38,7 +38,9 @@ with sync_playwright() as pw:
    }""")
   for mode,counts,frames,rig in result:
    print(W,mode,counts,frames,rig,errors,flush=True)
-   assert min(counts)==max(counts)=={'High':16,'Medium':8,'fallback':16}.get(mode,1)
+   for title,heading,count in counts:
+    axial=heading in ('north','south') and title in ('Glass Fang','Leviathan')
+    assert count=={'High':8 if axial else 16,'Medium':8,'fallback':16,'Low':8}.get(mode,1),(mode,title,heading,count)
    assert frames<=12*1024*1024 and rig<=8*1024*1024 and not errors
   p.close()
  b.close()
